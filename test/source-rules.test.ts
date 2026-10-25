@@ -1,0 +1,103 @@
+// The design system's invariants, checked on the source so a regression fails CI rather than review:
+// colours come only from tokens.css, and components never use inline styles (pages that use them
+// ship a nonce-only Content Security Policy, which blocks style attributes).
+import { readFileSync, readdirSync, statSync } from "node:fs"
+import path from "node:path"
+
+import { describe, expect, test } from "vitest"
+
+const SRC = path.resolve(import.meta.dirname, "../src")
+
+function filesUnder(dir: string, pattern: RegExp): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const full = path.join(dir, name)
+    return statSync(full).isDirectory() ? filesUnder(full, pattern) : pattern.test(name) ? [full] : []
+  })
+}
+
+const rel = (file: string) => path.relative(SRC, file)
+
+const COLOUR_FUNCTION = /\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i
+const HEX = /#[0-9a-f]{3,8}\b/i
+const PALETTE =
+  "black|white|slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose"
+const PALETTE_CLASS = new RegExp(
+  `\\b(?:bg|text|border(?:-[trblxyse])?|ring|ring-offset|outline|fill|stroke|from|via|to|shadow|decoration|accent|caret|divide|placeholder|inset-ring)-(?:${PALETTE})(?:-\\d{2,3})?(?:\\/\\d+)?\\b`,
+)
+const ARBITRARY_COLOUR = /-\[(?:#|rgb|hsl|oklch|oklab|color\()/i
+// CSS named colours most likely to slip in. System colours (Canvas, CanvasText…) are allowed, but
+// only inside forced-colors blocks, which are stripped before this check.
+const NAMED = new RegExp(`:\\s*(?:[^;]*\\s)?(?:${PALETTE}|silver|maroon|navy|olive|aqua|lime)\\s*(?:;|\\))`, "i")
+const SYSTEM = /\b(?:Canvas|CanvasText|LinkText|VisitedText|ActiveText|ButtonFace|ButtonText|ButtonBorder|Field|FieldText|Highlight|HighlightText|SelectedItem|SelectedItemText|Mark|MarkText|GrayText|AccentColor|AccentColorText)\b/
+
+function stripCssComments(css: string) {
+  return css.replace(/\/\*[\s\S]*?\*\//g, "")
+}
+
+/** Removes every `@media (forced-colors: active) { … }` block, matching braces. */
+function stripForcedColours(css: string) {
+  let out = css
+  for (;;) {
+    const start = out.search(/@media\s*\(\s*forced-colors:\s*active\s*\)\s*\{/)
+    if (start < 0) return out
+    let depth = 0
+    let end = out.indexOf("{", start)
+    for (; end < out.length; end++) {
+      if (out[end] === "{") depth++
+      else if (out[end] === "}" && --depth === 0) break
+    }
+    out = out.slice(0, start) + out.slice(end + 1)
+  }
+}
+
+describe("colours come only from tokens.css", () => {
+  const css = filesUnder(path.join(SRC, "styles"), /\.css$/).filter((f) => !f.endsWith("tokens.css"))
+
+  test.each(css.map((f) => [rel(f), f]))("%s has no raw colour values", (_name, file) => {
+    const source = stripForcedColours(stripCssComments(readFileSync(file, "utf8")))
+    const lines = source.split("\n")
+    for (const [i, line] of lines.entries()) {
+      expect(HEX.test(line), `line ${i + 1}: ${line.trim()}`).toBe(false)
+      expect(COLOUR_FUNCTION.test(line), `line ${i + 1}: ${line.trim()}`).toBe(false)
+      expect(NAMED.test(line), `line ${i + 1}: ${line.trim()}`).toBe(false)
+      expect(SYSTEM.test(line), `line ${i + 1}: system colour outside forced-colors: ${line.trim()}`).toBe(false)
+    }
+  })
+
+  const tsx = filesUnder(SRC, /\.tsx?$/)
+  const components = tsx.filter((f) => !/\.stories\.tsx?$/.test(f))
+
+  test.each(tsx.map((f) => [rel(f), f]))("%s uses colour roles, not palette colours", (_name, file) => {
+    const source = readFileSync(file, "utf8")
+    for (const [i, line] of source.split("\n").entries()) {
+      expect(PALETTE_CLASS.test(line), `line ${i + 1}: ${line.trim()}`).toBe(false)
+      expect(ARBITRARY_COLOUR.test(line), `line ${i + 1}: ${line.trim()}`).toBe(false)
+      expect(HEX.test(line), `line ${i + 1}: ${line.trim()}`).toBe(false)
+      expect(COLOUR_FUNCTION.test(line), `line ${i + 1}: ${line.trim()}`).toBe(false)
+    }
+  })
+
+  test.each(components.map((f) => [rel(f), f]))("%s sets no inline styles", (_name, file) => {
+    expect(readFileSync(file, "utf8")).not.toMatch(/\bstyle\s*=\s*\{/)
+  })
+
+  // OKLCH interpolates hue, and the achromatic light popover (hue 0) turned mint tints pink.
+  test.each([...css, ...components].map((f) => [rel(f), f]))("%s mixes colours in OKLab, not OKLCH", (_name, file) => {
+    expect(readFileSync(file, "utf8")).not.toMatch(/color-mix\(\s*in[\s_]+oklch/)
+  })
+
+  test("the checks catch what they are meant to catch", () => {
+    expect(PALETTE_CLASS.test('className="bg-black/50"')).toBe(true)
+    expect(PALETTE_CLASS.test('className="text-red-500"')).toBe(true)
+    expect(PALETTE_CLASS.test('className="border-t-white"')).toBe(true)
+    expect(PALETTE_CLASS.test('className="bg-primary text-muted-foreground"')).toBe(false)
+    expect(ARBITRARY_COLOUR.test('className="bg-[#fff]"')).toBe(true)
+    expect(HEX.test("color: #ff8800;")).toBe(true)
+    expect(COLOUR_FUNCTION.test("color: oklch(0.5 0.1 40);")).toBe(true)
+    expect(COLOUR_FUNCTION.test("color-mix(in oklch, var(--x) 10%, transparent)")).toBe(false)
+    expect(NAMED.test("  background: white;")).toBe(true)
+    expect(NAMED.test("  border: 1px solid black;")).toBe(true)
+    expect(NAMED.test("  background: var(--popover);")).toBe(false)
+    expect(stripForcedColours("a{} @media (forced-colors: active) { b { c: Canvas; } } d{}")).toBe("a{}  d{}")
+  })
+})
