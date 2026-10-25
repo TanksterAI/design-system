@@ -114,9 +114,9 @@ export const ConsentPage: Story = {
               Deny
             </Button>
           </form>
+          <p className="m-0 text-center font-mono text-xs text-muted-foreground">Private MCP front door</p>
         </CardContent>
       </Card>
-      <p className="mt-4 text-center font-mono text-xs text-muted-foreground">Private MCP front door</p>
     </main>
   ),
 }
