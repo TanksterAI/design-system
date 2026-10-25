@@ -37,7 +37,7 @@ The repo is private, so products vendor it: `npm run vendor -- ../my-product/ven
 
 ## Hosting
 
-Storybook is configured for an assets-only Cloudflare Worker (`wrangler.jsonc`), to be built by Workers Builds on each push to `main` and kept private with Cloudflare Access, all on Cloudflare's free plans. Not deployed yet: `workers_dev` stays off until the Access application exists.
+Storybook is served by an assets-only Cloudflare Worker (`wrangler.jsonc`) at `tankster-storybook.rishi-tank.workers.dev`, built and deployed by Workers Builds on each push to `main`, and private behind the Cloudflare Access application "Tankster Storybook" (owner only). All of it runs on Cloudflare's free plans.
 
 ## Licence
 
