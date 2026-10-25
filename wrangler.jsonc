@@ -1,0 +1,15 @@
+{
+  // The Storybook site: an assets-only Worker (no script) serving storybook-static/, which
+  // `npm run build-storybook` produces. Cloudflare recommends Workers static assets over Pages for new
+  // sites; static asset requests are free and unlimited on the Workers Free plan.
+  // Private: Cloudflare Access (Zero Trust Free, up to 50 users) guards the workers.dev hostname.
+  // Never turn preview_urls on: preview hostnames are not covered by that Access application.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tankster-storybook",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./storybook-static"
+  }
+}

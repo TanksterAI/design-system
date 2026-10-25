@@ -1,0 +1,35 @@
+import { Meta } from "@storybook/addon-docs/blocks"
+
+<Meta title="Introduction" />
+
+# Tankster UI · Ember Glass
+
+The shared design system for every Tankster AI surface: the browser-relay popup and settings, the front-door consent and status pages, and whatever comes next. It is built from [shadcn/ui](https://ui.shadcn.com) components on [Base UI](https://base-ui.com), styled with [Tailwind CSS 4](https://tailwindcss.com), and documented and tested here in Storybook.
+
+## Principles
+
+- **Tokens are the only source of colour.** Every colour is an OKLCH role in `src/styles/tokens.css`. Components use the role (`bg-primary`, `text-muted-foreground`), never a raw value.
+- **Glass is an enhancement, never a dependency.** Frosted panels turn opaque when the browser cannot blur, when the person asks for reduced transparency or more contrast, and under forced colours.
+- **Contrast is a test, not a judgement.** `test/contrast.test.ts` composites every text role over glass on the brightest glow and fails below WCAG AA. Every story is also checked by axe in dark, light and both high-contrast modes.
+- **Motion respects the person.** Animations are short and purposeful, and all of them stop under `prefers-reduced-motion`.
+- **Strict CSP friendly.** No inline styles in components, so pages can ship a nonce-only Content Security Policy.
+
+## Using it in a product
+
+The repo is private, so products vendor it rather than install it: from a checkout of this repo, `npm run vendor -- ../my-product/vendor/tankster-ui` copies the styles, components and utilities and writes a `VERSION` file with the package version and a content hash. Commit the vendored folder, then:
+
+```css
+/* app.css */
+@import "../vendor/tankster-ui/styles/fonts.css";
+@import "../vendor/tankster-ui/styles/globals.css"; /* also scans the vendored components for classes */
+```
+
+```tsx
+import { Button, Card, CardContent, StatusIndicator } from "../vendor/tankster-ui"
+```
+
+The product needs the same runtime dependencies as this package (`react`, `@base-ui/react`, `class-variance-authority`, `clsx`, `tailwind-merge`, `lucide-react`, `tw-animate-css` and the two Geist font packages) and Tailwind CSS 4. The vendored files import each other by relative path, so no alias is needed.
+
+## Themes
+
+Dark is the default. Light follows the operating system (`prefers-color-scheme: light`), or is forced with the `light` class on `<html>`; `dark` forces dark. Use the theme switch in the toolbar to see each one.

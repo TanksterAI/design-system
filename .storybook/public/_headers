@@ -1,0 +1,6 @@
+# Served by the assets-only Worker (wrangler.jsonc). Cloudflare Access sits in front of all of it.
+/*
+  X-Robots-Tag: noindex, nofollow
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
