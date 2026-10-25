@@ -1,0 +1,34 @@
+import type { Preview } from "@storybook/react-vite"
+import { withThemeByClassName } from "@storybook/addon-themes"
+
+import "../src/styles/fonts.css"
+import "../src/styles/globals.css"
+
+import { AmbientBackdrop } from "../src/components/tankster/ambient-backdrop"
+
+const preview: Preview = {
+  parameters: {
+    layout: "fullscreen",
+    backgrounds: { disable: true },
+    controls: { matchers: { color: /(background|color)$/i } },
+    // Every story is an accessibility test: an axe violation fails the story tests.
+    a11y: { test: "error" },
+  },
+  decorators: [
+    // Every story sits on the ambient glow, so glass is judged where it will really be used.
+    (Story) => (
+      <div className="relative isolate flex min-h-dvh items-center justify-center p-10">
+        <AmbientBackdrop />
+        <Story />
+      </div>
+    ),
+    // "System" follows the OS like the products do; the other two force a theme.
+    withThemeByClassName({
+      themes: { system: "theme-system", dark: "dark", light: "light" },
+      defaultTheme: "system",
+      parentSelector: "html",
+    }),
+  ],
+}
+
+export default preview

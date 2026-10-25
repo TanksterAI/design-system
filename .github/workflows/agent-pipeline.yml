@@ -1,0 +1,63 @@
+# The org-wide agent pipeline, identical to the other TanksterAI repos (see mcp-workers'
+# agent-pipeline.yml for the full history behind every choice below).
+#
+# PERMISSIONS are granted per job and equal what each called workflow declares: a top-level ceiling
+# that is narrower makes GitHub refuse the run at creation (`startup_failure`, zero jobs, no logs).
+#
+# AUTO-MERGE IS OFF, deliberately: on private repos on GitHub Free no ruleset can require a check,
+# so `gh pr merge --auto` merges on contact. Do not set AUTO_MERGE_ENABLED until a ruleset requires
+# this repo's ci-gate.
+name: agent-pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, ready_for_review, reopened, labeled, unlabeled]
+  pull_request_review:
+    types: [submitted]
+  issue_comment:
+    types: [created]
+
+concurrency:
+  group: agent-pipeline-${{ github.workflow }}-${{ github.event.pull_request.number || github.event.issue.number || github.sha }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  address-feedback:
+    if: github.event_name == 'pull_request_review' || github.event_name == 'issue_comment'
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read
+    uses: TanksterAI/.github/.github/workflows/claude-address-feedback.yml@5fdaf0b86e2b50260de9b8497f658bd02f6a003a
+    secrets:
+      anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+      claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+  auto-merge-gate:
+    if: >-
+      vars.AUTO_MERGE_ENABLED == 'true' &&
+      github.event_name == 'pull_request' &&
+      contains(fromJSON('["opened","reopened","ready_for_review","labeled","unlabeled"]'), github.event.action)
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: TanksterAI/.github/.github/workflows/auto-merge-gate.yml@5fdaf0b86e2b50260de9b8497f658bd02f6a003a
+
+  conflict-sweep:
+    if: github.event_name == 'push'
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read
+    uses: TanksterAI/.github/.github/workflows/conflict-sweep.yml@5fdaf0b86e2b50260de9b8497f658bd02f6a003a
+    secrets:
+      anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+      claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
