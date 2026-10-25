@@ -1,10 +1,10 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 
 import { afterEach, describe, expect, test } from "vitest"
 
-import { contentHash, distributableFiles, vendor } from "../scripts/vendor.mjs"
+import { SRC, contentHash, distributableFiles, parseVersion, unsafeToReplace, vendor } from "../scripts/vendor.mjs"
 
 const temps: string[] = []
 function tempDir() {
@@ -61,12 +61,39 @@ describe("vendor", () => {
     expect(contentHash(files, dest)).toBe(hash)
   })
 
-  test("replaces an earlier copy, dropping files that no longer exist", () => {
+  test("replaces an untouched copy and leaves nothing behind", () => {
+    const parent = tempDir()
+    const dest = path.join(parent, "tankster-ui")
+    vendor(dest)
+    expect(() => vendor(dest)).not.toThrow()
+    expect(readdirSync(parent)).toEqual(["tankster-ui"])
+  })
+
+  test("VERSION lists exactly the copied files", () => {
+    const dest = path.join(tempDir(), "tankster-ui")
+    const { files } = vendor(dest)
+    const parsed = parseVersion(readFileSync(path.join(dest, "VERSION"), "utf8"))
+    expect(parsed?.files).toEqual(files)
+  })
+
+  test("refuses to replace a copy that was edited, unless forced", () => {
     const dest = path.join(tempDir(), "tankster-ui")
     vendor(dest)
-    writeFileSync(path.join(dest, "components/ui/removed.tsx"), "export {}\n")
+    writeFileSync(path.join(dest, "lib/utils.ts"), "// a product-side patch\n")
+    expect(() => vendor(dest)).toThrow(/edited after it was vendored/)
+    expect(readFileSync(path.join(dest, "lib/utils.ts"), "utf8")).toBe("// a product-side patch\n")
+    vendor(dest, { force: true })
+    expect(readFileSync(path.join(dest, "lib/utils.ts"), "utf8")).toBe(readFileSync(path.join(SRC, "lib/utils.ts"), "utf8"))
+  })
+
+  test("refuses to replace a copy with files it did not write, unless forced", () => {
+    const dest = path.join(tempDir(), "tankster-ui")
     vendor(dest)
-    expect(() => readFileSync(path.join(dest, "components/ui/removed.tsx"))).toThrow()
+    writeFileSync(path.join(dest, "components/ui/local.tsx"), "export {}\n")
+    expect(() => vendor(dest)).toThrow(/did not write/)
+    expect(readFileSync(path.join(dest, "components/ui/local.tsx"), "utf8")).toBe("export {}\n")
+    vendor(dest, { force: true })
+    expect(() => readFileSync(path.join(dest, "components/ui/local.tsx"))).toThrow()
   })
 
   test("refuses to overwrite a folder that is not a vendored copy", () => {
@@ -77,7 +104,16 @@ describe("vendor", () => {
     expect(readFileSync(path.join(dest, "main.ts"), "utf8")).toBe("precious\n")
   })
 
-  test("refuses to vendor into this repository", () => {
+  test("fills an empty folder", () => {
+    const dest = path.join(tempDir(), "empty")
+    mkdirSync(dest)
+    expect(unsafeToReplace(dest)).toBeNull()
+    vendor(dest)
+    expect(readFileSync(path.join(dest, "index.ts"), "utf8")).toContain("export")
+  })
+
+  test("refuses to vendor into this repository or a folder containing it", () => {
     expect(() => vendor(path.resolve(import.meta.dirname, "../src/copy"))).toThrow(/this repository/)
+    expect(() => vendor(path.resolve(import.meta.dirname, "../.."))).toThrow(/this repository/)
   })
 })

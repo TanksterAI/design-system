@@ -25,6 +25,9 @@ const PALETTE_CLASS = new RegExp(
   `\\b(?:bg|text|border(?:-[trblxyse])?|ring|ring-offset|outline|fill|stroke|from|via|to|shadow|decoration|accent|caret|divide|placeholder|inset-ring)-(?:${PALETTE})(?:-\\d{2,3})?(?:\\/\\d+)?\\b`,
 )
 const ARBITRARY_COLOUR = /-\[(?:#|rgb|hsl|oklch|oklab|color\()/i
+// A named colour anywhere inside an arbitrary value: bg-[red], shadow-[0_0_4px_white].
+// Bounded by non-letters, since Tailwind writes spaces as underscores (a word character).
+const ARBITRARY_NAMED = new RegExp(`\\[[^\\]\\s]*(?<![a-z])(?:${PALETTE}|silver|maroon|navy|olive|aqua)(?![a-z])[^\\]\\s]*\\]`, "i")
 // CSS named colours most likely to slip in. System colours (Canvas, CanvasText…) are allowed, but
 // only inside forced-colors blocks, which are stripped before this check.
 const NAMED = new RegExp(`:\\s*(?:[^;]*\\s)?(?:${PALETTE}|silver|maroon|navy|olive|aqua|lime)\\s*(?:;|\\))`, "i")
@@ -72,6 +75,7 @@ describe("colours come only from tokens.css", () => {
     for (const [i, line] of source.split("\n").entries()) {
       expect(PALETTE_CLASS.test(line), `line ${i + 1}: ${line.trim()}`).toBe(false)
       expect(ARBITRARY_COLOUR.test(line), `line ${i + 1}: ${line.trim()}`).toBe(false)
+      expect(ARBITRARY_NAMED.test(line), `line ${i + 1}: ${line.trim()}`).toBe(false)
       expect(HEX.test(line), `line ${i + 1}: ${line.trim()}`).toBe(false)
       expect(COLOUR_FUNCTION.test(line), `line ${i + 1}: ${line.trim()}`).toBe(false)
     }
@@ -92,6 +96,9 @@ describe("colours come only from tokens.css", () => {
     expect(PALETTE_CLASS.test('className="border-t-white"')).toBe(true)
     expect(PALETTE_CLASS.test('className="bg-primary text-muted-foreground"')).toBe(false)
     expect(ARBITRARY_COLOUR.test('className="bg-[#fff]"')).toBe(true)
+    expect(ARBITRARY_NAMED.test('className="bg-[red]"')).toBe(true)
+    expect(ARBITRARY_NAMED.test('className="shadow-[0_0_4px_white]"')).toBe(true)
+    expect(ARBITRARY_NAMED.test('className="bg-[color-mix(in_oklab,var(--warning),transparent_45%)]"')).toBe(false)
     expect(HEX.test("color: #ff8800;")).toBe(true)
     expect(COLOUR_FUNCTION.test("color: oklch(0.5 0.1 40);")).toBe(true)
     expect(COLOUR_FUNCTION.test("color-mix(in oklch, var(--x) 10%, transparent)")).toBe(false)

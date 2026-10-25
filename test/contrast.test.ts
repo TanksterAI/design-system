@@ -8,7 +8,9 @@ import { describe, expect, test } from "vitest"
 
 import { contrast, mixOklab, over, parseOklch, toRgb, type Oklch, type Rgb } from "./color"
 
-const css = readFileSync(new URL("../src/styles/tokens.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "")
+const css = readFileSync(new URL("../src/styles/tokens.css", import.meta.url), "utf8")
+  .replace(/\r\n/g, "\n")
+  .replace(/\/\*[\s\S]*?\*\//g, "")
 
 function block(selector: string): Record<string, string> {
   const start = css.indexOf(selector)
@@ -75,10 +77,28 @@ describe.each(Object.entries(THEMES))("%s theme", (_, t) => {
     }
   })
 
+  // Every surface a tinted badge or button may sit on: the plain background, glass over the glows,
+  // glass-inset and popover. Never the bare ambient glow: it only ever sits behind glass.
+  const tintBases: [string, Rgb[]][] = [
+    ["background", [s.bg]],
+    ["glass", s.glass],
+    ["glass-inset", s.inset],
+    ["popover", [s.rgb("popover")]],
+  ]
+
   test("tinted badges, buttons and alerts keep their text readable", () => {
-    // Badges and the destructive button: the role at 12% over glass (color-mix … transparent 88%).
-    for (const role of ["signal", "warning", "destructive"]) {
-      expect(worst(s.rgb(role), s.tint(role, 12, s.glass)), `${role} text on its 12% tint`).toBeGreaterThanOrEqual(TEXT)
+    // Badges and the destructive button at rest: the role at 12% (color-mix … transparent 88%).
+    // The destructive button on hover: 20% (transparent 80%).
+    const tints: [string, number][] = [
+      ["signal", 12],
+      ["warning", 12],
+      ["destructive", 12],
+      ["destructive", 20],
+    ]
+    for (const [role, pct] of tints) {
+      for (const [name, bases] of tintBases) {
+        expect(worst(s.rgb(role), s.tint(role, pct, bases)), `${role} text on its ${pct}% tint over ${name}`).toBeGreaterThanOrEqual(TEXT)
+      }
     }
     // Alerts: 8% of the role mixed into popover in OKLab, with foreground text.
     for (const role of ["signal", "warning", "destructive"]) {
@@ -95,9 +115,9 @@ describe.each(Object.entries(THEMES))("%s theme", (_, t) => {
     }
   })
 
-  test("every colour is inside the sRGB gamut", () => {
+  test("every token is an OKLCH colour inside the sRGB gamut", () => {
     for (const [name, value] of Object.entries(t)) {
-      if (!value.startsWith("oklch(")) continue
+      expect(value.startsWith("oklch("), `--${name} must be oklch(), got ${value}`).toBe(true)
       expect(toRgb(parseOklch(value)).inGamut, `--${name} ${value}`).toBe(true)
     }
   })
