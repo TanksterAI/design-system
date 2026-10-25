@@ -172,15 +172,22 @@
 }
 
 /*
- * The switch under forced colours (Windows High Contrast and similar): the system repaints
- * backgrounds and drops box shadows, which would make on and off identical and hide the focus ring.
- * System colours keep the states apart and an outline marks focus.
+ * Forced colours (Windows High Contrast and similar): the system repaints backgrounds and drops box
+ * shadows, which would hide every focus ring and make a switch's on and off identical. Focus gets a
+ * system-colour outline only while focused, and the switch keeps its states apart with system
+ * colours.
  */
 @media (forced-colors: active) {
+  [data-slot="button"]:focus-visible,
+  [data-slot="input"]:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
   [data-slot="switch-track"],
   [data-slot="switch-thumb"] {
     forced-color-adjust: none;
     opacity: 1;
+    box-shadow: none;
   }
   [data-slot="switch-track"] {
     background-color: Canvas;

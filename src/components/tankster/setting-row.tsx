@@ -64,7 +64,6 @@ function SettingRow({
         checked={checked}
         defaultChecked={defaultChecked}
         onCheckedChange={onCheckedChange}
-        readOnly={checked !== undefined && !onCheckedChange ? true : undefined}
         disabled={disabled}
         name={name}
         value={value}
