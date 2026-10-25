@@ -2,13 +2,15 @@
   // The Storybook site: an assets-only Worker (no script) serving storybook-static/, which
   // `npm run build-storybook` produces. Cloudflare recommends Workers static assets over Pages for new
   // sites; static asset requests are free and unlimited on the Workers Free plan.
-  // Private: Cloudflare Access (Zero Trust Free, up to 50 users) must guard the hostname BEFORE it is
-  // served. workers_dev stays false until that Access application exists; turn it on in the same
-  // change that records the Access app. Never turn preview_urls on: previews are not covered by it.
+  // Private: the Cloudflare Access application "Tankster Storybook" (created 2026-10-25, self-hosted,
+  // domain tankster-storybook.rishi-tank.workers.dev, policy "Owner only": the owner's two addresses)
+  // guards this hostname, and existed before workers_dev was turned on. It protects that one hostname
+  // only, so never rename `name` (or the account's workers.dev subdomain) without moving the Access app
+  // first, and never turn preview_urls on: preview hostnames are not covered by it.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "tankster-storybook",
   "compatibility_date": "2026-10-01",
-  "workers_dev": false,
+  "workers_dev": true,
   "preview_urls": false,
   "assets": {
     "directory": "./storybook-static"

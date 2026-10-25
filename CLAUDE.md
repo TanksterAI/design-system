@@ -20,4 +20,4 @@ Naming and infrastructure conventions are defined canonically in the Tankster AI
 - `npm run typecheck`, `npm test` (unit: contrast contract, source rules, server rendering, vendoring)
 - `npm run test:stories` (needs Chromium: `npx playwright install chromium`, or set `CHROMIUM_PATH`)
 - `npm run storybook`, `npm run build-storybook`
-- Deploys (once connected): Cloudflare Workers Builds runs `npm run build-storybook` and `npx wrangler deploy` on pushes to `main`. Never deploy by hand with personal credentials, and never set `workers_dev` to true before the Cloudflare Access application for the hostname exists.
+- Deploys: Cloudflare Workers Builds runs `npm run build-storybook` and `npx wrangler deploy` on pushes to `main` (settings in the README). Never deploy by hand with personal credentials. The hostname is public unless the Cloudflare Access application "Tankster Storybook" protects it: never delete or loosen that application, never rename the Worker without moving the Access app first, never turn on `preview_urls`, and keep preview builds off.
