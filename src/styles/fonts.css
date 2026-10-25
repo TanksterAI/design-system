@@ -1,0 +1,7 @@
+/*
+ * Geist and Geist Mono (SIL OFL 1.1), bundled from npm by the app's build: nothing is fetched at
+ * run time. Optional: without it the system font stack in globals.css applies (the auth pages run
+ * that way, to keep their CSP to a single nonce'd style).
+ */
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";

@@ -1,0 +1,34 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["github>TanksterAI/.github:node"],
+  "packageRules": [
+    {
+      "description": "Track the CURRENT Node line, not LTS.",
+      "matchDatasources": ["node-version"],
+      "matchPackageNames": ["node"],
+      "versioning": "node",
+      "ignoreUnstable": true,
+      "allowedVersions": "<99"
+    },
+    {
+      "description": "Storybook and its addons release together and must stay on one version.",
+      "matchPackageNames": ["storybook", "@storybook/**"],
+      "groupName": "storybook"
+    },
+    {
+      "description": "Vitest, its browser provider and Playwright move together.",
+      "matchPackageNames": ["vitest", "@vitest/**", "playwright"],
+      "groupName": "vitest"
+    },
+    {
+      "description": "Tailwind CSS and its Vite plugin release together.",
+      "matchPackageNames": ["tailwindcss", "@tailwindcss/**"],
+      "groupName": "tailwindcss"
+    },
+    {
+      "description": "Base UI and Tailwind decide every pixel: a bump must pass the story tests and be looked at, never automerged.",
+      "matchPackageNames": ["@base-ui/react", "tailwindcss", "@tailwindcss/**"],
+      "automerge": false
+    }
+  ]
+}

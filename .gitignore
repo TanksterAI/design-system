@@ -1,0 +1,6 @@
+node_modules/
+package-lock.json
+storybook-static/
+.wrangler/
+*.log
+.DS_Store

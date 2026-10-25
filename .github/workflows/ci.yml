@@ -1,0 +1,70 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # Supersede stale runs on a pull request, but let every run on main finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: Types, contrast contract, source rules, vendoring
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Install (exact pins in package.json; no committed lockfile)
+        run: npm install --no-audit --no-fund
+      - name: Type check
+        run: npm run typecheck
+      - name: Unit tests (WCAG contrast over glass in both themes, no raw colours, no inline styles, vendor script)
+        run: npm test
+
+  stories:
+    name: Stories - render, interactions and axe in dark, light, high contrast and forced colours
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Install (exact pins in package.json; no committed lockfile)
+        run: npm install --no-audit --no-fund
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Story tests (every story fails on an axe violation or a failed play function)
+        run: npm run test:stories
+      - name: Storybook builds
+        run: npm run build-storybook
+
+  # The one check the org-wide `ci-gate` ruleset requires. Add every new job to `needs`.
+  ci-gate:
+    name: ci-gate
+    if: always()
+    needs: [unit, stories]
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 2
+    steps:
+      - name: A required CI job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: |
+          echo "::error::A job this gate needs failed or was cancelled. See the failed job above."
+          exit 1
+      - name: All required CI jobs passed
+        run: echo "Every job this gate needs succeeded or was skipped."
