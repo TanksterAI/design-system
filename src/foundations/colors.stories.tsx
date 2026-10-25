@@ -5,6 +5,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 // The Ember Glass roles, rendered from the live tokens. Switch the theme in the toolbar to see light.
 const meta = {
   title: "Foundations/Colors",
+  // These stories show the surfaces themselves.
+  parameters: { surface: "none" },
 } satisfies Meta
 
 export default meta

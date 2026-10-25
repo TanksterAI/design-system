@@ -28,6 +28,7 @@ export const Marks: Story = {
 }
 
 export const Status: Story = {
+  parameters: { surface: "none" },
   render: () => (
     <Card className="w-[340px]">
       <CardContent className="flex flex-col gap-5">
@@ -79,7 +80,8 @@ export const Settings: Story = {
     </SettingGroup>
   ),
   play: async ({ canvasElement }) => {
-    const control = within(canvasElement).getByRole("switch", { name: /Let Claude control this browser/ })
+    // Named by the label alone and described by the description: neither is announced twice.
+    const control = within(canvasElement).getByRole("switch", { name: "Let Claude control this browser" })
     await expect(control).toHaveAccessibleDescription("Asks on your phone before risky actions")
     await userEvent.click(control)
     await expect(control).toBeChecked()

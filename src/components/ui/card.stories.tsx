@@ -8,6 +8,8 @@ const meta = {
   title: "Components/Card",
   component: Card,
   tags: ["autodocs"],
+  // A card is its own glass surface.
+  parameters: { surface: "none" },
 } satisfies Meta<typeof Card>
 
 export default meta

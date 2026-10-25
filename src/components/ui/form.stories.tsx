@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
+import { expect } from "storybook/test"
 
 import { Button } from "./button"
 import { Card, CardContent, CardHeader, CardTitle } from "./card"
@@ -12,6 +13,8 @@ import { Spinner } from "./spinner"
 const meta = {
   title: "Components/Form and primitives",
   tags: ["autodocs"],
+  // Each story is a card, its own surface.
+  parameters: { surface: "none" },
 } satisfies Meta
 
 export default meta
@@ -57,4 +60,12 @@ export const Primitives: Story = {
       </CardContent>
     </Card>
   ),
+  play: async ({ canvasElement }) => {
+    // Separators must actually paint: a 1 px line across the card.
+    for (const separator of canvasElement.querySelectorAll<HTMLElement>('[data-slot="separator"]')) {
+      const box = separator.getBoundingClientRect()
+      await expect(box.height).toBe(1)
+      await expect(box.width).toBeGreaterThan(100)
+    }
+  },
 }

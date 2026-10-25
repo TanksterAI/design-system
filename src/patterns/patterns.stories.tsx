@@ -14,6 +14,8 @@ import { StatusIndicator } from "@/components/tankster/status-indicator"
 // consent page are built from. Review these for layout and feel; the components have their own pages.
 const meta = {
   title: "Patterns/Screens",
+  // Each screen brings its own glass.
+  parameters: { surface: "none" },
 } satisfies Meta
 
 export default meta
