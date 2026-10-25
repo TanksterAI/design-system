@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import { expect, fn, userEvent, within } from "storybook/test"
+import { expect, fn, userEvent, waitFor, within } from "storybook/test"
 
 import { Label } from "./label"
 import { Switch } from "./switch"
@@ -23,10 +23,36 @@ export const Labelled: Story = {
   ),
   play: async ({ args, canvasElement }) => {
     const toggle = within(canvasElement).getByRole("switch", { name: "Relay in this browser" })
+    const thumb = toggle.parentElement!.querySelector<HTMLElement>('[data-slot="switch-thumb"]')!
+    const start = thumb.getBoundingClientRect().left
     await expect(toggle).not.toBeChecked()
     await userEvent.click(toggle)
     await expect(toggle).toBeChecked()
-    await expect(args.onCheckedChange).toHaveBeenCalled()
+    await expect(args.onCheckedChange).toHaveBeenCalledWith(true)
+    // The thumb travels towards the end of the line: right in left-to-right text.
+    await waitFor(() => expect(thumb.getBoundingClientRect().left).toBeGreaterThan(start + 15))
+    await userEvent.keyboard(" ")
+    await expect(toggle).not.toBeChecked()
+  },
+}
+
+export const RightToLeft: Story = {
+  render: (args) => (
+    <div dir="rtl">
+      <Label className="gap-3">
+        <Switch {...args} />
+        Relay in this browser
+      </Label>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const toggle = within(canvasElement).getByRole("switch", { name: "Relay in this browser" })
+    const thumb = toggle.parentElement!.querySelector<HTMLElement>('[data-slot="switch-thumb"]')!
+    const start = thumb.getBoundingClientRect().left
+    await userEvent.click(toggle)
+    await expect(toggle).toBeChecked()
+    // In right-to-left text the thumb starts on the right and travels left.
+    await waitFor(() => expect(thumb.getBoundingClientRect().left).toBeLessThan(start - 15))
   },
 }
 

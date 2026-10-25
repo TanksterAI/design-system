@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { RefreshCwIcon, ArrowRightIcon } from "lucide-react"
-import { expect, fn, userEvent, within } from "storybook/test"
+import { expect, fn, userEvent, waitFor, within } from "storybook/test"
 
 import { Button } from "./button"
 
@@ -36,6 +36,15 @@ export const Variants: Story = {
       <Button variant="link">Open settings</Button>
     </div>
   ),
+  play: async ({ canvasElement }) => {
+    // Forced colours drop the box-shadow focus ring: only the focused button may carry an outline.
+    if (!window.matchMedia("(forced-colors: active)").matches) return
+    const [first, second] = within(canvasElement).getAllByRole("button")
+    await userEvent.tab()
+    await waitFor(() => expect(first).toHaveFocus())
+    await expect(getComputedStyle(first).outlineStyle).toBe("solid")
+    await expect(getComputedStyle(second).outlineStyle).toBe("none")
+  },
 }
 
 export const Sizes: Story = {

@@ -33,8 +33,9 @@ function Switch({
         type="checkbox"
         role="switch"
         data-slot="switch-input"
-        // The hit area reaches past the track, for a target of at least 44 x 40 px.
-        className="peer absolute -inset-x-3 -inset-y-2 z-10 m-0 cursor-pointer appearance-none opacity-0 disabled:cursor-not-allowed"
+        // The input covers the track exactly (44 x 26 px, or 34 x 24 px when small: at least the
+        // 24 px WCAG minimum) and never overhangs, so it cannot steal clicks from its neighbours.
+        className="peer absolute inset-0 m-0 cursor-pointer appearance-none opacity-0 disabled:cursor-not-allowed group-data-[size=sm]/switch:-inset-y-0.5"
         onChange={(event) => {
           onChange?.(event)
           onCheckedChange?.(event.currentTarget.checked)
@@ -49,7 +50,7 @@ function Switch({
       <span
         aria-hidden="true"
         data-slot="switch-thumb"
-        className="pointer-events-none absolute top-1/2 left-[3px] -translate-y-1/2 rounded-full bg-muted-foreground shadow-sm transition-[translate,background-color] duration-300 ease-spring peer-checked:bg-primary-foreground peer-disabled:opacity-50 group-data-[size=default]/switch:size-5 group-data-[size=sm]/switch:size-3.5 group-data-[size=default]/switch:peer-checked:translate-x-[18px] group-data-[size=sm]/switch:peer-checked:translate-x-3.5"
+        className="pointer-events-none absolute start-[3px] top-1/2 -translate-y-1/2 rounded-full bg-muted-foreground shadow-sm transition-[translate,background-color] duration-300 ease-spring peer-checked:bg-primary-foreground peer-disabled:opacity-50 group-data-[size=default]/switch:size-5 group-data-[size=sm]/switch:size-3.5 group-data-[size=default]/switch:peer-checked:translate-x-[18px] group-data-[size=sm]/switch:peer-checked:translate-x-3.5 rtl:group-data-[size=default]/switch:peer-checked:-translate-x-[18px] rtl:group-data-[size=sm]/switch:peer-checked:-translate-x-3.5"
       />
     </span>
   )

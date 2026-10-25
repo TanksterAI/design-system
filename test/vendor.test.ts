@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 
@@ -96,12 +96,28 @@ describe("vendor", () => {
     expect(() => readFileSync(path.join(dest, "components/ui/local.tsx"))).toThrow()
   })
 
-  test("refuses to overwrite a folder that is not a vendored copy", () => {
+  test("never overwrites a folder that is not a vendored copy, even with --force", () => {
     const dest = path.join(tempDir(), "product")
-    mkdirSync(dest)
-    writeFileSync(path.join(dest, "main.ts"), "precious\n")
+    mkdirSync(path.join(dest, "src"), { recursive: true })
+    writeFileSync(path.join(dest, "src/main.ts"), "precious\n")
     expect(() => vendor(dest)).toThrow(/not a vendored copy/)
-    expect(readFileSync(path.join(dest, "main.ts"), "utf8")).toBe("precious\n")
+    expect(() => vendor(dest, { force: true })).toThrow(/not a vendored copy/)
+    expect(readFileSync(path.join(dest, "src/main.ts"), "utf8")).toBe("precious\n")
+  })
+
+  test("a copy converted to CRLF line endings still counts as untouched", () => {
+    const dest = path.join(tempDir(), "tankster-ui")
+    vendor(dest)
+    const file = path.join(dest, "lib/utils.ts")
+    writeFileSync(file, readFileSync(file, "utf8").replace(/\n/g, "\r\n"))
+    expect(unsafeToReplace(dest)).toBeNull()
+  })
+
+  test("does not follow symbolic links while checking a copy", () => {
+    const dest = path.join(tempDir(), "tankster-ui")
+    vendor(dest)
+    symlinkSync(dest, path.join(dest, "loop"))
+    expect(unsafeToReplace(dest)?.kind).toBe("changed")
   })
 
   test("fills an empty folder", () => {

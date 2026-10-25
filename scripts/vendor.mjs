@@ -6,7 +6,7 @@
 // over every copied file and the file list, so a product can tell whether its copy is current or
 // edited, and so this script never deletes work it did not write.
 import { createHash, randomBytes } from "node:crypto"
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 
@@ -16,7 +16,8 @@ const PKG = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"))
 const FILES_HEADER = "files:"
 
 /**
- * Every file under `dir`, relative to it with forward slashes, sorted.
+ * Every file under `dir`, relative to it with forward slashes, sorted. Symbolic links are listed as
+ * entries, never followed, so a link cycle cannot recurse.
  * @param {string} dir
  * @returns {string[]}
  */
@@ -27,7 +28,7 @@ function listFiles(dir) {
   const walk = (at) => {
     for (const name of readdirSync(at).sort()) {
       const full = path.join(at, name)
-      if (statSync(full).isDirectory()) walk(full)
+      if (lstatSync(full).isDirectory()) walk(full)
       else out.push(path.relative(dir, full).split(path.sep).join("/"))
     }
   }
@@ -48,7 +49,8 @@ export function distributableFiles() {
 }
 
 /**
- * One hash over the relative paths and contents, in a stable order.
+ * One hash over the relative paths and contents, in a stable order. Line endings are normalised, so
+ * a product checked out with CRLF conversion (core.autocrlf) does not read as edited.
  * @param {string[]} files
  * @param {string} [base]
  * @returns {string}
@@ -57,7 +59,7 @@ export function contentHash(files, base = SRC) {
   const hash = createHash("sha256")
   for (const file of files) {
     hash.update(file + "\0")
-    hash.update(readFileSync(path.join(base, file)))
+    hash.update(readFileSync(path.join(base, file), "utf8").replace(/\r\n/g, "\n"))
     hash.update("\0")
   }
   return hash.digest("hex")
@@ -78,31 +80,38 @@ export function parseVersion(text) {
 }
 
 /**
- * Why an existing folder must not be replaced, or null when it is safe: it is empty, or it is an
- * untouched copy written by this script (same files, same hash).
+ * Whether an existing folder may be replaced. `foreign` means it is not empty and not a copy this
+ * script wrote: that is never replaced, even with --force. `changed` means it is our copy but was
+ * edited or has files we did not write: --force replaces it. null means it is safe: empty, or an
+ * untouched copy (same files, same hash).
  * @param {string} dest
- * @returns {string | null}
+ * @returns {{ kind: "foreign" | "changed", reason: string } | null}
  */
 export function unsafeToReplace(dest) {
-  const present = listFiles(dest)
-  if (present.length === 0) return null
+  if (readdirSync(dest).length === 0) return null
+  // Check the marker before walking anything, so a wrong path is refused at once.
   const marker = path.join(dest, "VERSION")
   const version = existsSync(marker) ? parseVersion(readFileSync(marker, "utf8")) : null
-  if (!version) return `${dest} is not empty and is not a vendored copy of ${PKG.name}. Pick an empty or new folder.`
+  if (!version) {
+    return { kind: "foreign", reason: `${dest} is not empty and is not a vendored copy of ${PKG.name}. Pick an empty or new folder.` }
+  }
+  const present = listFiles(dest)
   const extra = present.filter((f) => f !== "VERSION" && !version.files.includes(f))
   const missing = version.files.filter((f) => !present.includes(f))
   if (extra.length || missing.length) {
-    return `${dest} has files the last vendoring did not write (${[...extra, ...missing.map((f) => `missing ${f}`)].join(", ")}).`
+    const list = [...extra, ...missing.map((f) => `missing ${f}`)].join(", ")
+    return { kind: "changed", reason: `${dest} has files the last vendoring did not write (${list}).` }
   }
   if (contentHash(version.files, dest) !== version.hash) {
-    return `${dest} was edited after it was vendored: its files no longer match the hash in VERSION.`
+    return { kind: "changed", reason: `${dest} was edited after it was vendored: its files no longer match the hash in VERSION.` }
   }
   return null
 }
 
 /**
- * Writes a fresh copy into `target`. An existing copy is replaced only when it is untouched (or with
- * `force`); the new copy is built beside it and swapped in, so a failure never leaves half a copy.
+ * Writes a fresh copy into `target`. An existing copy is replaced only when it is untouched, or with
+ * `force` when it was edited; a folder this script did not write is never replaced. The new copy is
+ * built beside the target and swapped in, so a failure never leaves half a copy.
  * @param {string} target
  * @param {{ force?: boolean }} [options]
  * @returns {{ files: string[], hash: string }}
@@ -113,8 +122,9 @@ export function vendor(target, { force = false } = {}) {
     throw new Error("Refusing to vendor into this repository or a folder that contains it.")
   }
   if (existsSync(dest)) {
-    const reason = unsafeToReplace(dest)
-    if (reason && !force) throw new Error(`${reason} Re-run with --force to replace it anyway.`)
+    const problem = unsafeToReplace(dest)
+    if (problem?.kind === "foreign") throw new Error(problem.reason)
+    if (problem && !force) throw new Error(`${problem.reason} Re-run with --force to replace it, discarding those changes.`)
   }
 
   const files = distributableFiles()
