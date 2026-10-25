@@ -4,13 +4,25 @@
  * glass utilities. Nothing here loads from the network.
  */
 @import "tailwindcss";
-@import "tw-animate-css";
 @import "./tokens.css";
 
 @source "../components";
 
-/* shadcn's dark variant, for explicit `.dark` islands. The tokens already switch on their own. */
-@custom-variant dark (&:is(.dark *));
+/*
+ * `dark:` fires wherever the dark tokens apply: inside `.dark`, or by default unless the system asks
+ * for light or a `.light` ancestor forces it. (shadcn's `&:is(.dark *)` assumes dark is opt-in.)
+ * Components should rarely need it: the tokens already switch on their own.
+ */
+@custom-variant dark {
+  &:where(.dark, .dark *) {
+    @slot;
+  }
+  @media not (prefers-color-scheme: light) {
+    &:where(:not(.light, .light *)) {
+      @slot;
+    }
+  }
+}
 /* Not built into Tailwind 4.3: Chrome 118+ only today, so glass also has opaque inner surfaces. */
 @custom-variant reduce-transparency {
   @media (prefers-reduced-transparency: reduce) {
@@ -159,12 +171,50 @@
   }
 }
 
+/*
+ * The switch under forced colours (Windows High Contrast and similar): the system repaints
+ * backgrounds and drops box shadows, which would make on and off identical and hide the focus ring.
+ * System colours keep the states apart and an outline marks focus.
+ */
+@media (forced-colors: active) {
+  [data-slot="switch-track"],
+  [data-slot="switch-thumb"] {
+    forced-color-adjust: none;
+    opacity: 1;
+  }
+  [data-slot="switch-track"] {
+    background-color: Canvas;
+    border-color: CanvasText;
+  }
+  [data-slot="switch-thumb"] {
+    background-color: CanvasText;
+  }
+  [data-slot="switch-input"]:checked ~ [data-slot="switch-track"] {
+    background-color: Highlight;
+    border-color: Highlight;
+  }
+  [data-slot="switch-input"]:checked ~ [data-slot="switch-thumb"] {
+    background-color: HighlightText;
+  }
+  [data-slot="switch-input"]:disabled ~ [data-slot="switch-track"] {
+    border-color: GrayText;
+  }
+  [data-slot="switch-input"]:disabled ~ [data-slot="switch-thumb"] {
+    background-color: GrayText;
+  }
+  [data-slot="switch-input"]:focus-visible ~ [data-slot="switch-track"] {
+    outline: 2px solid CanvasText;
+    outline-offset: 2px;
+  }
+}
+
 /* Every animation and transition stops for people who ask for less motion. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;

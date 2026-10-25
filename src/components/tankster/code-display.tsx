@@ -14,7 +14,9 @@ function CodeDisplay({
   groupSize = 4,
   ...props
 }: React.ComponentProps<"div"> & { code: string; label?: string; groupSize?: number }) {
-  const groups = code.match(new RegExp(`.{1,${groupSize}}`, "g")) ?? [code]
+  const size = Math.max(1, Math.floor(groupSize) || 1)
+  const groups: string[] = []
+  for (let i = 0; i < code.length; i += size) groups.push(code.slice(i, i + size))
   return (
     <div data-slot="code-display" className={cn("glass-inset flex flex-col items-center gap-2 rounded-xl px-5 py-4", className)} {...props}>
       <span className="font-mono text-[0.6875rem] tracking-[0.14em] text-muted-foreground uppercase">{label}</span>

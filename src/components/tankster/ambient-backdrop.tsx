@@ -3,7 +3,9 @@ import { cn } from "../../lib/utils"
 /**
  * The soft ember and rose glows that glass panels frost over. Purely decorative (aria-hidden), fixed
  * behind its parent's content; under reduced transparency or more contrast it disappears, leaving
- * the plain background. Put it first inside a `relative` container.
+ * the plain background. Put it first inside a `relative isolate` container: `isolate` keeps its
+ * negative z-index above the container's own background. Text and controls never sit on the glow
+ * itself; put them on glass, glass-inset, popover or the plain background.
  */
 function AmbientBackdrop({ className, ...props }: React.ComponentProps<"div">) {
   return (

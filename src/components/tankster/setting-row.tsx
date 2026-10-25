@@ -1,5 +1,3 @@
-"use client"
-
 import * as React from "react"
 
 import { cn } from "../../lib/utils"
@@ -17,8 +15,9 @@ function SettingGroup({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 /**
- * A labelled switch with a description: the whole row is the label, the description is announced
- * with the switch (aria-describedby), and the row keeps a 44 px target.
+ * A labelled switch with a description. The whole row is clickable (it is the label), the switch is
+ * named by the label text alone and described by the description, and the row keeps a 44 px target.
+ * Renders the same on the server, so it works on pages without JavaScript and submits with a form.
  */
 function SettingRow({
   className,
@@ -28,6 +27,9 @@ function SettingRow({
   defaultChecked,
   onCheckedChange,
   disabled,
+  name,
+  value,
+  required,
   ...props
 }: Omit<React.ComponentProps<"label">, "onChange"> & {
   label: React.ReactNode
@@ -36,6 +38,9 @@ function SettingRow({
   defaultChecked?: boolean
   onCheckedChange?: (checked: boolean) => void
   disabled?: boolean
+  name?: string
+  value?: string
+  required?: boolean
 }) {
   const id = React.useId()
   return (
@@ -46,7 +51,9 @@ function SettingRow({
       {...props}
     >
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-sm font-medium">{label}</span>
+        <span id={`${id}-label`} className="text-sm font-medium">
+          {label}
+        </span>
         {description ? (
           <span id={`${id}-description`} className="text-xs text-muted-foreground">
             {description}
@@ -57,7 +64,13 @@ function SettingRow({
         checked={checked}
         defaultChecked={defaultChecked}
         onCheckedChange={onCheckedChange}
+        readOnly={checked !== undefined && !onCheckedChange ? true : undefined}
         disabled={disabled}
+        name={name}
+        value={value}
+        required={required}
+        // Without these the wrapping label would name the switch with the description as well.
+        aria-labelledby={`${id}-label`}
         aria-describedby={description ? `${id}-description` : undefined}
       />
     </label>

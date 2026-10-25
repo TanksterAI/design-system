@@ -31,16 +31,16 @@ function FactItem({
     <li
       data-slot="fact-item"
       data-tone={tone}
-      className={cn("grid grid-cols-[1.25rem_1fr] items-start gap-3 px-4 py-3", className)}
+      className={cn("group/fact grid grid-cols-[1.25rem_1fr] items-start gap-3 px-4 py-3", className)}
       {...props}
     >
-      <span aria-hidden="true" className="mt-0.5 text-brand-text in-data-[tone=warning]:text-warning [&_svg]:size-[1.125rem]">
+      <span aria-hidden="true" className="mt-0.5 text-brand-text group-data-[tone=warning]/fact:text-warning [&_svg]:size-[1.125rem]">
         {icon}
       </span>
       <span className="flex min-w-0 flex-col gap-0.5">
         <strong className="text-sm font-semibold [overflow-wrap:anywhere]">{title}</strong>
         {children ? (
-          <span className="text-xs text-muted-foreground in-data-[tone=warning]:text-foreground">{children}</span>
+          <span className="text-xs text-muted-foreground group-data-[tone=warning]/fact:text-foreground">{children}</span>
         ) : null}
       </span>
     </li>
