@@ -27,7 +27,7 @@
     },
     {
       "description": "Base UI and Tailwind decide every pixel: a bump must pass the story tests and be looked at, never automerged.",
-      "matchPackageNames": ["@base-ui/react", "tailwindcss", "@tailwindcss/**", "tw-animate-css"],
+      "matchPackageNames": ["@base-ui/react", "tailwindcss", "@tailwindcss/**"],
       "automerge": false
     }
   ]

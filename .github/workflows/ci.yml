@@ -8,7 +8,8 @@ on:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Supersede stale runs on a pull request, but let every run on main finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -33,7 +34,7 @@ jobs:
         run: npm test
 
   stories:
-    name: Stories - render, interactions and axe in dark, light and high contrast
+    name: Stories - render, interactions and axe in dark, light, high contrast and forced colours
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:

@@ -10,7 +10,10 @@ const dirname = import.meta.dirname
 
 // The story tests render every story in real Chromium and fail on any axe accessibility violation
 // (parameters.a11y.test = "error" in .storybook/preview.tsx) or failed play function.
-function storyProject(name: string, contextOptions: { colorScheme: "dark" | "light"; contrast?: "more" }) {
+function storyProject(
+  name: string,
+  contextOptions: { colorScheme: "dark" | "light"; contrast?: "more"; forcedColors?: "active" },
+) {
   return {
     extends: true,
     plugins: [storybookTest({ configDir: path.join(dirname, ".storybook") })],
@@ -42,7 +45,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: "unit",
-          include: ["test/**/*.test.ts"],
+          include: ["test/**/*.test.{ts,tsx}"],
           environment: "node",
         },
       },
@@ -53,6 +56,8 @@ export default defineConfig({
       storyProject("stories-light", { colorScheme: "light" }),
       storyProject("stories-dark-solid", { colorScheme: "dark", contrast: "more" }),
       storyProject("stories-light-solid", { colorScheme: "light", contrast: "more" }),
+      // And under forced colours (Windows High Contrast), where the system repaints every colour.
+      storyProject("stories-forced", { colorScheme: "dark", forcedColors: "active" }),
     ],
   },
 })

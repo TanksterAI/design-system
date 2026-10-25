@@ -15,11 +15,19 @@ const preview: Preview = {
     a11y: { test: "error" },
   },
   decorators: [
-    // Every story sits on the ambient glow, so glass is judged where it will really be used.
-    (Story) => (
+    // Every story sits on the ambient glow, so glass is judged where it will really be used. Text and
+    // controls never sit on the bare glow (the contrast contract does not allow it), so each story is
+    // placed on a glass panel unless it brings its own surface: `parameters: { surface: "none" }`.
+    (Story, { parameters }) => (
       <div className="relative isolate flex min-h-dvh items-center justify-center p-10">
         <AmbientBackdrop />
-        <Story />
+        {parameters.surface === "none" ? (
+          <Story />
+        ) : (
+          <div className="glass rounded-2xl p-6">
+            <Story />
+          </div>
+        )}
       </div>
     ),
     // "System" follows the OS like the products do; the other two force a theme.
