@@ -182,8 +182,18 @@ describe("built outputs", () => {
       expect(media, "the system light theme and .light must be identical").toEqual(light)
       expect(Object.keys(light).sort()).toEqual(Object.keys(dark).sort())
       expect(css).toContain("@media (prefers-color-scheme: light)")
+      // Each theme block sets color-scheme, so scrollbars and form controls follow it even when a
+      // product loads only this file.
+      expect(dark["color-scheme"]).toBe("dark")
+      expect(media["color-scheme"]).toBe("light")
+      expect(light["color-scheme"]).toBe("light")
     })
   }
+
+  test("the Ember Glass values keep their written form: glass saturation is 140%", () => {
+    expect(read("dist/tokens.css")).toContain("--glass-saturate: 140%;")
+    expect(JSON.parse(read("dist/tokens.json")).shared["--glass-saturate"]).toBe("140%")
+  })
 
   test("tankster.css writes every --tk-* alias as a literal, never var()", () => {
     const css = read("dist/tankster.css")

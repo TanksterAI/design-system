@@ -181,12 +181,14 @@ const tokensCss = themed(
   true,
 )
 
+// color-scheme is set here too, as design-tokens' tankster.css did, so a product that loads only this
+// file (the migration path) keeps dark scrollbars and form controls. Harmless next to tokens.css.
 const tanksterCss = themed(
   "/* @tanksterai/tokens: --tk-* migration aliases, as literal values in every theme block. Generated; do not edit. Removed in 2.0.0. */",
   dark.tkShared,
   dark.tkRoles,
   light.tkRoles,
-  false,
+  true,
 )
 
 /** @param {Token[]} tokens */
