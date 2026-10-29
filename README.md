@@ -18,7 +18,9 @@ The one design system for Tankster AI's interfaces, published as three private n
 | --- | --- |
 | The DTCG source is valid, the themes only alias raw values, and every token output is byte for byte a fresh build | `test/tokens.test.ts` |
 | Text holds 4.5:1 and control edges 3:1 in both themes, on every surface text may sit on (glass over the brightest glow, glass-inset, popover, the raised surface, a modal dialog over the page), tints included | `test/contrast.test.ts`, reading `packages/tokens/dist/tokens.json` |
-| Every story passes axe and its play function in five modes (dark, light, both with more contrast, forced colours); so does every HTML recipe, styled only by the compiled stylesheet | `npm run test:stories`, `npm run test:recipes` |
+| Every story passes axe and its play function in five modes (dark, light, both with more contrast, forced colours); so does every HTML recipe, styled only by the compiled stylesheet, plus what axe does not check: every meter named, every field error wired to its control, every confirm dialog starting on its safe choice and submitting its action | `npm run test:stories`, `npm run test:recipes` |
+| The relay popup fits Chrome's extension popup: 360 px wide, at most 600 px tall | the popup stories' play functions and `npm run test:recipes`, `budgets.json` |
+| Releases happen only from `main`; the commit-back workflows never push to `main`; every action is pinned to a commit | `test/workflows.test.ts` |
 | Every component renders completely on the server with no `style` attribute, and every recipe is exactly its story's server output | `test/ssr.test.tsx` |
 | Every story looks as approved, in both themes | `npm run test:visual` (Vitest `toMatchScreenshot`, baselines from CI) |
 | Nothing public is removed or renamed without a major version | `api/public-api.json`, `scripts/breaking.mjs` |
