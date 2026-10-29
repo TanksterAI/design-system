@@ -1,0 +1,28 @@
+<!-- Tankster UI "public page" head (@tanksterai/css {{tankster-ui-version}}). Only for a page that exists
+     to be found (a landing or product page). Replace every {{placeholder}}; {{assets}} is where the
+     package's dist/ files are served from. Fill the JSON-LD from jsonld-organization.json and, on a
+     product page, jsonld-software-application.json. Put the same question-and-answer content in plain
+     HTML on the page, so answer engines can quote it. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="robots" content="index, follow">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="tankster-ui" content="css@{{tankster-ui-version}}">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<link rel="canonical" href="{{canonical-url}}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Tankster AI">
+<meta property="og:locale" content="en_GB">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:url" content="{{canonical-url}}">
+<meta property="og:image" content="{{og-image-url}}">
+<meta property="og:image:alt" content="{{og-image-alt}}">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="{{assets}}/fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{assets}}/fonts.css">
+<link rel="stylesheet" href="{{assets}}/tankster.css">
+<script type="application/ld+json" nonce="{{nonce}}">{{organization-json-ld}}</script>
+<script type="application/ld+json" nonce="{{nonce}}">{{software-application-json-ld}}</script>

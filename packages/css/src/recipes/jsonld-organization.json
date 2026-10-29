@@ -1,0 +1,8 @@
+{
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "name": "Tankster AI Ltd",
+  "url": "https://tanksterai.com",
+  "logo": "{{logo-url}}",
+  "sameAs": ["https://github.com/TanksterAI"]
+}

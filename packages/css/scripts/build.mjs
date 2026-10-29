@@ -1,0 +1,144 @@
+// Builds @tanksterai/css's dist/:
+//
+//   tankster.css    ONE pre-compiled stylesheet (Tailwind 4 CLI, minified): the tokens, the --tk-*
+//                   migration aliases, glass, every class the components, stories and recipes use,
+//                   theme switching, the reduced-motion and forced-colours rules, and
+//                   --tankster-ui-version. Products need neither Tailwind nor React.
+//   theme.css       The Tailwind theme entry, for apps that do use Tailwind (tokens inlined).
+//   fonts.css       @font-face for Geist and Geist Mono (SIL OFL 1.1), font-display: swap, pointing at
+//   fonts/          the self-hosted woff2 files and both licence texts.
+//   recipes/        Static markup for every story, rendered with renderToString from the built
+//                   @tanksterai/react, plus the <head> recipes, JSON-LD templates, a page shell and
+//                   recipes.json (the index).
+//   SHA256SUMS      A hash of every file above.
+//
+// AGENTS.md is written afterwards by scripts/agents.mjs at the repository root, from the API file.
+import { execFileSync } from "node:child_process"
+import { createHash } from "node:crypto"
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { createRequire } from "node:module"
+import path from "node:path"
+
+import { renderAllStories } from "../../../scripts/stories.mjs"
+
+const root = path.resolve(import.meta.dirname, "..")
+const dist = path.join(root, "dist")
+const require = createRequire(import.meta.url)
+const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"))
+const VERSION = pkg.version
+const tokensDir = path.dirname(require.resolve("@tanksterai/tokens/package.json"))
+const tokensCss = readFileSync(path.join(tokensDir, "dist/tokens.css"), "utf8")
+
+/** @param {string} what */
+const banner = (what) =>
+  `/*! @tanksterai/css ${VERSION} | ${what} | MIT. Geist and Geist Mono: SIL OFL 1.1 (fonts/). Generated: do not edit. */\n`
+const versionRule = `:root{--tankster-ui-version:"${VERSION}"}\n`
+
+rmSync(dist, { recursive: true, force: true })
+mkdirSync(path.join(dist, "fonts"), { recursive: true })
+mkdirSync(path.join(dist, "recipes"), { recursive: true })
+
+// 1. The compiled stylesheet.
+const cli = path.join(path.dirname(require.resolve("@tailwindcss/cli/package.json")), "dist", "index.mjs")
+const compiled = path.join(dist, ".compiled.css")
+execFileSync(process.execPath, [cli, "-i", path.join(root, "src/tankster.css"), "-o", compiled, "--minify"], {
+  cwd: root,
+  stdio: ["ignore", "ignore", "inherit"],
+})
+const css = readFileSync(compiled, "utf8").replace(/^\/\*![^*]*\*\/\n?/, "").trimEnd()
+rmSync(compiled)
+writeFileSync(path.join(dist, "tankster.css"), `${banner("Ember Glass, compiled with Tailwind CSS 4")}${css}\n${versionRule}`)
+
+// 2. The Tailwind theme entry, with the tokens inlined so it needs no other package.
+const themeSource = readFileSync(path.join(root, "src/theme.css"), "utf8")
+const IMPORT = '@import "@tanksterai/tokens/tokens.css";'
+if (!themeSource.includes(IMPORT)) throw new Error(`src/theme.css must contain ${IMPORT}`)
+writeFileSync(
+  path.join(dist, "theme.css"),
+  `${banner("Ember Glass Tailwind theme: import after tailwindcss, add @tanksterai/react to @source")}${themeSource.replace(IMPORT, tokensCss.trim())}\n${versionRule}`,
+)
+
+// 3. Fonts: every normal-style subset Fontsource ships, so unicode-range picks what a page needs.
+const faces = []
+const preload = []
+for (const [name, label] of [
+  ["@fontsource-variable/geist", "Geist"],
+  ["@fontsource-variable/geist-mono", "GeistMono"],
+]) {
+  const dir = path.dirname(require.resolve(`${name}/package.json`))
+  const index = readFileSync(path.join(dir, "index.css"), "utf8")
+  for (const block of index.match(/@font-face\s*\{[^}]*\}/g) ?? []) {
+    const file = /url\(\.\/files\/([^)]+\.woff2)\)/.exec(block)?.[1]
+    if (!file) throw new Error(`${name}: an @font-face without a woff2 file`)
+    if (!/font-display:\s*swap/.test(block)) throw new Error(`${name}: ${file} is not font-display: swap`)
+    copyFileSync(path.join(dir, "files", file), path.join(dist, "fonts", file))
+    faces.push(block.replace(`url(./files/${file})`, `url(./fonts/${file})`).replace(/'/g, '"'))
+    if (/-latin-wght-normal\.woff2$/.test(file)) preload.push(`fonts/${file}`)
+  }
+  copyFileSync(path.join(dir, "LICENSE"), path.join(dist, "fonts", `LICENSE-${label}.txt`))
+}
+writeFileSync(
+  path.join(dist, "fonts.css"),
+  `${banner("Geist and Geist Mono, self-hosted: no request leaves your origin")}${faces.join("\n\n")}\n`,
+)
+
+// 4. Recipes: every story's server markup, and the page-level templates.
+const stories = await renderAllStories()
+/** @param {string} text */
+const sha = (text) => createHash("sha256").update(text).digest("hex")
+const index = []
+for (const story of stories) {
+  if (/\sstyle="/.test(story.html)) throw new Error(`${story.id}: a style attribute in the server markup`)
+  const file = `${story.id}.html`
+  writeFileSync(path.join(dist, "recipes", file), story.html)
+  index.push({
+    id: story.id,
+    kind: story.kind,
+    title: story.title,
+    name: story.name,
+    file,
+    story: story.file,
+    surface: story.surface,
+    sha256: sha(story.html),
+  })
+}
+const templates = path.join(root, "src/recipes")
+for (const [file, kind, name, description] of [
+  ["head-private.html", "head", "Private page head", "Every page that is not meant to be found: sign-in, consent, approvals, app screens. noindex, nofollow and no structured data."],
+  ["head-public.html", "head", "Public page head", "A page meant to be found: title, description, canonical URL, Open Graph and the JSON-LD templates."],
+  ["jsonld-organization.json", "jsonld", "Organization JSON-LD", "schema.org Organization for Tankster AI Ltd, for public pages."],
+  ["jsonld-software-application.json", "jsonld", "SoftwareApplication JSON-LD", "schema.org SoftwareApplication with offers, for a public product page."],
+  ["document.html", "document", "Page shell", 'A whole page: lang="en-GB", one of the head recipes, the stylesheets and the ambient backdrop.'],
+]) {
+  const text = readFileSync(path.join(templates, file), "utf8").replaceAll("{{tankster-ui-version}}", VERSION)
+  writeFileSync(path.join(dist, "recipes", file), text)
+  index.push({ id: file.replace(/\.\w+$/, ""), kind, title: "Templates", name, file, description, preload, sha256: sha(text) })
+}
+writeFileSync(
+  path.join(dist, "recipes", "recipes.json"),
+  `${JSON.stringify({ name: "@tanksterai/css", version: VERSION, recipes: index }, null, 2)}\n`,
+)
+
+// 5. Checksums of everything in dist/.
+/**
+ * @param {string} dir
+ * @param {string} [base]
+ * @returns {string[]}
+ */
+function files(dir, base = dir) {
+  return readdirSync(dir)
+    .sort()
+    .flatMap((name) => {
+      const full = path.join(dir, name)
+      /** @type {string[]} */
+      const found = statSync(full).isDirectory() ? files(full, base) : [path.relative(base, full).split(path.sep).join("/")]
+      return found
+    })
+}
+const sums = files(dist)
+  .filter((f) => f !== "SHA256SUMS")
+  .map((f) => `${createHash("sha256").update(readFileSync(path.join(dist, f))).digest("hex")}  ${f}`)
+writeFileSync(path.join(dist, "SHA256SUMS"), `${sums.join("\n")}\n`)
+
+const size = statSync(path.join(dist, "tankster.css")).size
+console.log(`built @tanksterai/css ${VERSION}: tankster.css ${size} bytes, ${faces.length} font faces, ${index.length} recipes`)

@@ -1,0 +1,12 @@
+/*
+ * The source of @tanksterai/css's dist/tankster.css: Tailwind, the Ember Glass theme, the --tk-*
+ * migration aliases and every class the components, stories and recipes use, compiled once at
+ * build time so products need neither Tailwind nor React.
+ */
+@import "tailwindcss";
+@import "./theme.css";
+@import "@tanksterai/tokens/tankster.css";
+
+@source "../../react/src";
+@source "../../../stories";
+@source "./recipes";
