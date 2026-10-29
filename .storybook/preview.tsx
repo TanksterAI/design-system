@@ -1,10 +1,11 @@
 import type { Preview } from "@storybook/react-vite"
 import { withThemeByClassName } from "@storybook/addon-themes"
 
-import "../src/styles/fonts.css"
-import "../src/styles/globals.css"
+// The published stylesheet itself, compiled by `npm run build`: stories look exactly as products will.
+import "@tanksterai/css/fonts.css"
+import "@tanksterai/css/tankster.css"
 
-import { AmbientBackdrop } from "../src/components/tankster/ambient-backdrop"
+import { AmbientBackdrop } from "../packages/react/src/components/tankster/ambient-backdrop"
 
 const preview: Preview = {
   parameters: {
