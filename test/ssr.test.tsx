@@ -14,6 +14,8 @@ import { describe, expect, test } from "vitest"
 
 import * as ui from "@tanksterai/react"
 
+import { placeholders, recipeMarkup } from "../scripts/stories.mjs"
+
 const { Alert, AlertDescription, AlertTitle, AmbientBackdrop, Badge, Button, Card, CardAction, CardContent, CardDescription } = ui
 const { CardFooter, CardHeader, CardTitle } = ui
 const { CodeDisplay, FactItem, FactList, Input, Kbd, Label, Mark, Separator, SettingGroup, SettingRow, Skeleton, Spinner } = ui
@@ -141,6 +143,39 @@ describe("server rendering", () => {
     expect(attributes(html, /<button[^>]*command="close"[^>]*>/)).toMatchObject({ commandfor: "confirm", type: "button" })
   })
 
+  test("a dialog without a description has no aria-describedby pointing at nothing", () => {
+    const bare = renderToString(
+      <Dialog id="bare">
+        <DialogTrigger>Open</DialogTrigger>
+        <DialogContent>
+          <form method="post">
+            <DialogHeader>
+              <DialogTitle>Sure?</DialogTitle>
+            </DialogHeader>
+          </form>
+        </DialogContent>
+      </Dialog>,
+    )
+    expect(attributes(bare, /<dialog[^>]*>/)).not.toHaveProperty("aria-describedby")
+    // Found however deep it sits (here inside a form), so the confirm pattern keeps its description.
+    const nested = renderToString(
+      <Dialog id="nested">
+        <DialogContent>
+          <form method="post">
+            <DialogHeader>
+              <DialogDescription>Deep</DialogDescription>
+            </DialogHeader>
+          </form>
+        </DialogContent>
+      </Dialog>,
+    )
+    expect(attributes(nested, /<dialog[^>]*>/)).toMatchObject({ "aria-describedby": "nested-description" })
+  })
+
+  test("the steps keep list semantics", () => {
+    expect(attributes(html, /<ol[^>]*data-slot="steps"[^>]*>/)).toMatchObject({ role: "list" })
+  })
+
   test("the meter carries its value as an attribute, and the steps say their state in words", () => {
     expect(attributes(html, /<meter[^>]*>/)).toMatchObject({ value: "40", min: "0", max: "100", "aria-label": "Time left" })
     expect(html).toMatch(/aria-current="step"/)
@@ -173,8 +208,38 @@ describe("HTML recipes", () => {
 
   test.each(stories.map((s) => [s.id, s] as const))("%s equals its story's server output", (id, Story) => {
     const recipe = readFileSync(path.join(RECIPES, `${id}.html`), "utf8")
-    expect(recipe).toBe(renderToString(createElement(Story)))
+    expect(recipe).toBe(recipeMarkup(renderToString(createElement(Story))))
     expect(recipe).not.toMatch(/\sstyle="/)
+  })
+
+  test("dialog recipes carry the {{dialog-id}} placeholder wherever the id goes, and list it", () => {
+    const withDialogs = index.recipes.filter((r) => readFileSync(path.join(RECIPES, r.file), "utf8").includes("<dialog"))
+    expect(withDialogs.length).toBeGreaterThanOrEqual(3)
+    for (const r of withDialogs) {
+      const recipe = readFileSync(path.join(RECIPES, r.file), "utf8")
+      const PLACEHOLDER = /^\{\{dialog-id(-\d+)?\}\}$/
+      for (const [, value] of recipe.matchAll(/\scommandfor="([^"]*)"/g)) expect(value, `${r.file}: commandfor`).toMatch(PLACEHOLDER)
+      for (const [, tag] of recipe.matchAll(/(<dialog[^>]*>)/g)) {
+        const a = attributes(tag, /<dialog[^>]*>/)
+        expect(a.id, `${r.file}: dialog id`).toMatch(PLACEHOLDER)
+        expect(a["aria-labelledby"]).toBe(`${a.id}-title`)
+        if (a["aria-describedby"]) expect(a["aria-describedby"]).toBe(`${a.id}-description`)
+      }
+      expect(recipe).not.toMatch(/<dialog[^>]*\sid="(?!\{\{dialog-id)/)
+      expect((r as { placeholders?: string[] }).placeholders, r.file).toEqual(placeholders(recipe))
+      expect(placeholders(recipe)).toContain("{{dialog-id}}")
+    }
+  })
+
+  test("recipeMarkup replaces a dialog id everywhere it is used, and nothing else", () => {
+    const markup =
+      '<button commandfor="x-1" command="show-modal">Open</button><dialog id="x-1" aria-labelledby="x-1-title" aria-describedby="x-1-description">' +
+      '<h2 id="x-1-title">T</h2><p id="x-1-description">D</p><p id="x-10">other</p></dialog>'
+    expect(recipeMarkup(markup)).toBe(
+      '<button commandfor="{{dialog-id}}" command="show-modal">Open</button><dialog id="{{dialog-id}}" aria-labelledby="{{dialog-id}}-title" aria-describedby="{{dialog-id}}-description">' +
+        '<h2 id="{{dialog-id}}-title">T</h2><p id="{{dialog-id}}-description">D</p><p id="x-10">other</p></dialog>',
+    )
+    expect(placeholders(recipeMarkup('<dialog id="a"></dialog><dialog id="b"></dialog>'))).toEqual(["{{dialog-id-1}}", "{{dialog-id-2}}"])
   })
 
   test("the index's hashes match the files", () => {

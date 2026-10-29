@@ -90,6 +90,16 @@ describe("colours come only from the tokens", () => {
   })
 
   const templates = filesUnder(path.join(CSS, "recipes"), /\.(html|json)$/)
+
+  // test.each over an empty list runs nothing and passes: a moved directory or a changed extension
+  // must fail here instead of silently switching the rules off.
+  test("every rule has files to check", () => {
+    expect(css.length, "CSS sources").toBeGreaterThan(0)
+    expect(tsx.length, "component and story sources").toBeGreaterThan(10)
+    expect(components.length, "component sources").toBeGreaterThan(10)
+    expect(templates.length, "recipe templates").toBeGreaterThan(0)
+  })
+
   test.each(templates.map((f) => [rel(f), f]))("%s has no inline styles or raw colours", (_name, file) => {
     const source = readFileSync(file, "utf8")
     expect(source).not.toMatch(/\sstyle\s*=/)
