@@ -39,9 +39,12 @@ jobs:
     steps:
       # No token in .git/config while npm resolves dependencies: the write token is handed to git
       # only in the last step, just for the push.
+      # The branch as it is now, not the commit that started the run: a run can wait in the queue
+      # while more commits land, and the lockfile must match the latest manifests.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ github.ref_name }}
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: .nvmrc
@@ -84,6 +87,9 @@ jobs:
           fi
           # checkout kept no credentials, so let git ask gh, which reads GH_TOKEN.
           gh auth setup-git
-          git push
+          # Commits that landed while this ran (on a feature branch nothing else writes
+          # package-lock.json) go underneath the lockfile commit, so the push is a fast-forward.
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
           gh workflow run ci.yml --ref "$GITHUB_REF_NAME"
           gh workflow run security.yml --ref "$GITHUB_REF_NAME"
