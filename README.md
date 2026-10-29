@@ -1,43 +1,70 @@
 # Tankster UI · Ember Glass
 
-The shared design system for Tankster AI's interfaces: the browser-relay popup and settings, the front-door consent and status pages, and what comes next.
+The one design system for Tankster AI's interfaces, published as three private npm packages on GitHub Packages:
 
-- **Ember Glass** palette in OKLCH: warm charcoal ground, ember primary, a mint signal, frosted glass panels over soft ambient glows. Dark by default, with a matching light theme.
-- **Geist** and **Geist Mono**, bundled locally through Fontsource (no font requests to a CDN).
-- **[shadcn/ui](https://ui.shadcn.com) components on [Base UI](https://base-ui.com)**, styled with **[Tailwind CSS 4](https://tailwindcss.com)**, plus Tankster patterns: status indicator, fact list, pairing code display, setting rows, the mark and the ambient backdrop.
-- **[Storybook 10](https://storybook.js.org)** for documentation, and as the test harness.
+| Package | What it is | Who installs it |
+| --- | --- | --- |
+| [`@tanksterai/tokens`](packages/tokens) | The Ember Glass tokens: one W3C DTCG 2025.10 source (OKLCH), built with Style Dictionary into `tokens.css`, the `--tk-*` migration aliases (`tankster.css`), `tokens.json` and `SHA256SUMS` | Anything that wants the raw values; design tools |
+| [`@tanksterai/css`](packages/css) | One pre-compiled stylesheet (tokens, glass, every component class, theme switching, reduced motion, forced colours), self-hosted Geist fonts, a Tailwind theme, HTML recipes for every component and pattern, `<head>` recipes, and `AGENTS.md` | Every product. Workers and the extension use only this |
+| [`@tanksterai/react`](packages/react) | The React 19 components: shadcn/ui on Base UI, styled only by `@tanksterai/css` classes, complete on the server with no `style` attribute | React apps |
 
-## Guarantees, all tested
+- **Ember Glass**: warm charcoal ground, ember primary, the mint signal, frosted glass panels over soft ambient glows; dark by default with a matching light theme. Glass everywhere, and it always degrades to opaque.
+- **Geist** and **Geist Mono** (SIL OFL 1.1), self-hosted: no request ever leaves a product's origin.
+- **Storybook 10** documents every component and recipe, and is the test harness.
 
-| Guarantee | How |
+## Guarantees, all tested on the built packages
+
+| Guarantee | Gate |
 | --- | --- |
-| Text holds WCAG AA (4.5:1) and control edges 3:1, in both themes, on every surface text may sit on (background, glass over the brightest glow, glass-inset, popover), including tinted badges, alerts and hover states | `test/contrast.test.ts` converts every OKLCH token to sRGB and composites it, worst case |
-| Every story passes axe in five modes: dark, light, both with `prefers-contrast: more`, and forced colours | Storybook's Vitest addon in real Chromium, `a11y.test = "error"`. Axe cannot measure contrast over live glass, so it measures it in the high-contrast runs, where glass is opaque; the contrast contract covers glass itself |
-| Glass is never required: it turns opaque without `backdrop-filter`, with reduced transparency, more contrast or forced colours | the `glass` utility in `src/styles/globals.css`; the high-contrast story runs check the opaque path |
-| Components render completely on the server: no inline styles from them or their dependencies, controls named and working without JavaScript (nonce-only CSP friendly) | `test/ssr.test.tsx` renders every export with `renderToString` |
-| All motion stops under `prefers-reduced-motion` | one global rule in `globals.css` |
-| No raw colours outside the tokens, no inline styles in the source | `test/source-rules.test.ts` |
+| The DTCG source is valid, the themes only alias raw values, and every token output is byte for byte a fresh build | `test/tokens.test.ts` |
+| Text holds 4.5:1 and control edges 3:1 in both themes, on every surface text may sit on (glass over the brightest glow, glass-inset, popover, the raised surface, a modal dialog over the page), tints included | `test/contrast.test.ts`, reading `packages/tokens/dist/tokens.json` |
+| Every story passes axe and its play function in five modes (dark, light, both with more contrast, forced colours); so does every HTML recipe, styled only by the compiled stylesheet | `npm run test:stories`, `npm run test:recipes` |
+| Every component renders completely on the server with no `style` attribute, and every recipe is exactly its story's server output | `test/ssr.test.tsx` |
+| Every story looks as approved, in both themes | `npm run test:visual` (Vitest `toMatchScreenshot`, baselines from CI) |
+| Nothing public is removed or renamed without a major version | `api/public-api.json`, `scripts/breaking.mjs` |
+| The compiled CSS, the fonts and the infinite animations stay within budget, and one reduced-motion rule stops all motion | `test/budgets.test.ts`, `budgets.json` |
+| No raw colours outside the tokens, no inline styles anywhere | `test/source-rules.test.ts` |
 
 ## Develop
 
 Node 26 (see `.nvmrc`), then:
 
 ```sh
-npm install
-npm run storybook         # http://localhost:6006
+npm ci                  # the lockfile is generated in CI (lockfiles workflow); install scripts are off (.npmrc)
+npm run build           # tokens -> react -> css, then api/public-api.json and AGENTS.md
 npm run typecheck
-npm test                  # contrast contract, source rules, server rendering, vendoring
-npm run test:stories      # every story in Chromium; needs `npx playwright install chromium`
-npm run build-storybook
+npm test                # every unit gate, on the built packages
+npm run test:stories    # needs Chromium: npx playwright install chromium, or set CHROMIUM_PATH
+npm run test:recipes
+npm run storybook       # http://localhost:6006
 ```
 
-## Use it in a product
+Visual baselines are never written on a laptop: add the label `update-baselines` to your pull request (or run the **update-baselines** workflow on the branch), and CI commits fresh ones in its Playwright container. Change a token in `packages/tokens/tokens/`, then `npm run build` and commit `packages/tokens/dist/` and `api/public-api.json` with it.
 
-The repo is private, so products vendor it: `npm run vendor -- ../my-product/vendor/tankster-ui` copies the styles, components and utilities and writes a `VERSION` file (package version, content hash and file list). It refuses to replace a copy that was edited or has extra files unless you pass `--force`. See the Introduction page in Storybook for the CSS and import lines.
+## Releasing
 
-## Hosting
+Every pull request that changes `packages/` adds a changeset (`npx changeset`; see [.changeset/README.md](.changeset/README.md)). Merging to `main` opens or updates the **Version packages** pull request; merging that runs every gate on the built packages, publishes the three tarballs it tested to GitHub Packages, pushes one tag per package (`@tanksterai/css@1.0.0`) and creates a GitHub Release with the changelog, a Syft SBOM and the tarballs' SHA-256s. The owner gets an ntfy notification either way. Pre-releases go out under the `next` dist-tag (`npx changeset pre enter next`).
 
-Storybook is served by an assets-only Cloudflare Worker (`wrangler.jsonc`) at `tankster-storybook.rishi-tank.workers.dev`, private behind the Cloudflare Access application "Tankster Storybook" (owner only). All of it runs on Cloudflare's free plans.
+Until the Actions minutes reset, every job runs on the Google Cloud Build fallback runners (`runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}`).
+
+## Using it in a product
+
+Each product's `.npmrc`:
+
+```ini
+@tanksterai:registry=https://npm.pkg.github.com
+ignore-scripts=true
+```
+
+and an install token: `GITHUB_TOKEN` in Actions; elsewhere a classic token with only `read:packages` (GitHub Packages accepts no other kind for npm). Then follow `node_modules/@tanksterai/css/AGENTS.md`: which package a kind of product installs, every token, class, component and recipe, and the rules. A product's `CLAUDE.md` imports it with one line: `@node_modules/@tanksterai/css/AGENTS.md`.
+
+## Drift
+
+The **drift-report** workflow (Mondays 07:00 UTC) reads which version each product pins and serves, keeps one pinned issue, "UI version drift", up to date, and alerts on ntfy when a product falls out of support. Its product list is `drift/consumers.json`.
+
+## Hosting Storybook
+
+Storybook is served by an assets-only Cloudflare Worker (`wrangler.jsonc`) at `tankster-storybook.rishi-tank.workers.dev`, private behind the Cloudflare Access application "Tankster Storybook" (owner only). Its header shows the version. All of it runs on Cloudflare's free plans.
 
 Workers Builds deploys it on each push to `main`. Its settings live in Cloudflare, so they are recorded here:
 
@@ -46,11 +73,20 @@ Workers Builds deploys it on each push to `main`. Its settings live in Cloudflar
 | Worker | `tankster-storybook` (must match `name` in `wrangler.jsonc`) |
 | Repository and production branch | `TanksterAI/design-system`, `main` |
 | Root directory | `/` |
-| Build command | `npm run build-storybook` |
+| Build command | `npm run build-storybook` (builds the packages, then Storybook) |
 | Deploy command | `npx wrangler deploy` |
 | Preview builds | Off (the Worker has no preview URLs, and `wrangler preview` needs a `previews` block it does not have) |
 | Build token | `browser-relay-builds` (account-scoped Workers deploy token) |
 
+## Settings and secrets
+
+| Name | Where | What for |
+| --- | --- | --- |
+| "Allow GitHub Actions to create and approve pull requests" | Repository settings, Actions, General | The Version packages pull request |
+| `CI_RUNNER` | Organisation variable (maintained by the fallback dispatcher) | Which runner every job uses |
+| `ALERT_NTFY_URL` | Repository secret | The private ntfy topic URL for release and drift alerts (the same topic browser-relay's Worker uses) |
+| `DRIFT_REPORT_TOKEN` | Repository secret | Fine-grained token, read-only Contents and Pull requests on the consumer repositories (and the organisation's billing usage, if the quota line is wanted) |
+
 ## Licence
 
-[MIT](LICENSE)
+[MIT](LICENSE). Geist and Geist Mono: SIL Open Font License 1.1 (shipped in `@tanksterai/css/dist/fonts/`).
