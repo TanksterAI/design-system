@@ -1,5 +1,5 @@
 {
-  "$comment": "Performance budgets for @tanksterai/css, checked on the built package by test/budgets.test.ts. Each limit is the first build's size plus 10% (counts rounded down). Raise one only in a pull request that says why.",
+  "$comment": "Performance budgets for @tanksterai/css, checked on the built package by test/budgets.test.ts (and the popup by the relay popup stories and test/browser/recipes.browser.test.ts). Each size limit is the first build's size plus 10% (counts rounded down); the popup limit is Chrome's: an extension popup is at most 600 px tall. Raise one only in a pull request that says why.",
   "firstBuild": {
     "date": "2026-10-29",
     "cssGzipBytes": 10917,
@@ -13,6 +13,14 @@
     "fontBytes": 161554,
     "latinFontBytes": 57780,
     "infiniteAnimations": 3,
-    "reducedMotionRules": { "min": 1, "max": 1 }
+    "reducedMotionRules": { "min": 1, "max": 1 },
+    "popup": {
+      "widthPx": 360,
+      "maxHeightPx": 600,
+      "recipes": [
+        "patterns-screens--relay-popup-online",
+        "patterns-screens--relay-popup-pairing"
+      ]
+    }
   }
 }

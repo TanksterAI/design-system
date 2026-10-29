@@ -22,6 +22,10 @@
     "./tankster.css": "./dist/tankster.css",
     "./fonts.css": "./dist/fonts.css",
     "./theme.css": "./dist/theme.css",
+    "./jsonld": {
+      "types": "./dist/jsonld.d.mts",
+      "default": "./dist/jsonld.mjs"
+    },
     "./fonts/*": "./dist/fonts/*",
     "./recipes/*": "./dist/recipes/*",
     "./AGENTS.md": "./AGENTS.md",

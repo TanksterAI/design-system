@@ -10,6 +10,8 @@
 //   recipes/        Static markup for every story, rendered with renderToString from the built
 //                   @tanksterai/react, plus the <head> recipes, JSON-LD templates, a page shell and
 //                   recipes.json (the index).
+//   jsonld.mjs      jsonLd() and jsonLdScript(): JSON-LD escaped for a <script> element, for the
+//                   public head recipe.
 //   SHA256SUMS      A hash of every file above.
 //
 // AGENTS.md is written afterwards by scripts/agents.mjs at the repository root, from the API file.
@@ -19,7 +21,7 @@ import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, w
 import { createRequire } from "node:module"
 import path from "node:path"
 
-import { renderAllStories } from "../../../scripts/stories.mjs"
+import { placeholders, renderAllStories } from "../../../scripts/stories.mjs"
 
 const root = path.resolve(import.meta.dirname, "..")
 const dist = path.join(root, "dist")
@@ -57,6 +59,9 @@ writeFileSync(
   path.join(dist, "theme.css"),
   `${banner("Ember Glass Tailwind theme: import after tailwindcss, add @tanksterai/react to @source")}${themeSource.replace(IMPORT, tokensCss.trim())}\n${versionRule}`,
 )
+
+// 2b. The JSON-LD helper for the public head recipe (no dependencies; see src/jsonld.mjs).
+for (const file of ["jsonld.mjs", "jsonld.d.mts"]) copyFileSync(path.join(root, "src", file), path.join(dist, file))
 
 // 3. Fonts: every normal-style subset Fontsource ships, so unicode-range picks what a page needs.
 const faces = []
@@ -99,6 +104,7 @@ for (const story of stories) {
     file,
     story: story.file,
     surface: story.surface,
+    placeholders: placeholders(story.html),
     sha256: sha(story.html),
   })
 }
