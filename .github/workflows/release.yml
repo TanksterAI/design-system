@@ -1,0 +1,273 @@
+# Releases with Changesets. On every push to main:
+#
+#   - pending changesets   -> open or update the "Version packages" pull request (versions, changelogs
+#                             and the lockfile), which goes through the normal merge gate;
+#   - a version not yet    -> build, run EVERY gate on the built packages, pack the three tarballs,
+#     published               publish exactly those tarballs to GitHub Packages, push one tag per
+#                             package (@tanksterai/tokens@1.0.0 …), and create a GitHub Release with the
+#                             changelog, a Syft SBOM and the tarballs' SHA-256s;
+#   - otherwise            -> nothing.
+#
+# A version with a pre-release suffix (npx changeset pre enter next) goes out under the `next`
+# dist-tag and as a GitHub pre-release. Every outcome of a publish is sent to the owner's ntfy topic.
+#
+# Needs: "Allow GitHub Actions to create and approve pull requests" on this repository (for the
+# Version packages pull request), and the ALERT_NTFY_URL secret (optional; without it, no push).
+name: release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  npm_config_audit: "false"
+  npm_config_fund: "false"
+
+jobs:
+  plan:
+    name: Version, publish or nothing
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Decide
+        id: plan
+        run: |
+          set -euo pipefail
+          version=$(node -p 'require("./packages/css/package.json").version')
+          for p in tokens react; do
+            v=$(node -p "require('./packages/$p/package.json').version")
+            [ "$v" = "$version" ] || { echo "::error::@tanksterai/$p is $v but @tanksterai/css is $version: the fixed group must share one version."; exit 1; }
+          done
+          pending=$(find .changeset -maxdepth 1 -name '*.md' ! -name README.md | wc -l)
+          if [ "$pending" -gt 0 ]; then
+            mode=version
+          elif [ "$version" = "0.0.0" ]; then
+            mode=none
+          elif git rev-parse -q --verify "refs/tags/@tanksterai/css@${version}" >/dev/null; then
+            mode=none
+          else
+            mode=publish
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "### Release plan: $mode ($version, $pending pending changesets)" >> "$GITHUB_STEP_SUMMARY"
+
+  version:
+    name: Open or update the Version packages pull request
+    needs: plan
+    if: needs.plan.outputs.mode == 'version'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - name: Changesets
+        id: changesets
+        uses: changesets/action@66d7d1ddafddf1ef45f98ee51a7496f9cdadb2f4 # v2.1.2
+        with:
+          # changeset version, then rebuild the committed token outputs and update the lockfile.
+          version-script: npm run version-packages
+          commit-message: "chore: version packages"
+          pr-title: "Version packages"
+          create-github-releases: false
+          push-git-tags: false
+      # A pull request opened with GITHUB_TOKEN starts no pull_request run: start CI on its head.
+      - name: Run CI on the Version packages pull request
+        if: steps.changesets.outputs.pr-number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run ci.yml --ref changeset-release/main
+
+  gates:
+    name: Build and every gate, on the built packages
+    needs: plan
+    if: needs.plan.outputs.mode == 'publish'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 40
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install
+        run: npm ci
+      - name: Build
+        run: npm run build
+      - name: Generated files that are committed are current
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git diff --exit-code -- packages/tokens/dist api/public-api.json
+      - name: Type check
+        run: npm run typecheck
+      - name: Unit gates
+        run: npm test
+      - name: Breaking changes against the last release
+        run: node scripts/breaking.mjs
+      - name: Stories, five modes
+        run: npm run test:stories
+      - name: Recipes, five modes
+        run: npm run test:recipes
+      - name: Screenshots, both themes
+        run: npm run test:visual
+      - name: Pack exactly what was tested
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          npm pack --workspaces --pack-destination release-assets --ignore-scripts
+          (cd release-assets && sha256sum ./*.tgz | sed 's# \./# #' > SHA256SUMS && cat SHA256SUMS)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-assets
+          path: release-assets/
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    name: Publish, tag and release
+    needs: [plan, gates]
+    if: needs.plan.outputs.mode == 'publish'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      packages: write
+    outputs:
+      release-url: ${{ steps.release.outputs.url }}
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://npm.pkg.github.com
+          scope: "@tanksterai"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-assets
+          path: release-assets/
+      - name: The tarballs are the ones the gates packed
+        working-directory: release-assets
+        run: sha256sum -c SHA256SUMS
+      - name: Publish to GitHub Packages
+        id: npm
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          case "$VERSION" in *-*) tag=next ;; *) tag=latest ;; esac
+          echo "{}" > release-assets/integrity.json
+          for name in tokens css react; do
+            file="release-assets/tanksterai-${name}-${VERSION}.tgz"
+            if npm view "@tanksterai/${name}@${VERSION}" version >/dev/null 2>&1; then
+              echo "::notice::@tanksterai/${name}@${VERSION} is already published; not publishing it again."
+            else
+              npm publish "$file" --tag "$tag" --ignore-scripts
+            fi
+            # The registry's SHA-512 must be the local tarball's.
+            remote=$(npm view "@tanksterai/${name}@${VERSION}" dist.integrity)
+            local_sri="sha512-$(openssl dgst -sha512 -binary "$file" | base64 -w0)"
+            if [ "$remote" != "$local_sri" ]; then
+              echo "::error::@tanksterai/${name}@${VERSION}: the registry has ${remote}, the tested tarball is ${local_sri}."
+              exit 1
+            fi
+            node -e 'const f="release-assets/integrity.json";const j=require("./"+f);j[process.argv[1]]=process.argv[2];require("fs").writeFileSync(f,JSON.stringify(j))' "@tanksterai/${name}" "$remote"
+          done
+      - name: SBOM (Syft, SPDX)
+        uses: anchore/sbom-action@fffec3d851af758d56fee099cf3fbf8aa8779843 # v0.24.3
+        with:
+          path: .
+          format: spdx-json
+          output-file: release-assets/tankster-ui-${{ needs.plan.outputs.version }}.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: Tag each package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          gh auth setup-git
+          for name in tokens css react; do
+            tag="@tanksterai/${name}@${VERSION}"
+            git rev-parse -q --verify "refs/tags/${tag}" >/dev/null || git tag -a "$tag" -m "$tag" "$GITHUB_SHA"
+          done
+          git push origin "refs/tags/@tanksterai/tokens@${VERSION}" "refs/tags/@tanksterai/css@${VERSION}" "refs/tags/@tanksterai/react@${VERSION}"
+      - name: GitHub Release with the changelog, SBOM and checksums
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          node scripts/release-notes.mjs "$VERSION" release-assets/SHA256SUMS release-assets/integrity.json > release-notes.md
+          pre=""
+          case "$VERSION" in *-*) pre="--prerelease" ;; esac
+          gh release create "@tanksterai/css@${VERSION}" $pre \
+            --title "Tankster UI ${VERSION}" \
+            --notes-file release-notes.md \
+            release-assets/*.tgz release-assets/SHA256SUMS release-assets/*.spdx.json
+          echo "url=$(gh release view "@tanksterai/css@${VERSION}" --json url --jq .url)" >> "$GITHUB_OUTPUT"
+
+  notify:
+    name: Tell the owner
+    needs: [plan, gates, publish]
+    if: always() && needs.plan.outputs.mode == 'publish'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 2
+    steps:
+      - name: ntfy
+        env:
+          NTFY: ${{ secrets.ALERT_NTFY_URL }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          GATES: ${{ needs.gates.result }}
+          PUBLISH: ${{ needs.publish.result }}
+          RELEASE_URL: ${{ needs.publish.outputs.release-url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ -z "${NTFY}" ]; then
+            echo "::notice title=No ntfy topic::The ALERT_NTFY_URL secret is not set, so no notification was sent."
+            exit 0
+          fi
+          if [ "$GATES" = "success" ] && [ "$PUBLISH" = "success" ]; then
+            curl -fsS -X POST "$NTFY" -H "Title: Tankster UI ${VERSION} published" -H "Tags: package" -H "Click: ${RELEASE_URL}" \
+              --data "@tanksterai/tokens, css and react ${VERSION} are on GitHub Packages. Changelog: ${RELEASE_URL}" >/dev/null
+          else
+            if [ "$GATES" != "success" ]; then step="the gates (build and tests)"; else step="publishing, tagging or the release"; fi
+            curl -fsS -X POST "$NTFY" -H "Title: Tankster UI ${VERSION} release failed" -H "Priority: high" -H "Tags: warning" -H "Click: ${RUN_URL}" \
+              --data "Failed in ${step}: gates ${GATES}, publish ${PUBLISH}. ${RUN_URL}" >/dev/null
+          fi

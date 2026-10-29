@@ -1,0 +1,50 @@
+{
+  "name": "@tanksterai/css",
+  "version": "0.0.0",
+  "description": "Tankster UI · Ember Glass as one pre-compiled stylesheet: tokens, glass, every component class, theme switching, self-hosted Geist fonts, HTML recipes and the agent guide. No Tailwind or React needed.",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TanksterAI/design-system.git",
+    "directory": "packages/css"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "sideEffects": [
+    "*.css"
+  ],
+  "exports": {
+    "./tankster.css": "./dist/tankster.css",
+    "./fonts.css": "./dist/fonts.css",
+    "./theme.css": "./dist/theme.css",
+    "./fonts/*": "./dist/fonts/*",
+    "./recipes/*": "./dist/recipes/*",
+    "./AGENTS.md": "./AGENTS.md",
+    "./SHA256SUMS": "./dist/SHA256SUMS",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "AGENTS.md",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/geist": "5.3.0",
+    "@fontsource-variable/geist-mono": "5.3.0",
+    "@tailwindcss/cli": "4.3.3",
+    "@tailwindcss/vite": "4.3.3",
+    "@tanksterai/tokens": "0.0.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tailwindcss": "4.3.3"
+  }
+}
