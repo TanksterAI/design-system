@@ -35,7 +35,8 @@
     "saturate": {
       "$type": "number",
       "$value": 1.4,
-      "$description": "Backdrop saturation behind glass (saturate(1.4), that is 140%)"
+      "$description": "Backdrop saturation behind glass, written as a percentage (140%) as it always has been",
+      "$extensions": { "ai.tankster": { "cssValue": "140%" } }
     }
   }
 }

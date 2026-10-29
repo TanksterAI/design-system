@@ -25,6 +25,7 @@
 :root,
 .dark,
 [data-theme="dark"] {
+  color-scheme: dark;
   --tk-bg: oklch(0.145 0.012 40);
   --tk-surface: oklch(0.19 0.013 40);
   --tk-surface-raised: oklch(0.24 0.014 40);
@@ -46,6 +47,7 @@
 
 @media (prefers-color-scheme: light) {
   :root:not(.dark):not([data-theme="dark"]) {
+    color-scheme: light;
     --tk-bg: oklch(0.975 0.006 60);
     --tk-surface: oklch(1 0 0);
     --tk-surface-raised: oklch(0.95 0.007 60);
@@ -68,6 +70,7 @@
 
 .light,
 [data-theme="light"] {
+  color-scheme: light;
   --tk-bg: oklch(0.975 0.006 60);
   --tk-surface: oklch(1 0 0);
   --tk-surface-raised: oklch(0.95 0.007 60);
