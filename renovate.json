@@ -72,7 +72,7 @@
       "automerge": false
     },
     {
-      "description": "The Playwright container image in the workflows must match the playwright package, or screenshots stop matching their baselines.",
+      "description": "The Playwright container image in the workflows must match the playwright package, or screenshots stop matching their baselines. Pinned by digest as well as tag: Renovate adds and updates the digest.",
       "matchDatasources": [
         "docker"
       ],
@@ -80,7 +80,8 @@
         "mcr.microsoft.com/playwright"
       ],
       "groupName": "vitest",
-      "automerge": false
+      "automerge": false,
+      "pinDigests": true
     }
   ]
 }

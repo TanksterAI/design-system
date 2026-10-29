@@ -3,7 +3,8 @@
 # screenshots in the commit. Two ways to start it: add the label `update-baselines` to the pull
 # request (works before this workflow is on main), or Actions, update-baselines, Run workflow.
 # The screenshots are taken in the same pinned Playwright container ci.yml compares them in; pixels
-# from any other machine would not match. Same commit-back pattern as lockfiles.yml.
+# from any other machine would not match. Same commit-back pattern as lockfiles.yml, and like it,
+# it refuses main and the Version packages branch.
 name: update-baselines
 
 on:
@@ -31,6 +32,18 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.64.1-noble
       options: --ipc=host
     steps:
+      # Never on main (every change there goes through a pull request) or the Version packages branch
+      # (release.yml owns it). test/workflows.test.ts runs this guard.
+      - name: Refuse main and the Version packages branch
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          case "$BRANCH" in
+            main|changeset-release/*)
+              echo "::error::This workflow commits to the branch it runs on, and never to ${BRANCH}. Run it on a feature branch and merge through a pull request."
+              exit 1
+              ;;
+          esac
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -65,6 +78,18 @@ jobs:
     env:
       BRANCH: ${{ github.head_ref || github.ref_name }}
     steps:
+      # Never on main (every change there goes through a pull request) or the Version packages branch
+      # (release.yml owns it). test/workflows.test.ts runs this guard.
+      - name: Refuse main and the Version packages branch
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          case "$BRANCH" in
+            main|changeset-release/*)
+              echo "::error::This workflow commits to the branch it runs on, and never to ${BRANCH}. Run it on a feature branch and merge through a pull request."
+              exit 1
+              ;;
+          esac
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

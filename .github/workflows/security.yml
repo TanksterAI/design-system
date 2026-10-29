@@ -20,6 +20,6 @@ permissions:
 
 jobs:
   security:
-    uses: TanksterAI/.github/.github/workflows/security.yml@v1
+    uses: TanksterAI/.github/.github/workflows/security.yml@aad66e38e724a494d7cbc5660214c6c01288f15c # v1
     with:
       ecosystem: node

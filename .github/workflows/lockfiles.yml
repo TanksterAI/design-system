@@ -2,7 +2,9 @@
 # through cannot send large files). Follows TanksterAI/.github's lockfile.yml and hetzner-ops'
 # lockfiles.yml: resolve with no install scripts, refuse if the resolver rewrote any package.json,
 # prove the lockfile installs frozen, then commit. Runs on feature-branch pushes that change a
-# package.json, and on demand (also on main, for a maintenance refresh: mode=maintenance).
+# package.json, and on demand on a feature branch (mode=maintenance resolves everything afresh: run it
+# on a new branch and merge the result through a pull request). It refuses main and the Version
+# packages branch: nothing lands there without a pull request.
 name: lockfiles
 
 on:
@@ -37,6 +39,18 @@ jobs:
       # To start ci.yml and security.yml on the commit it pushes; see the last step.
       actions: write
     steps:
+      # Never on main (every change there goes through a pull request) or the Version packages branch
+      # (release.yml owns it). test/workflows.test.ts runs this guard.
+      - name: Refuse main and the Version packages branch
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          case "$BRANCH" in
+            main|changeset-release/*)
+              echo "::error::This workflow commits to the branch it runs on, and never to ${BRANCH}. Run it on a feature branch and merge through a pull request."
+              exit 1
+              ;;
+          esac
       # No token in .git/config while npm resolves dependencies: the write token is handed to git
       # only in the last step, just for the push.
       # The branch as it is now, not the commit that started the run: a run can wait in the queue

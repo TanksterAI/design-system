@@ -1,7 +1,11 @@
-# Releases with Changesets. On every push to main:
+# Releases with Changesets. On every push to main (and only on main: a run on any other ref fails at
+# once, so nothing is ever published, tagged or released from an unreviewed branch):
 #
 #   - pending changesets   -> open or update the "Version packages" pull request (versions, changelogs
-#                             and the lockfile), which goes through the normal merge gate;
+#                             and the lockfile), which goes through the normal merge gate. The versioning
+#                             runs dependency code (changeset version, the Style Dictionary build), so it
+#                             runs in a job that can only read; a second job, which runs no dependency
+#                             code, commits its patch to changeset-release/main and opens the PR;
 #   - a version not yet    -> build, run EVERY gate on the built packages, pack the three tarballs,
 #     published               publish exactly those tarballs to GitHub Packages, push one tag per
 #                             package (@tanksterai/tokens@1.0.0 …), and create a GitHub Release with the
@@ -44,6 +48,12 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Only main releases
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::release runs only on main (this run is on ${GITHUB_REF}). Merge to main to release."
+            exit 1
+          fi
       - name: Decide
         id: plan
         run: |
@@ -68,15 +78,14 @@ jobs:
           echo "### Release plan: $mode ($version, $pending pending changesets)" >> "$GITHUB_STEP_SUMMARY"
 
   version:
-    name: Open or update the Version packages pull request
+    name: Version the packages (read-only)
     needs: plan
-    if: needs.plan.outputs.mode == 'version'
+    if: needs.plan.outputs.mode == 'version' && github.ref == 'refs/heads/main'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
+    # Runs dependency code (changeset version, the token build, npm's resolver), so it can only read.
     permissions:
-      contents: write
-      pull-requests: write
-      actions: write
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -85,27 +94,71 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: npm ci
-      - name: Changesets
-        id: changesets
-        uses: changesets/action@66d7d1ddafddf1ef45f98ee51a7496f9cdadb2f4 # v2.1.2
+      - name: changeset version, then rebuild the committed token outputs and update the lockfile
+        run: npm run version-packages
+      - name: The change as a patch, and the pull request's body
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/version-pr"
+          mkdir -p "$out"
+          version=$(node -p 'require("./packages/css/package.json").version')
+          node scripts/release-notes.mjs --version-pr "$version" > "$out/body.md"
+          echo "$version" > "$out/version"
+          git add -A
+          git diff --cached --binary > "$out/version.patch"
+          test -s "$out/version.patch" || { echo "::error::changeset version changed nothing."; exit 1; }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          # changeset version, then rebuild the committed token outputs and update the lockfile.
-          version-script: npm run version-packages
-          commit-message: "chore: version packages"
-          pr-title: "Version packages"
-          create-github-releases: false
-          push-git-tags: false
-      # A pull request opened with GITHUB_TOKEN starts no pull_request run: start CI on its head.
-      - name: Run CI on the Version packages pull request
-        if: steps.changesets.outputs.pr-number != ''
+          name: version-pr
+          path: ${{ runner.temp }}/version-pr/
+          if-no-files-found: error
+          retention-days: 1
+
+  version-pr:
+    name: Open or update the Version packages pull request
+    needs: [plan, version]
+    if: needs.plan.outputs.mode == 'version' && github.ref == 'refs/heads/main'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    # Writes, but runs no dependency code: git apply, git push and gh only.
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: version-pr
+          path: ${{ runner.temp }}/version-pr/
+      - name: Commit to changeset-release/main, open or update the pull request, and run CI on it
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run ci.yml --ref changeset-release/main
+        run: |
+          set -euo pipefail
+          in="$RUNNER_TEMP/version-pr"
+          version=$(cat "$in/version")
+          git apply --index "$in/version.patch"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: version packages (${version})"
+          gh auth setup-git
+          git push --force origin "HEAD:refs/heads/changeset-release/main"
+          number=$(gh pr list --repo "$GITHUB_REPOSITORY" --head changeset-release/main --base main --state open --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --repo "$GITHUB_REPOSITORY" --title "Version packages (${version})" --body-file "$in/body.md"
+          else
+            gh pr create --repo "$GITHUB_REPOSITORY" --head changeset-release/main --base main --title "Version packages (${version})" --body-file "$in/body.md"
+          fi
+          # A pull request opened with GITHUB_TOKEN starts no pull_request run: start CI on its head.
+          gh workflow run ci.yml --ref changeset-release/main
 
   gates:
     name: Build and every gate, on the built packages
     needs: plan
-    if: needs.plan.outputs.mode == 'publish'
+    if: needs.plan.outputs.mode == 'publish' && github.ref == 'refs/heads/main'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 40
     container:
@@ -155,7 +208,7 @@ jobs:
   publish:
     name: Publish, tag and release
     needs: [plan, gates]
-    if: needs.plan.outputs.mode == 'publish'
+    if: needs.plan.outputs.mode == 'publish' && github.ref == 'refs/heads/main'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     permissions:
