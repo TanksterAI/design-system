@@ -694,9 +694,6 @@
             "xs"
           ]
         },
-        "style": {
-          "optional": true
-        },
         "variant": {
           "optional": true,
           "values": [
@@ -774,7 +771,7 @@
           "optional": true
         },
         "id": {
-          "optional": true
+          "optional": false
         },
         "onOpenChange": {
           "optional": true
@@ -811,9 +808,6 @@
             "sm",
             "xs"
           ]
-        },
-        "style": {
-          "optional": true
         },
         "variant": {
           "optional": true,
@@ -883,9 +877,6 @@
             "sm",
             "xs"
           ]
-        },
-        "style": {
-          "optional": true
         },
         "variant": {
           "optional": true,
@@ -1005,9 +996,6 @@
           ]
         },
         "render": {
-          "optional": true
-        },
-        "style": {
           "optional": true
         }
       }

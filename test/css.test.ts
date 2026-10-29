@@ -98,7 +98,41 @@ describe("theme.css, for apps on Tailwind", () => {
   })
 })
 
+describe("jsonld helper (@tanksterai/css/jsonld)", async () => {
+  const { jsonLd, jsonLdScript } = await import("../packages/css/dist/jsonld.mjs")
+  const LINE_SEPARATORS = String.fromCharCode(0x2028, 0x2029)
+  const hostile = { "@type": "Organization", description: `Fast </script><script>alert(1)</script> & "safe"${LINE_SEPARATORS}` }
+
+  test("escapes what would end or break a <script> element, and round-trips", () => {
+    const text = jsonLd(hostile)
+    expect(text).not.toMatch(new RegExp(`[<>&${LINE_SEPARATORS}]`))
+    expect(JSON.parse(text)).toEqual(hostile)
+  })
+
+  test("writes the whole element with the nonce", () => {
+    const tag = jsonLdScript(hostile, 'abc"<')
+    expect(tag.startsWith('<script type="application/ld+json" nonce="abc&#34;&#60;">')).toBe(true)
+    expect(tag.match(/<\/script>/g)).toHaveLength(1)
+    expect(jsonLdScript({ a: 1 })).toBe('<script type="application/ld+json">{"a":1}</script>')
+  })
+
+  test("the public head recipe tells whoever fills it to use the helper", () => {
+    expect(read("recipes/head-public.html")).toContain("jsonLd() from @tanksterai/css/jsonld")
+  })
+})
+
 describe("packaging", () => {
+  test("@tanksterai/react's declarations import .js files, never the .ts/.tsx sources", () => {
+    const walk = (dir: string): string[] =>
+      readdirSync(dir).flatMap((n) => (statSync(path.join(dir, n)).isDirectory() ? walk(path.join(dir, n)) : n.endsWith(".d.ts") ? [path.join(dir, n)] : []))
+    const files = walk(path.join(ROOT, "packages/react/dist"))
+    expect(files.length).toBeGreaterThan(10)
+    for (const file of files) {
+      const text = readFileSync(file, "utf8")
+      expect(text, file).not.toMatch(/(?:from|import)\s*\(?\s*["']\.{1,2}\/[^"']+\.tsx?["']/)
+    }
+  })
+
   test("SHA256SUMS covers every file in dist/", () => {
     const sums = read("SHA256SUMS").trim().split("\n")
     const listed = sums.map((l) => l.split(/\s+/)[1])
