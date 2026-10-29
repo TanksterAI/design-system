@@ -8,6 +8,7 @@ Tankster UI · Ember Glass as one pre-compiled stylesheet. Products need neither
 | `dist/fonts.css`, `dist/fonts/` | Geist and Geist Mono, self-hosted woff2 with `font-display: swap`, and both SIL OFL licence texts |
 | `dist/theme.css` | The Tailwind 4 theme, for apps that use Tailwind (tokens inlined) |
 | `dist/recipes/` | Static markup for every component and pattern (rendered from the React components), the private and public `<head>` recipes, JSON-LD templates, a page shell, and `recipes.json` |
+| `dist/jsonld.mjs` (`@tanksterai/css/jsonld`) | `jsonLd(value)` and `jsonLdScript(value, nonce)`: JSON-LD escaped so it can sit inside a `<script>` element, for the public head recipe. No dependencies |
 | `AGENTS.md` | The agent guide for this version: which package each kind of product installs, every token, class, component and recipe, and the rules |
 | `dist/SHA256SUMS` | Hashes of everything in `dist/` |
 

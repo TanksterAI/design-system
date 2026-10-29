@@ -1,7 +1,10 @@
 // Writes the GitHub Release notes for one version of the three packages: the changelog section, the
 // tags, and each tarball's SHA-256 (from SHA256SUMS) with the registry's SHA-512 integrity.
 //
+// Also writes the body of the Version packages pull request (release.yml), from the same changelog.
+//
 // Usage: node scripts/release-notes.mjs <version> <SHA256SUMS> [<integrity.json>] > notes.md
+//        node scripts/release-notes.mjs --version-pr <version> > body.md
 import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
 
@@ -64,7 +67,33 @@ export function notes(version, sums, integrity = {}) {
   ].join("\n")
 }
 
-if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1]))) {
+/**
+ * The Version packages pull request's body: what merging it releases.
+ * @param {string} version
+ * @param {string} [changelog] packages/css/CHANGELOG.md's text (read from disk when left out)
+ */
+export function versionPrBody(version, changelog) {
+  const file = path.join(ROOT, "packages/css/CHANGELOG.md")
+  const text = changelog ?? (existsSync(file) ? readFileSync(file, "utf8") : "")
+  return [
+    `Merging this releases \`${PACKAGES.join("`, `")}\` **${version}**${version.includes("-") ? " under the `next` dist-tag" : ""}: release.yml builds them, runs every gate on the built packages, publishes the tested tarballs to GitHub Packages, tags each package and creates the GitHub Release.`,
+    "",
+    "Opened by release.yml from the pending changesets. Do not edit this branch: it is rewritten whenever another changeset lands on main.",
+    "",
+    `## ${version}`,
+    "",
+    section(text, version) || "_No changelog entry._",
+    "",
+  ].join("\n")
+}
+
+if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1])) && process.argv[2] === "--version-pr") {
+  if (!process.argv[3]) {
+    console.error("Usage: node scripts/release-notes.mjs --version-pr <version>")
+    process.exit(2)
+  }
+  process.stdout.write(versionPrBody(process.argv[3]))
+} else if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1]))) {
   const [version, sumsFile, integrityFile] = process.argv.slice(2)
   if (!version || !sumsFile) {
     console.error("Usage: node scripts/release-notes.mjs <version> <SHA256SUMS> [<integrity.json>]")

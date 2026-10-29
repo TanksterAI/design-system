@@ -1,8 +1,11 @@
 <!-- Tankster UI "public page" head (@tanksterai/css {{tankster-ui-version}}). Only for a page that exists
      to be found (a landing or product page). Replace every {{placeholder}}; {{assets}} is where the
      package's dist/ files are served from. Fill the JSON-LD from jsonld-organization.json and, on a
-     product page, jsonld-software-application.json. Put the same question-and-answer content in plain
-     HTML on the page, so answer engines can quote it. -->
+     product page, jsonld-software-application.json. Never paste text into the JSON-LD by hand:
+     serialise it with jsonLd() from @tanksterai/css/jsonld (JSON.stringify with <, > and & written as
+     JSON unicode escapes), so a "</script>" in a description cannot end the script early.
+     Put the same question-and-answer content in plain HTML on the page, so answer engines can quote
+     it. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark light">
