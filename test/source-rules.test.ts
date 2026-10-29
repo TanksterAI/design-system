@@ -1,12 +1,16 @@
 // The design system's invariants, checked on the source so a regression fails CI rather than review:
-// colours come only from tokens.css, and components never use inline styles (pages that use them
-// ship a nonce-only Content Security Policy, which blocks style attributes).
+// colours come only from the tokens (@tanksterai/tokens), and components, stories and recipe templates
+// never use inline styles (pages that use them ship a nonce-only Content Security Policy, which blocks
+// style attributes).
 import { readFileSync, readdirSync, statSync } from "node:fs"
 import path from "node:path"
 
 import { describe, expect, test } from "vitest"
 
-const SRC = path.resolve(import.meta.dirname, "../src")
+const ROOT = path.resolve(import.meta.dirname, "..")
+const REACT = path.join(ROOT, "packages/react/src")
+const STORIES = path.join(ROOT, "stories")
+const CSS = path.join(ROOT, "packages/css/src")
 
 function filesUnder(dir: string, pattern: RegExp): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -15,7 +19,7 @@ function filesUnder(dir: string, pattern: RegExp): string[] {
   })
 }
 
-const rel = (file: string) => path.relative(SRC, file)
+const rel = (file: string) => path.relative(ROOT, file)
 
 const COLOUR_FUNCTION = /\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i
 const HEX = /#[0-9a-f]{3,8}\b/i
@@ -53,8 +57,8 @@ function stripForcedColours(css: string) {
   }
 }
 
-describe("colours come only from tokens.css", () => {
-  const css = filesUnder(path.join(SRC, "styles"), /\.css$/).filter((f) => !f.endsWith("tokens.css"))
+describe("colours come only from the tokens", () => {
+  const css = filesUnder(CSS, /\.css$/)
 
   test.each(css.map((f) => [rel(f), f]))("%s has no raw colour values", (_name, file) => {
     const source = stripForcedColours(stripCssComments(readFileSync(file, "utf8")))
@@ -67,7 +71,7 @@ describe("colours come only from tokens.css", () => {
     }
   })
 
-  const tsx = filesUnder(SRC, /\.tsx?$/)
+  const tsx = [...filesUnder(REACT, /\.tsx?$/), ...filesUnder(STORIES, /\.tsx?$/)]
   const components = tsx.filter((f) => !/\.stories\.tsx?$/.test(f))
 
   test.each(tsx.map((f) => [rel(f), f]))("%s uses colour roles, not palette colours", (_name, file) => {
@@ -81,8 +85,35 @@ describe("colours come only from tokens.css", () => {
     }
   })
 
-  test.each(components.map((f) => [rel(f), f]))("%s sets no inline styles", (_name, file) => {
+  test.each(tsx.map((f) => [rel(f), f]))("%s sets no inline styles", (_name, file) => {
     expect(readFileSync(file, "utf8")).not.toMatch(/\bstyle\s*=\s*\{/)
+  })
+
+  const templates = filesUnder(path.join(CSS, "recipes"), /\.(html|json)$/)
+
+  // test.each over an empty list runs nothing and passes: a moved directory or a changed extension
+  // must fail here instead of silently switching the rules off.
+  test("every rule has files to check", () => {
+    expect(css.length, "CSS sources").toBeGreaterThan(0)
+    expect(tsx.length, "component and story sources").toBeGreaterThan(10)
+    expect(components.length, "component sources").toBeGreaterThan(10)
+    expect(templates.length, "recipe templates").toBeGreaterThan(0)
+  })
+
+  test.each(templates.map((f) => [rel(f), f]))("%s has no inline styles or raw colours", (_name, file) => {
+    const source = readFileSync(file, "utf8")
+    expect(source).not.toMatch(/\sstyle\s*=/)
+    expect(HEX.test(source.replace(/#x?[0-9]+;/g, ""))).toBe(false)
+    expect(COLOUR_FUNCTION.test(source)).toBe(false)
+  })
+
+  test("library files import each other with explicit extensions, never through the @/ alias", () => {
+    for (const file of components.filter((f) => f.startsWith(REACT))) {
+      for (const [, spec] of readFileSync(file, "utf8").matchAll(/from\s+"([^"]+)"/g)) {
+        expect(spec.startsWith("@/"), `${rel(file)}: ${spec}`).toBe(false)
+        if (spec.startsWith(".")) expect(spec, `${rel(file)}: ${spec}`).toMatch(/\.tsx?$/)
+      }
+    }
   })
 
   // OKLCH interpolates hue, and the achromatic light popover (hue 0) turned mint tints pink.

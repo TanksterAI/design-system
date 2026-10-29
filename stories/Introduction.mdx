@@ -1,0 +1,56 @@
+import { Meta } from "@storybook/addon-docs/blocks"
+
+<Meta title="Introduction" />
+
+# Tankster UI · Ember Glass
+
+The shared design system for every Tankster AI surface: the browser-relay popup and settings, the front-door consent and status pages, and whatever comes next. It is built from [shadcn/ui](https://ui.shadcn.com) components on [Base UI](https://base-ui.com), styled with [Tailwind CSS 4](https://tailwindcss.com), and documented and tested here in Storybook.
+
+## Principles
+
+- **Tokens are the only source of colour.** Every colour is an OKLCH role from `@tanksterai/tokens`. Components use the role (`bg-primary`, `text-muted-foreground`), never a raw value.
+- **Glass everywhere, never a dependency.** Frosted panels turn opaque when the browser cannot blur, when the person asks for reduced transparency or more contrast, and under forced colours.
+- **Contrast is a test, not a judgement.** The contrast contract composites every text role over glass on the brightest glow and fails below WCAG AA. Every story, and every HTML recipe, is also checked by axe in dark, light, both with `prefers-contrast: more`, and under forced colours.
+- **Motion respects the person.** Animations are short and purposeful, and all of them stop under `prefers-reduced-motion`.
+- **Complete on the server.** Every component renders fully with `renderToString`: no inline styles (pages can ship a nonce-only Content Security Policy) and every control named and working without JavaScript. The dialog opens and closes with invoker commands, not script.
+- **Text sits on a surface.** Put text and controls on the background, glass, glass-inset, a popover or the raised surface, never straight on the ambient glow.
+
+## The packages
+
+| Package | Install it in |
+| --- | --- |
+| `@tanksterai/css` | Every product. A Worker or the extension needs nothing else: one compiled stylesheet, the fonts, and HTML recipes (each story's markup) to copy |
+| `@tanksterai/react` | React apps, with `@tanksterai/css` |
+| `@tanksterai/tokens` | Tools and design canvases that want the raw values |
+
+They live on GitHub Packages. A product's `.npmrc` maps only the scope:
+
+```ini
+@tanksterai:registry=https://npm.pkg.github.com
+ignore-scripts=true
+```
+
+Without Tailwind:
+
+```css
+@import "@tanksterai/css/fonts.css";
+@import "@tanksterai/css/tankster.css";
+```
+
+With Tailwind 4:
+
+```css
+@import "tailwindcss";
+@import "@tanksterai/css/theme.css";
+@source "../node_modules/@tanksterai/react/dist";
+```
+
+```tsx
+import { Button, Card, CardContent, StatusIndicator } from "@tanksterai/react"
+```
+
+`node_modules/@tanksterai/css/AGENTS.md` lists every token, class, component and recipe in the installed version, and the rules.
+
+## Themes
+
+Dark is the default. Light follows the operating system (`prefers-color-scheme: light`), or is forced with the `light` class or `data-theme="light"` on any element; `dark` or `data-theme="dark"` forces dark. Use the theme switch in the toolbar to see each one.

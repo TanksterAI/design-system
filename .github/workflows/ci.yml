@@ -1,3 +1,13 @@
+# Every gate runs on the BUILT packages: `npm run build` first, then the tests read packages/*/dist.
+#
+#   unit     token contract (DTCG, themes only alias, dist byte-identical to a fresh build), contrast
+#            contract, source rules, server rendering and recipes = their stories, API file and
+#            AGENT guide current, budgets, packaging, the breaking-change gate and (on pull requests)
+#            the Changesets check
+#   browser  every story (play functions and axe) and every HTML recipe (axe) in five display modes,
+#            a screenshot of every story in both themes against the committed baselines, and the
+#            Storybook build. In the pinned Playwright container, so pixels match the baselines,
+#            which only the update-baselines workflow writes.
 name: ci
 
 on:
@@ -14,50 +24,107 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  npm_config_audit: "false"
+  npm_config_fund: "false"
+
 jobs:
   unit:
-    name: Types, contrast contract, source rules, vendoring
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-      - name: Install (exact pins in package.json; no committed lockfile)
-        run: npm install --no-audit --no-fund
-      - name: Type check
-        run: npm run typecheck
-      - name: Unit tests (WCAG contrast over glass in both themes, no raw colours, no inline styles, vendor script)
-        run: npm test
-
-  stories:
-    name: Stories - render, interactions and axe in dark, light, high contrast and forced colours
+    name: Build, types and the unit gates
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+          # Full history and tags: the breaking-change gate compares with the last release tag, and the
+          # Changesets check diffs against the base branch.
+          fetch-depth: 0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: .nvmrc
-      - name: Install (exact pins in package.json; no committed lockfile)
-        run: npm install --no-audit --no-fund
-      - name: Install Chromium for Playwright
-        run: npx playwright install --with-deps chromium
-      - name: Story tests (every story fails on an axe violation or a failed play function)
+      - name: The lockfile is committed
+        run: |
+          if [ ! -f package-lock.json ]; then
+            echo "::error file=package-lock.json::No package-lock.json. The lockfiles workflow generates and commits it on every branch push that changes a package.json; run it by hand if it did not."
+            exit 1
+          fi
+      - name: Install (frozen lockfile, no install scripts)
+        run: npm ci
+      - name: Build the three packages, the API file and the agent guide
+        run: npm run build
+      - name: Generated files that are committed are current
+        run: |
+          if ! git diff --exit-code -- packages/tokens/dist api/public-api.json; then
+            echo "::error::packages/tokens/dist or api/public-api.json differs from a fresh build. Run npm run build and commit them."
+            exit 1
+          fi
+      - name: Type check
+        run: npm run typecheck
+      - name: Unit gates (token and contrast contracts, source rules, SSR and recipes, API, AGENTS.md, budgets, packaging)
+        run: npm test
+      - name: Breaking changes against the last release
+        run: node scripts/breaking.mjs
+      - name: A pull request that touches packages/ adds a changeset
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: node scripts/changeset-check.mjs "origin/${BASE_REF}"
+
+  browser:
+    name: Stories and recipes in five modes, screenshots, Storybook build
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    container:
+      # The same browser and fonts on every run, so screenshots compare pixel for pixel.
+      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+      - name: The lockfile is committed
+        run: |
+          test -f package-lock.json || { echo "::error::No package-lock.json yet: see the lockfiles workflow."; exit 1; }
+      - name: Install (frozen lockfile, no install scripts)
+        run: npm ci
+      - name: Build
+        run: npm run build
+      - name: Stories (play functions and axe) in dark, light, both with more contrast, and forced colours
         run: npm run test:stories
+      - name: HTML recipes through axe in the same five modes
+        run: npm run test:recipes
+      - name: Visual baselines exist
+        run: |
+          if [ -z "$(find test/browser/__screenshots__ -name '*.png' 2>/dev/null | head -1)" ]; then
+            echo "::error::No visual baselines are committed. Add the label update-baselines to the pull request (or run the update-baselines workflow on this branch); it generates them in this container and commits them."
+            exit 1
+          fi
+      - name: Screenshots of every story in both themes match the baselines
+        run: npm run test:visual
+      - name: Upload the differences when screenshots do not match
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: visual-differences
+          path: |
+            .vitest/
+            test/browser/__screenshots__/**/*-actual-*.png
+            test/browser/__screenshots__/**/*-diff-*.png
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Storybook builds
-        run: npm run build-storybook
+        run: npx storybook build -o storybook-static
 
   # The one check the org-wide `ci-gate` ruleset requires. Add every new job to `needs`.
   ci-gate:
     name: ci-gate
     if: always()
-    needs: [unit, stories]
+    needs: [unit, browser]
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 2
     steps:

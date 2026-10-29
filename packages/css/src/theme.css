@@ -1,0 +1,305 @@
+/*
+ * Tankster UI · Ember Glass: the Tailwind CSS 4 theme. Apps on Tailwind import it after Tailwind and
+ * add @tanksterai/react to @source; everything else uses the compiled dist/tankster.css, which is
+ * built from this file. Colours come only from the tokens (@tanksterai/tokens, inlined at build);
+ * this file maps them to Tailwind and adds the glass utilities. Nothing here loads from the network.
+ */
+@import "@tanksterai/tokens/tokens.css";
+
+/*
+ * `dark:` fires wherever the dark tokens apply: inside `.dark` or `[data-theme="dark"]`, or by default
+ * unless the system asks for light or a `.light` / `[data-theme="light"]` ancestor forces it.
+ * Components should rarely need it: the tokens already switch on their own.
+ */
+@custom-variant dark {
+  &:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media not (prefers-color-scheme: light) {
+    &:where(:not(.light, .light *, [data-theme="light"], [data-theme="light"] *)) {
+      @slot;
+    }
+  }
+}
+/* Not built into Tailwind 4.3: Chrome 118+ only today, so glass also has opaque inner surfaces. */
+@custom-variant reduce-transparency {
+  @media (prefers-reduced-transparency: reduce) {
+    @slot;
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-hover: var(--destructive-hover);
+  --color-success: var(--success);
+  --color-surface-raised: var(--surface-raised);
+  --color-line: var(--line);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --color-brand-text: var(--brand-text);
+  --color-signal: var(--signal);
+  --color-warning: var(--warning);
+  --color-glass: var(--glass);
+  --color-glass-border: var(--glass-border);
+  --color-inset: var(--inset);
+  --color-glow-1: var(--glow-1);
+  --color-glow-2: var(--glow-2);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  --font-sans: var(--font-family-sans);
+  --font-mono: var(--font-family-mono);
+
+  --ease-out: var(--easing-out);
+  --ease-standard: var(--easing-standard);
+  --ease-spring: var(--easing-spring);
+}
+
+@theme {
+  --animate-signal-pulse: signal-pulse 2.4s ease-in-out 3;
+  --animate-rise: rise 0.45s var(--easing-spring) both;
+  --animate-orbit: orbit 2.8s linear infinite;
+
+  @keyframes signal-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+  @keyframes rise {
+    from { opacity: 0; translate: 0 8px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+  @keyframes orbit {
+    to { --orbit-angle: 360deg; }
+  }
+}
+
+/* The angle the orbit chip's highlight travels round its edge. Registered so it can animate. */
+@property --orbit-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+/*
+ * Frosted glass. Text never relies on the blur: the fill alone keeps every text role at 4.5:1 over
+ * the brightest glow, and wherever transparency is unwanted or unsupported the panel turns opaque.
+ */
+@utility glass {
+  background-color: var(--glass);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 30px 60px -30px var(--glass-shadow);
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background-color: var(--popover);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--popover);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  @media (prefers-contrast: more) {
+    background-color: var(--popover);
+    border-color: var(--input);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  @media (forced-colors: active) {
+    background-color: Canvas;
+    border-color: CanvasText;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* A recessed surface inside glass, for grouped rows and facts. */
+@utility glass-inset {
+  background-color: var(--inset);
+  border: 1px solid var(--border);
+
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--muted);
+  }
+  @media (prefers-contrast: more) {
+    background-color: var(--muted);
+    border-color: var(--input);
+  }
+}
+
+/* The live signal's halo. */
+@utility glow-signal {
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--signal) 18%, transparent), 0 0 18px color-mix(in oklab, var(--signal) 70%, transparent);
+}
+
+/* The primary action's lift. */
+@utility glow-primary {
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--primary-foreground) 25%, transparent), 0 10px 24px -10px color-mix(in oklab, var(--primary) 90%, transparent);
+}
+
+/*
+ * The orbit chip: a highlight that travels round the edge of a tinted chip while something is in
+ * progress. The tone comes from --orbit-tone (the Badge variant sets it). The fill is opaque (the tone
+ * mixed into popover), so the text contrast holds whatever is behind it; under reduced motion the
+ * highlight stops, and under forced colours the chip keeps a plain system-colour edge.
+ */
+@utility orbit {
+  border-color: transparent;
+  background:
+    linear-gradient(color-mix(in oklab, var(--orbit-tone, var(--warning)), var(--popover) 92%), color-mix(in oklab, var(--orbit-tone, var(--warning)), var(--popover) 92%)) padding-box,
+    conic-gradient(from var(--orbit-angle), color-mix(in oklab, var(--orbit-tone, var(--warning)), transparent 88%), var(--orbit-tone, var(--warning)) 18%, color-mix(in oklab, var(--orbit-tone, var(--warning)), transparent 88%) 36%) border-box;
+  animation: var(--animate-orbit);
+
+  @media (forced-colors: active) {
+    background: Canvas;
+    border-color: CanvasText;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+  ::selection {
+    background-color: color-mix(in oklab, var(--primary) 35%, transparent);
+  }
+}
+
+/*
+ * Forced colours (Windows High Contrast and similar): the system repaints backgrounds and drops box
+ * shadows, which would hide every focus ring and make a switch's on and off identical. Focus gets a
+ * system-colour outline only while focused, and the switch keeps its states apart with system
+ * colours.
+ */
+@media (forced-colors: active) {
+  [data-slot="button"]:focus-visible,
+  [data-slot="input"]:focus-visible,
+  [data-slot="dialog-close"]:focus-visible,
+  [data-slot="dialog-trigger"]:focus-visible,
+  [data-slot="badge"]:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+  [data-slot="dialog-content"] {
+    border: 1px solid CanvasText;
+  }
+  /* An invalid control's edge cannot change colour here, so it gets heavier. */
+  [aria-invalid="true"]:is([data-slot="input"], input, textarea, select) {
+    border-width: 3px;
+    border-color: CanvasText;
+  }
+  /* The solid danger button keeps system colours like every other button. */
+  [data-variant="destructive-solid"] {
+    background-color: ButtonFace;
+    border-color: ButtonText;
+    color: ButtonText;
+  }
+  /* The meter's fill and track would both become Canvas: draw the track's edge and fill in Highlight. */
+  [data-slot="meter"] {
+    border: 1px solid CanvasText;
+  }
+  [data-slot="meter"]::-webkit-meter-optimum-value,
+  [data-slot="meter"]::-webkit-meter-suboptimum-value,
+  [data-slot="meter"]::-webkit-meter-even-less-good-value {
+    forced-color-adjust: none;
+    background-color: Highlight;
+  }
+  /* Its own rule: an engine that does not know ::-moz-meter-bar would drop a whole list containing it. */
+  [data-slot="meter"]::-moz-meter-bar {
+    forced-color-adjust: none;
+    background-color: Highlight;
+  }
+  [data-slot="step-marker"] {
+    border-color: CanvasText;
+  }
+  [data-slot="step"][data-state="current"] [data-slot="step-marker"] {
+    border-color: Highlight;
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+  [data-slot="switch-track"],
+  [data-slot="switch-thumb"] {
+    forced-color-adjust: none;
+    opacity: 1;
+    box-shadow: none;
+  }
+  [data-slot="switch-track"] {
+    background-color: Canvas;
+    border-color: CanvasText;
+  }
+  [data-slot="switch-thumb"] {
+    background-color: CanvasText;
+  }
+  [data-slot="switch-input"]:checked ~ [data-slot="switch-track"] {
+    background-color: Highlight;
+    border-color: Highlight;
+  }
+  [data-slot="switch-input"]:checked ~ [data-slot="switch-thumb"] {
+    background-color: HighlightText;
+  }
+  [data-slot="switch-input"]:disabled ~ [data-slot="switch-track"] {
+    border-color: GrayText;
+  }
+  [data-slot="switch-input"]:disabled ~ [data-slot="switch-thumb"] {
+    background-color: GrayText;
+  }
+  [data-slot="switch-input"]:focus-visible ~ [data-slot="switch-track"] {
+    outline: 2px solid CanvasText;
+    outline-offset: 2px;
+  }
+}
+
+/* Every animation and transition stops for people who ask for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  ::backdrop {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

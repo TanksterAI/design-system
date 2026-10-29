@@ -1,0 +1,109 @@
+# Generates and commits package-lock.json in CI, never by hand (the GitHub connector Claude pushes
+# through cannot send large files). Follows TanksterAI/.github's lockfile.yml and hetzner-ops'
+# lockfiles.yml: resolve with no install scripts, refuse if the resolver rewrote any package.json,
+# prove the lockfile installs frozen, then commit. Runs on feature-branch pushes that change a
+# package.json, and on demand on a feature branch (mode=maintenance resolves everything afresh: run it
+# on a new branch and merge the result through a pull request). It refuses main and the Version
+# packages branch: nothing lands there without a pull request.
+name: lockfiles
+
+on:
+  push:
+    branches-ignore: [main, "changeset-release/**"]
+    paths:
+      - package.json
+      - packages/*/package.json
+      - .npmrc
+      - .github/workflows/lockfiles.yml
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: resolve (keep in-range resolutions) or maintenance (resolve everything afresh)
+        type: choice
+        options: [resolve, maintenance]
+        default: resolve
+
+concurrency:
+  group: lockfiles-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  lockfile:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      # To start ci.yml and security.yml on the commit it pushes; see the last step.
+      actions: write
+    steps:
+      # Never on main (every change there goes through a pull request) or the Version packages branch
+      # (release.yml owns it). test/workflows.test.ts runs this guard.
+      - name: Refuse main and the Version packages branch
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          case "$BRANCH" in
+            main|changeset-release/*)
+              echo "::error::This workflow commits to the branch it runs on, and never to ${BRANCH}. Run it on a feature branch and merge through a pull request."
+              exit 1
+              ;;
+          esac
+      # No token in .git/config while npm resolves dependencies: the write token is handed to git
+      # only in the last step, just for the push.
+      # The branch as it is now, not the commit that started the run: a run can wait in the queue
+      # while more commits land, and the lockfile must match the latest manifests.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+      # --ignore-scripts on every npm call (and in .npmrc): resolving a lockfile needs no lifecycle
+      # scripts, and none may run in a job that can push.
+      - name: Resolve, verify, stage
+        env:
+          MODE: ${{ inputs.mode || 'resolve' }}
+        run: |
+          set -euo pipefail
+          before=$(sha256sum package.json packages/*/package.json)
+          if [ "$MODE" = "maintenance" ]; then rm -f package-lock.json; fi
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          after=$(sha256sum package.json packages/*/package.json)
+          if [ "$before" != "$after" ]; then
+            echo "::error::The resolver rewrote a package.json. Regenerating a lockfile must not change declared versions."
+            git --no-pager diff -- package.json packages/*/package.json
+            exit 1
+          fi
+          rm -rf node_modules
+          npm ci --ignore-scripts --no-audit --no-fund
+          rm -rf node_modules
+          git add -- package-lock.json
+      # A push made with GITHUB_TOKEN starts no pull_request run, so the lockfile commit would
+      # otherwise become the PR head without CI or a dependency scan. A workflow_dispatch is the one
+      # event GITHUB_TOKEN may start; its checks attach to the pushed commit like any other run's.
+      - name: Commit if changed, then run CI on it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode || 'resolve' }}
+        run: |
+          set -euo pipefail
+          if git diff --cached --quiet; then echo "package-lock.json already up to date"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ "$MODE" = "maintenance" ]; then
+            git commit -m "chore(deps): lockfile maintenance, package-lock.json resolved afresh"
+          else
+            git commit -m "chore: regenerate package-lock.json"
+          fi
+          # checkout kept no credentials, so let git ask gh, which reads GH_TOKEN.
+          gh auth setup-git
+          # Commits that landed while this ran (on a feature branch nothing else writes
+          # package-lock.json) go underneath the lockfile commit, so the push is a fast-forward.
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+          gh workflow run ci.yml --ref "$GITHUB_REF_NAME"
+          gh workflow run security.yml --ref "$GITHUB_REF_NAME"

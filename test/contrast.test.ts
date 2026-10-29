@@ -1,38 +1,29 @@
 // The Ember Glass contrast contract (WCAG 2.2: 4.5:1 for text, 3:1 for control edges, focus rings
-// and status graphics), checked on every surface each role is actually used on. Glass is checked
-// over the plain background AND over the brightest ambient glow behind it, so text never depends on
-// what happens to be behind a panel.
+// and status graphics), checked on every surface each role is actually used on, read from the BUILT
+// packages/tokens/dist/tokens.json. Glass is checked over the plain background AND over the brightest
+// ambient glow behind it, so text never depends on what happens to be behind a panel.
 import { readFileSync } from "node:fs"
 
 import { describe, expect, test } from "vitest"
 
 import { contrast, mixOklab, over, parseOklch, toRgb, type Oklch, type Rgb } from "./color"
 
-const css = readFileSync(new URL("../src/styles/tokens.css", import.meta.url), "utf8")
-  .replace(/\r\n/g, "\n")
-  .replace(/\/\*[\s\S]*?\*\//g, "")
-
-function block(selector: string): Record<string, string> {
-  const start = css.indexOf(selector)
-  if (start === -1) throw new Error(`no ${selector} block`)
-  const open = css.indexOf("{", start)
-  const close = css.indexOf("}", open)
-  const vars: Record<string, string> = {}
-  for (const m of css.slice(open + 1, close).matchAll(/--([\w-]+):\s*([^;]+);/g)) vars[m[1]] = m[2].trim()
-  return vars
+const built = JSON.parse(readFileSync(new URL("../packages/tokens/dist/tokens.json", import.meta.url), "utf8")) as {
+  themes: Record<"dark" | "light", Record<string, string>>
+  tk: { themes: Record<"dark" | "light", Record<string, string>> }
 }
 
-const THEMES = {
-  dark: block(":root,\n.dark {"),
-  light: block("\n.light {"),
-}
-const MEDIA_LIGHT = block(":root:not(.dark) {")
+const strip = (vars: Record<string, string>) => Object.fromEntries(Object.entries(vars).map(([k, v]) => [k.replace(/^--/, ""), v]))
+const THEMES = { dark: strip(built.themes.dark), light: strip(built.themes.light) }
 
 const TEXT = 4.5
 const UI = 3
 
 function surfaces(t: Record<string, string>) {
-  const c = (name: string): Oklch => parseOklch(t[name])
+  const c = (name: string): Oklch => {
+    if (!(name in t)) throw new Error(`no --${name} role`)
+    return parseOklch(t[name])
+  }
   const rgb = (name: string): Rgb => toRgb(c(name)).rgb
   const bg = rgb("background")
   const glow = (name: string) => over(toRgb(c(name)).rgb, c(name).alpha, bg)
@@ -41,7 +32,11 @@ function surfaces(t: Record<string, string>) {
   const inset = glass.map((g) => over(rgb("inset"), c("inset").alpha, g))
   const tint = (role: string, pct: number, base: Rgb[]) => base.map((b) => over(rgb(role), pct / 100, b))
   const mixed = (role: string, into: string, pctInto: number) => toRgb(mixOklab(c(role), c(into), pctInto)).rgb
-  return { c, rgb, bg, backdrops, glass, inset, tint, mixed }
+  // A modal dialog: glass over the dialog's backdrop (the background at 70%), over anything on the
+  // page, including the page's brightest text and its glows.
+  const pageBehind = [...glass, ...backdrops, rgb("foreground"), rgb("primary"), rgb("popover")]
+  const dialog = pageBehind.map((p) => over(rgb("glass"), c("glass").alpha, over(bg, 0.7, p)))
+  return { c, rgb, bg, backdrops, glass, inset, tint, mixed, dialog }
 }
 
 describe.each(Object.entries(THEMES))("%s theme", (_, t) => {
@@ -51,16 +46,18 @@ describe.each(Object.entries(THEMES))("%s theme", (_, t) => {
     ["glass", s.glass],
     ["glass-inset", s.inset],
     ["popover", [s.rgb("popover")]],
+    ["surface-raised", [s.rgb("surface-raised")]],
+    ["dialog", s.dialog],
   ]
   const worst = (fg: Rgb, bgs: Rgb[]) => Math.min(...bgs.map((b) => contrast(fg, b)))
 
-  test.each(["foreground", "muted-foreground", "brand-text", "signal", "warning", "destructive"])(
+  test.each(["foreground", "muted-foreground", "brand-text", "signal", "success", "warning", "destructive"])(
     "%s is readable on every surface",
     (role) => {
       for (const [name, bgs] of textSurfaces) {
         expect(worst(s.rgb(role), bgs), `${role} on ${name}`).toBeGreaterThanOrEqual(TEXT)
       }
-    }
+    },
   )
 
   test("text on filled and hover surfaces", () => {
@@ -71,6 +68,12 @@ describe.each(Object.entries(THEMES))("%s theme", (_, t) => {
       ["accent-foreground", "accent"],
       ["foreground", "muted"],
       ["muted-foreground", "muted"],
+      // The solid danger button, at rest and hovered.
+      ["destructive-foreground", "destructive"],
+      ["destructive-foreground", "destructive-hover"],
+      // Rows and controls lifted onto the raised surface.
+      ["foreground", "surface-raised"],
+      ["muted-foreground", "surface-raised"],
     ]
     for (const [fg, bgRole] of pairs) {
       expect(contrast(s.rgb(fg), s.rgb(bgRole)), `${fg} on ${bgRole}`).toBeGreaterThanOrEqual(TEXT)
@@ -86,32 +89,58 @@ describe.each(Object.entries(THEMES))("%s theme", (_, t) => {
     ["popover", [s.rgb("popover")]],
   ]
 
-  test("tinted badges, buttons and alerts keep their text readable", () => {
+  test("tinted badges, buttons, alerts, steps and the orbit chip keep their text readable", () => {
     // Badges and the destructive button at rest: the role at 12% (color-mix … transparent 88%).
-    // The destructive button on hover: 20% (transparent 80%).
-    const tints: [string, number][] = [
-      ["signal", 12],
-      ["warning", 12],
-      ["destructive", 12],
-      ["destructive", 20],
+    // The destructive button on hover: 20% (transparent 80%). Steps: the current step's number in
+    // brand-text on 12% primary, a done step's check in success on 12% success.
+    const tints: [string, string, number][] = [
+      ["signal", "signal", 12],
+      ["warning", "warning", 12],
+      ["destructive", "destructive", 12],
+      ["destructive", "destructive", 20],
+      ["brand-text", "primary", 12],
+      ["success", "success", 12],
     ]
-    for (const [role, pct] of tints) {
+    for (const [fg, role, pct] of tints) {
       for (const [name, bases] of tintBases) {
-        expect(worst(s.rgb(role), s.tint(role, pct, bases)), `${role} text on its ${pct}% tint over ${name}`).toBeGreaterThanOrEqual(TEXT)
+        expect(worst(s.rgb(fg), s.tint(role, pct, bases)), `${fg} text on ${role} at ${pct}% over ${name}`).toBeGreaterThanOrEqual(TEXT)
       }
     }
-    // Alerts: 8% of the role mixed into popover in OKLab, with foreground text.
+    // Alerts: 8% of the role mixed into popover in OKLab, with foreground text. The orbit chip: the
+    // same opaque fill, with the role as its text.
     for (const role of ["signal", "warning", "destructive"]) {
       expect(contrast(s.rgb("foreground"), s.mixed(role, "popover", 92)), `foreground on the ${role} alert`).toBeGreaterThanOrEqual(TEXT)
+      expect(contrast(s.rgb(role), s.mixed(role, "popover", 92)), `${role} on its orbit chip`).toBeGreaterThanOrEqual(TEXT)
     }
   })
 
-  test("control edges, the on track, focus rings and status dots reach 3:1", () => {
-    const ui = ["input", "primary", "ring", "signal", "muted-foreground"]
+  test("control edges, the on track, focus rings, meters and status dots reach 3:1", () => {
+    const ui = ["input", "primary", "ring", "signal", "success", "destructive", "muted-foreground"]
+    const uiSurfaces: [string, Rgb[]][] = [
+      ["background", [s.bg]],
+      ["glass", s.glass],
+      ["glass-inset", s.inset],
+      ["surface-raised", [s.rgb("surface-raised")]],
+      ["dialog", s.dialog],
+    ]
     for (const role of ui) {
-      for (const [name, bgs] of [["background", [s.bg]], ["glass", s.glass], ["glass-inset", s.inset]] as [string, Rgb[]][]) {
+      for (const [name, bgs] of uiSurfaces) {
         expect(worst(s.rgb(role), bgs), `${role} against ${name}`).toBeGreaterThanOrEqual(UI)
       }
+    }
+    // A meter's fill against its track, in every tone.
+    for (const tone of ["primary", "signal", "warning", "destructive"]) {
+      expect(contrast(s.rgb(tone), s.rgb("muted")), `${tone} meter fill on its track`).toBeGreaterThanOrEqual(UI)
+    }
+  })
+
+  test("the opaque divider is visible but stays decorative", () => {
+    // `line` separates content; it is never a control edge (that is `input`, at 3:1), so it only has to
+    // be distinguishable from the surfaces it divides.
+    for (const bgRole of ["background", "popover", "surface-raised"]) {
+      const ratio = contrast(s.rgb("line"), s.rgb(bgRole))
+      expect(ratio, `line on ${bgRole}`).toBeGreaterThanOrEqual(1.2)
+      expect(ratio, `line on ${bgRole} must stay quieter than a control edge`).toBeLessThan(contrast(s.rgb("input"), s.rgb(bgRole)))
     }
   })
 
@@ -123,10 +152,16 @@ describe.each(Object.entries(THEMES))("%s theme", (_, t) => {
   })
 })
 
-test("the light theme is the same under prefers-color-scheme and under .light", () => {
-  expect(MEDIA_LIGHT).toEqual(THEMES.light)
-})
-
 test("both themes define the same roles", () => {
   expect(Object.keys(THEMES.light).sort()).toEqual(Object.keys(THEMES.dark).sort())
+})
+
+test("the --tk-* aliases hold the same colours as the roles they stand for", () => {
+  for (const theme of ["dark", "light"] as const) {
+    const tk = built.tk.themes[theme]
+    expect(tk["--tk-accent"], "--tk-accent is the ember primary, not the neutral accent").toBe(built.themes[theme]["--primary"])
+    expect(tk["--tk-bg"]).toBe(built.themes[theme]["--background"])
+    expect(tk["--tk-on-danger"]).toBe(built.themes[theme]["--destructive-foreground"])
+    for (const value of Object.values(tk)) expect(Object.values(built.themes[theme])).toContain(value)
+  }
 })

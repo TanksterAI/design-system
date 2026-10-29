@@ -1,0 +1,16 @@
+<!doctype html>
+<!-- Tankster UI page shell (@tanksterai/css {{tankster-ui-version}}). Every page is lang="en-GB" and
+     declares whether it is private or public for search: paste head-private.html or head-public.html
+     where {{head}} is. {{content}} is a recipe's markup. The theme follows the system; add
+     class="dark" or class="light" (or data-theme) to <html> to force one. No inline style attributes. -->
+<html lang="en-GB">
+  <head>
+{{head}}
+  </head>
+  <body>
+    <div class="relative isolate flex min-h-dvh items-center justify-center p-4 sm:p-10">
+      <div data-slot="ambient-backdrop" aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10 overflow-hidden reduce-transparency:hidden contrast-more:hidden forced-colors:hidden"><div class="absolute -top-1/4 -left-1/4 size-[70%] rounded-full bg-[radial-gradient(circle,var(--glow-1),transparent_68%)] blur-2xl"></div><div class="absolute -top-1/3 left-1/3 size-[65%] rounded-full bg-[radial-gradient(circle,var(--glow-2),transparent_68%)] blur-2xl"></div><div class="absolute right-[-15%] bottom-[-20%] size-[55%] rounded-full bg-[radial-gradient(circle,var(--glow-1),transparent_70%)] opacity-60 blur-3xl"></div></div>
+{{content}}
+    </div>
+  </body>
+</html>

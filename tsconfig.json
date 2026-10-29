@@ -11,14 +11,17 @@
     "noFallthroughCasesInSwitch": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
     "skipLibCheck": true,
     "noEmit": true,
     "allowJs": true,
     "checkJs": true,
-    "types": ["vite/client", "node"],
+    "types": ["vite/client", "node", "@vitest/browser-playwright"],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./packages/react/src/*"],
+      "#trusted-events": ["./stories/support/trusted-events.ts"]
     }
   },
-  "include": ["src", "test", "scripts", ".storybook", "vite.config.ts"]
+  "include": ["packages/react/src", "packages/*/scripts", "packages/css/src/*.mjs", "stories", "test", "scripts", ".storybook", "vite.config.ts"]
 }

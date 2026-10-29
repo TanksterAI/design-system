@@ -1,0 +1,152 @@
+// Writes AGENTS.md into @tanksterai/css and @tanksterai/react, generated from api/public-api.json, the
+// built tokens and the recipe index, so every Claude session building a Tankster frontend reads the
+// rules for the version that product actually installed. A product's CLAUDE.md imports it with one
+// line: @node_modules/@tanksterai/css/AGENTS.md
+//
+// Usage: node scripts/agents.mjs           write both copies
+//        node scripts/agents.mjs --check   fail if either copy differs from a fresh generation
+import { existsSync, readFileSync, writeFileSync } from "node:fs"
+import path from "node:path"
+
+const ROOT = path.resolve(import.meta.dirname, "..")
+const read = (/** @type {string} */ p) => readFileSync(path.join(ROOT, p), "utf8")
+export const TARGETS = ["packages/css/AGENTS.md", "packages/react/AGENTS.md"]
+
+export function generate() {
+  const api = JSON.parse(read("api/public-api.json"))
+  const tokens = JSON.parse(read("packages/tokens/dist/tokens.json"))
+  const recipes = JSON.parse(read("packages/css/dist/recipes/recipes.json"))
+  const version = JSON.parse(read("packages/css/package.json")).version
+  /** @param {string} s */
+  const cell = (s) => String(s).replace(/\|/g, "\\|")
+  /** @type {string[]} */
+  const lines = []
+  const push = (/** @type {string[]} */ ...l) => lines.push(...l)
+
+  push(
+    `# Tankster UI · Ember Glass: the agent guide (@tanksterai/css and @tanksterai/react ${version})`,
+    "",
+    "Generated from the built packages by scripts/agents.mjs in TanksterAI/design-system. Do not edit: it is replaced on every release. Storybook (behind Cloudflare Access) shows every component and recipe: https://tankster-storybook.rishi-tank.workers.dev",
+    "",
+    "## Which package to install",
+    "",
+    "| Kind of product | Install | How the styles reach the page |",
+    "| --- | --- | --- |",
+    "| A Worker rendering HTML strings (front door, mcp-commerce) | `@tanksterai/css` | Bundle `dist/tankster.css` as text into a nonce'd `<style>`, or serve it as a static asset where the CSP is `style-src 'self'`. Copy the markup from `dist/recipes/*.html`. Never render React on a Worker. |",
+    "| A Chrome extension with no bundler (browser-relay) | `@tanksterai/css` | The build copies `dist/tankster.css`, `dist/fonts.css` and `dist/fonts/` out of node_modules and checks them against `dist/SHA256SUMS`. Markup from the recipes. |",
+    "| A React app (Quarterdeck, drillwright) | `@tanksterai/react` and `@tanksterai/css` | Import components from `@tanksterai/react`. Without Tailwind: import `@tanksterai/css/tankster.css` and `@tanksterai/css/fonts.css`. With Tailwind 4: `@import \"tailwindcss\"; @import \"@tanksterai/css/theme.css\";` and `@source \"../node_modules/@tanksterai/react/dist\";`. |",
+    "| Python (the news-brief editor) | nothing at runtime | A scheduled workflow fetches the pinned `@tanksterai/css` and opens a pull request updating `static/tankster.css` and `static/tankster.version`. The servers never hold a package token. |",
+    "",
+    "Every product's `.npmrc` maps only the scope: `@tanksterai:registry=https://npm.pkg.github.com`, and sets `ignore-scripts=true` (these packages need no install scripts). Pin exact versions and keep the three packages on the same version.",
+    "",
+    "## Rules",
+    "",
+    "1. **Glass always.** Panels use the `glass` class (and `glass-inset` inside it), in every product, the 360 px popup included. Glass turns opaque by itself without backdrop-filter, with reduced transparency, more contrast and forced colours: never re-implement it.",
+    "2. **No raw colours.** No hex, `rgb()`, `hsl()`, `oklch()` or named colours, and no Tailwind palette classes (`bg-red-500`). Use the roles below (`bg-primary`, `text-muted-foreground`, `var(--destructive)`).",
+    "3. **No inline `style`.** Pages ship a nonce-only CSP that blocks style attributes. Express variation with classes and data attributes; set a meter by its `value` attribute.",
+    "4. **Worker pages use the recipes, not React.** Copy the recipe markup and keep its classes and `data-slot` attributes; change only the text and attributes.",
+    "5. **Every page declares private or public for search.** Paste `head-private.html` (noindex, nofollow, no structured data, and send `X-Robots-Tag: noindex, nofollow`) or `head-public.html` (title, description, canonical, Open Graph, JSON-LD). Private is the default.",
+    '6. **`lang="en-GB"`** on every `<html>`, and UK English in the copy.',
+    "7. **Text sits on a surface:** the background, glass, glass-inset, popover or the raised surface (`surface-raised`). Never on the ambient glow.",
+    "8. **Motion stops under `prefers-reduced-motion`** (the stylesheet does it for CSS animations; JavaScript animation must check the media query).",
+    "9. **Fonts are self-hosted.** Load `fonts.css` from the package; never Google Fonts or another CDN.",
+    "10. **Every page shows its UI version:** the head recipes carry `<meta name=\"tankster-ui\" content=\"css@<version>\">`, and the stylesheet sets `--tankster-ui-version`.",
+    "",
+    "## Using the components and recipes",
+    "",
+    "Each of these is a requirement, and the recipe gate in TanksterAI/design-system fails the recipes that break the first four.",
+    "",
+    "- **Name every meter.** `<Meter aria-label=\"Time left on the code\">`, or a `<label for>` pointing at it. A meter with no name is announced as a bare number.",
+    "- **Wire every field error.** Give the control `aria-invalid=\"true\"` and `aria-describedby` with the `FieldError`'s `id` (and the `FieldDescription`'s, when there is one), and mark the `Field` `invalid`. The error says what went wrong in words.",
+    "- **A confirm dialog starts on the safe choice and keeps the outcomes apart without JavaScript.** The safe choice is a `DialogClose` with `autoFocus` (it only closes). The action is a real submit, `<Button type=\"submit\" name=\"intent\" value=\"…\">`, in a `<form method=\"post\" action=\"…\">` inside `DialogContent`, so a page that never hydrates still does the right thing. Never make the destructive button a `DialogClose`.",
+    "- **Every dialog id is unique on the page.** `<Dialog id=\"unpair-relay\">` is required: triggers open their dialog by id (`commandfor`), and a generated id would repeat across React roots and copied recipes. The dialog recipes say `{{dialog-id}}` (`{{dialog-id-2}}` for a second dialog) wherever the id goes: replace every occurrence with one id of your own. `recipes.json` lists each recipe's `placeholders`.",
+    "- **Pick the head recipe:** `head-private.html` (the default: noindex, no structured data, plus the `X-Robots-Tag: noindex, nofollow` header) or `head-public.html`. Fill the public head's JSON-LD with `jsonLd()` or `jsonLdScript()` from `@tanksterai/css/jsonld`, never by pasting text: they escape `<`, `>` and `&`, so a `</script>` in a description cannot end the script.",
+    '- **`<html lang=\"en-GB\">`**, and UK English in every string.',
+    "- **No `style` prop.** The components leave it out of their props on purpose (rule 3); use `className` and data attributes.",
+    "",
+    "## Colour roles",
+    "",
+    "Dark is the default; light follows the system. Force a theme on any element with the `dark` / `light` class or `data-theme=\"dark\" | \"light\"`.",
+    "",
+    "| Token | Dark | Light | Use |",
+    "| --- | --- | --- | --- |",
+  )
+  for (const [name, dark] of Object.entries(tokens.themes.dark)) {
+    push(`| \`${name}\` | \`${dark}\` | \`${tokens.themes.light[name]}\` | ${cell(tokens.descriptions[name] ?? "")} |`)
+  }
+  push("", "## Shared tokens", "", "| Token | Value |", "| --- | --- |")
+  for (const [name, value] of Object.entries(tokens.shared)) push(`| \`${name}\` | \`${cell(String(value))}\` |`)
+  push(
+    "",
+    "## Migration aliases (`--tk-*`)",
+    "",
+    "The names TanksterAI/design-tokens used, written as literal values in every theme. For moving existing CSS only: new code uses the roles above. They are removed in 2.0.0. `--tk-accent` is `primary` (the ember), not the neutral `accent`.",
+    "",
+    api.tokens["@tanksterai/tokens/tankster.css"].map((/** @type {string} */ n) => `\`${n}\``).join(", "),
+    "",
+    "## Components (`@tanksterai/react`)",
+    "",
+    "React 19, server-rendered with no `style` attribute. Props listed are the package's own; every component also takes its element's normal attributes.",
+    "",
+  )
+  for (const [name, info] of Object.entries(api.components)) {
+    const c = /** @type {any} */ (info)
+    if (c.kind !== "component") {
+      push(`- \`${name}\` (${c.kind})`)
+      continue
+    }
+    const props = Object.entries(c.props)
+      .map(([p, d]) => {
+        const v = /** @type {any} */ (d)
+        return `\`${p}${v.optional ? "?" : ""}\`${v.values ? `: ${v.values.map((/** @type {string} */ x) => `"${x}"`).join(" \\| ")}` : ""}`
+      })
+      .join("; ")
+    push(`- **${name}**${props ? `: ${props}` : ""}`)
+  }
+  push(
+    "",
+    "## Recipes (`@tanksterai/css/recipes/`)",
+    "",
+    "Static markup, rendered from the same components. `surface: glass` means place it on a `glass` panel; `own` means it brings its own surface. Replace every placeholder listed (see the dialog rule above).",
+    "",
+    "| Recipe | Kind | File | Surface | Placeholders |",
+    "| --- | --- | --- | --- | --- |",
+  )
+  for (const r of recipes.recipes) {
+    const fill = (r.placeholders ?? []).map((/** @type {string} */ x) => `\`${x}\``).join(", ")
+    push(`| ${cell(r.name)} (\`${r.id}\`) | ${r.kind} | \`${r.file}\` | ${r.surface ?? ""} | ${fill} |`)
+  }
+  push(
+    "",
+    "## Data slots",
+    "",
+    "Every component marks its parts with `data-slot`; the stylesheet's forced-colours rules select them. Keep them when copying markup.",
+    "",
+    api.slots.map((/** @type {string} */ s) => `\`${s}\``).join(", "),
+    "",
+    "## Classes in the compiled stylesheet",
+    "",
+    "`@tanksterai/css/tankster.css` contains exactly these classes. Without Tailwind, a class not in this list does nothing.",
+    "",
+    api.classes.map((/** @type {string} */ c) => `\`${c}\``).join(" "),
+    "",
+  )
+  return lines.join("\n")
+}
+
+if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1]))) {
+  const fresh = generate()
+  if (process.argv.includes("--check")) {
+    for (const target of TARGETS) {
+      const file = path.join(ROOT, target)
+      if (!existsSync(file) || readFileSync(file, "utf8") !== fresh) {
+        console.error(`::error file=${target}::${target} is stale: run npm run build.`)
+        process.exit(1)
+      }
+    }
+    console.log("AGENTS.md is current in both packages")
+  } else {
+    for (const target of TARGETS) writeFileSync(path.join(ROOT, target), fresh)
+    console.log(`wrote AGENTS.md (${fresh.split("\n").length} lines) into @tanksterai/css and @tanksterai/react`)
+  }
+}

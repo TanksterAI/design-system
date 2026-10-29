@@ -1,0 +1,40 @@
+{
+  "name": "@tanksterai/tokens",
+  "version": "0.0.0",
+  "description": "Tankster UI · Ember Glass design tokens (W3C DTCG 2025.10, OKLCH), built with Style Dictionary to CSS custom properties and JSON.",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TanksterAI/design-system.git",
+    "directory": "packages/tokens"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "sideEffects": [
+    "*.css"
+  ],
+  "exports": {
+    "./tokens.css": "./dist/tokens.css",
+    "./tankster.css": "./dist/tankster.css",
+    "./tokens.json": "./dist/tokens.json",
+    "./SHA256SUMS": "./dist/SHA256SUMS",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "tokens",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  },
+  "devDependencies": {
+    "style-dictionary": "5.7.1"
+  }
+}

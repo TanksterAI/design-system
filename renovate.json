@@ -1,34 +1,87 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>TanksterAI/.github:node"],
+  "extends": [
+    "github>TanksterAI/.github:node"
+  ],
   "packageRules": [
     {
       "description": "Track the CURRENT Node line, not LTS.",
-      "matchDatasources": ["node-version"],
-      "matchPackageNames": ["node"],
+      "matchDatasources": [
+        "node-version"
+      ],
+      "matchPackageNames": [
+        "node"
+      ],
       "versioning": "node",
       "ignoreUnstable": true,
       "allowedVersions": "<99"
     },
     {
       "description": "Storybook and its addons release together and must stay on one version.",
-      "matchPackageNames": ["storybook", "@storybook/**"],
+      "matchPackageNames": [
+        "storybook",
+        "@storybook/**"
+      ],
       "groupName": "storybook"
     },
     {
       "description": "Vitest, its browser provider and Playwright move together.",
-      "matchPackageNames": ["vitest", "@vitest/**", "playwright"],
+      "matchPackageNames": [
+        "vitest",
+        "@vitest/**",
+        "playwright"
+      ],
       "groupName": "vitest"
     },
     {
       "description": "Tailwind CSS and its Vite plugin release together.",
-      "matchPackageNames": ["tailwindcss", "@tailwindcss/**"],
+      "matchPackageNames": [
+        "tailwindcss",
+        "@tailwindcss/**"
+      ],
       "groupName": "tailwindcss"
     },
     {
       "description": "Base UI and Tailwind decide every pixel: a bump must pass the story tests and be looked at, never automerged.",
-      "matchPackageNames": ["@base-ui/react", "tailwindcss", "@tailwindcss/**"],
+      "matchPackageNames": [
+        "@base-ui/react",
+        "tailwindcss",
+        "@tailwindcss/**"
+      ],
       "automerge": false
+    },
+    {
+      "description": "The workspace's own packages are versioned by Changesets, never by Renovate.",
+      "matchPackageNames": [
+        "@tanksterai/**"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "typescript-api is TypeScript 5's compiler API for scripts/api.mjs (TypeScript 7 has no stable one yet). Keep it on the line API Extractor bundles; a major needs the script checked.",
+      "matchPackageNames": [
+        "typescript-api"
+      ],
+      "automerge": false
+    },
+    {
+      "description": "Style Dictionary decides every token output: a bump must pass the token contract (byte-identical outputs) and be looked at.",
+      "matchPackageNames": [
+        "style-dictionary"
+      ],
+      "automerge": false
+    },
+    {
+      "description": "The Playwright container image in the workflows must match the playwright package, or screenshots stop matching their baselines. Pinned by digest as well as tag: Renovate adds and updates the digest.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "mcr.microsoft.com/playwright"
+      ],
+      "groupName": "vitest",
+      "automerge": false,
+      "pinDigests": true
     }
   ]
 }

@@ -1,0 +1,56 @@
+# The weekly UI version drift report (scripts/drift-report.mjs): which version of @tanksterai/css each
+# product pins and serves, in one pinned issue, "UI version drift", with an ntfy alert when a product
+# is on an unsupported major, more than one minor behind for over 14 days, on a version with an
+# advisory, serving something other than what it pins, or when package use passes 80% of the plan.
+#
+# Needs the DRIFT_REPORT_TOKEN secret: a fine-grained token, read-only, on the consumer repositories
+# (see the README). Without it the run skips with a notice. ALERT_NTFY_URL is optional.
+name: drift-report
+
+on:
+  schedule:
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: drift-report
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Skip without a read token
+        id: token
+        env:
+          DRIFT_REPORT_TOKEN: ${{ secrets.DRIFT_REPORT_TOKEN }}
+        run: |
+          if [ -z "${DRIFT_REPORT_TOKEN}" ]; then
+            echo "::notice title=Drift report skipped::The DRIFT_REPORT_TOKEN secret is not set. Create a fine-grained token with read-only Contents (and Pull requests) on the consumer repositories and add it as a repository secret."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.token.outputs.present == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        if: steps.token.outputs.present == 'true'
+        with:
+          node-version-file: .nvmrc
+      - name: Report
+        if: steps.token.outputs.present == 'true'
+        env:
+          DRIFT_REPORT_TOKEN: ${{ secrets.DRIFT_REPORT_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          ALERT_NTFY_URL: ${{ secrets.ALERT_NTFY_URL }}
+        # No dependencies: the script uses only Node's own fetch.
+        run: node scripts/drift-report.mjs

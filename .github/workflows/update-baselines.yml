@@ -1,0 +1,121 @@
+# Regenerates the visual-regression baselines (test/browser/__screenshots__) and commits them to the
+# branch it runs on, when a pull request changes how something looks on purpose: review the new
+# screenshots in the commit. Two ways to start it: add the label `update-baselines` to the pull
+# request (works before this workflow is on main), or Actions, update-baselines, Run workflow.
+# The screenshots are taken in the same pinned Playwright container ci.yml compares them in; pixels
+# from any other machine would not match. Same commit-back pattern as lockfiles.yml, and like it,
+# it refuses main and the Version packages branch.
+name: update-baselines
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled]
+
+concurrency:
+  group: update-baselines-${{ github.head_ref || github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    name: Take every story's screenshot in both themes
+    # Only for the label, and only on this repository's own branches (never a fork's).
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.label.name == 'update-baselines' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      options: --ipc=host
+    steps:
+      # Never on main (every change there goes through a pull request) or the Version packages branch
+      # (release.yml owns it). test/workflows.test.ts runs this guard.
+      - name: Refuse main and the Version packages branch
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          case "$BRANCH" in
+            main|changeset-release/*)
+              echo "::error::This workflow commits to the branch it runs on, and never to ${BRANCH}. Run it on a feature branch and merge through a pull request."
+              exit 1
+              ;;
+          esac
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.head_ref || github.ref_name }}
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install and build
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Write fresh baselines
+        run: |
+          rm -rf test/browser/__screenshots__
+          npx vitest run --project='visual-*' --update
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: baselines
+          path: test/browser/__screenshots__/
+          if-no-files-found: error
+          retention-days: 1
+
+  commit:
+    name: Commit the baselines to this branch
+    needs: screenshots
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: write
+      pull-requests: write
+    env:
+      BRANCH: ${{ github.head_ref || github.ref_name }}
+    steps:
+      # Never on main (every change there goes through a pull request) or the Version packages branch
+      # (release.yml owns it). test/workflows.test.ts runs this guard.
+      - name: Refuse main and the Version packages branch
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          case "$BRANCH" in
+            main|changeset-release/*)
+              echo "::error::This workflow commits to the branch it runs on, and never to ${BRANCH}. Run it on a feature branch and merge through a pull request."
+              exit 1
+              ;;
+          esac
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.head_ref || github.ref_name }}
+      - name: Replace the committed baselines
+        run: rm -rf test/browser/__screenshots__
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: baselines
+          path: test/browser/__screenshots__/
+      - name: Commit if changed, then run CI on it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git add -A -- test/browser/__screenshots__
+          if git diff --cached --quiet; then echo "The baselines are already current."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "test: update visual baselines ($(git diff --cached --name-only | wc -l) files)"
+          gh auth setup-git
+          git push origin "HEAD:${BRANCH}"
+          gh workflow run ci.yml --ref "$BRANCH"
+      - name: Take the label off, so adding it again runs this again
+        if: always() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --remove-label update-baselines || true

@@ -14,4 +14,4 @@ permissions:
 
 jobs:
   actionlint:
-    uses: TanksterAI/.github/.github/workflows/workflows-lint.yml@v1
+    uses: TanksterAI/.github/.github/workflows/workflows-lint.yml@aad66e38e724a494d7cbc5660214c6c01288f15c # v1
