@@ -1,0 +1,13 @@
+{
+  "font-family": {
+    "$type": "fontFamily",
+    "sans": {
+      "$value": ["Geist Variable", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+      "$description": "Geist (SIL OFL 1.1), self-hosted by @tanksterai/css"
+    },
+    "mono": {
+      "$value": ["Geist Mono Variable", "ui-monospace", "SF Mono", "Menlo", "monospace"],
+      "$description": "Geist Mono (SIL OFL 1.1), self-hosted by @tanksterai/css"
+    }
+  }
+}
