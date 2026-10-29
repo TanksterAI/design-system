@@ -19,8 +19,9 @@
     "checkJs": true,
     "types": ["vite/client", "node", "@vitest/browser-playwright"],
     "paths": {
-      "@/*": ["./packages/react/src/*"]
+      "@/*": ["./packages/react/src/*"],
+      "#trusted-events": ["./stories/support/trusted-events.ts"]
     }
   },
-  "include": ["packages/react/src", "packages/*/scripts", "stories", "test", "scripts", ".storybook", "vite.config.ts"]
+  "include": ["packages/react/src", "packages/*/scripts", "packages/css/src/*.mjs", "stories", "test", "scripts", ".storybook", "vite.config.ts"]
 }

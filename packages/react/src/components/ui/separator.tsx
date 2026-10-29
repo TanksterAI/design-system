@@ -6,7 +6,8 @@ import { cn } from "../../lib/utils.ts"
 
 // shadcn/ui's Separator (Base UI). Base UI sets data-orientation; shadcn's data-horizontal and
 // data-vertical variants come from its own stylesheet, which this system does not use.
-function Separator({ className, orientation = "horizontal", ...props }: SeparatorPrimitive.Props) {
+// `style` is left out of the props: products render under a nonce-only CSP that blocks style attributes.
+function Separator({ className, orientation = "horizontal", ...props }: Omit<SeparatorPrimitive.Props, "style">) {
   return (
     <SeparatorPrimitive
       data-slot="separator"

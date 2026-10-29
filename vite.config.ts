@@ -9,6 +9,11 @@ import { builtReact } from "./scripts/built-react.mjs"
 
 const dirname = import.meta.dirname
 
+// `#trusted-events` (see stories/support/trusted-events.ts): Playwright-driven input in the Vitest
+// browser projects that run play functions, null everywhere else (Storybook's UI, server rendering).
+const TRUSTED = { "#trusted-events": path.join(dirname, "stories/support/trusted-events.vitest.ts") }
+const UNTRUSTED = { "#trusted-events": path.join(dirname, "stories/support/trusted-events.ts") }
+
 type Mode = { colorScheme: "dark" | "light"; contrast?: "more"; forcedColors?: "active"; reducedMotion?: "reduce" }
 
 // The five display modes every story and every HTML recipe is checked in: dark, light, both again
@@ -42,6 +47,7 @@ function storyProject(name: string, mode: Mode) {
   return {
     extends: true,
     plugins: [storybookTest({ configDir: path.join(dirname, ".storybook") })],
+    resolve: { alias: TRUSTED },
     test: { name: `stories-${name}`, browser: browser(mode) },
   }
 }
@@ -60,6 +66,7 @@ function recipeProject(name: string, mode: Mode) {
 function visualProject(scheme: "dark" | "light") {
   return {
     extends: true,
+    resolve: { alias: TRUSTED },
     test: {
       name: `visual-${scheme}`,
       include: ["test/browser/visual.browser.test.tsx"],
@@ -78,12 +85,13 @@ function visualProject(scheme: "dark" | "light") {
 export default defineConfig({
   plugins: [process.env.VITEST ? builtReact() : null, react()],
   resolve: {
-    alias: { "@": path.resolve(dirname, "packages/react/src") },
+    alias: { "@": path.resolve(dirname, "packages/react/src"), ...(process.env.VITEST ? {} : UNTRUSTED) },
   },
   test: {
     projects: [
       {
         extends: true,
+        resolve: { alias: UNTRUSTED },
         test: {
           name: "unit",
           include: ["test/**/*.test.{ts,tsx}"],

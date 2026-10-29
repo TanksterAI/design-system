@@ -14,6 +14,9 @@ import { SettingGroup, SettingRow } from "@/components/tankster/setting-row"
 import { StatusIndicator } from "@/components/tankster/status-indicator"
 import { Step, Steps } from "@/components/tankster/steps"
 
+import budgets from "../../budgets.json"
+import { submitInStory } from "../support/submit-in-story"
+
 // Whole screens composed from the system: what the Browser Relay popup and the MCP front door's
 // consent page are built from. Review these for layout and feel; the components have their own pages.
 const meta = {
@@ -25,13 +28,14 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-// Chrome caps an extension popup at 800 x 600 px; the popup is 360 px wide, so its height is the budget.
-const POPUP_HEIGHT_LIMIT = 600
+// Chrome caps an extension popup at 800 x 600 px; the popup is 360 px wide, so its height is the budget
+// (budgets.json; test/browser/recipes.browser.test.ts checks the recipes against it too).
+const { popup: POPUP } = budgets.limits
 
 async function fitsThePopup(canvasElement: HTMLElement) {
   const popup = canvasElement.querySelector("main")!
-  await expect(popup.getBoundingClientRect().width).toBeLessThanOrEqual(360)
-  await expect(popup.getBoundingClientRect().height).toBeLessThanOrEqual(POPUP_HEIGHT_LIMIT)
+  await expect(popup.getBoundingClientRect().width).toBeLessThanOrEqual(POPUP.widthPx)
+  await expect(popup.getBoundingClientRect().height).toBeLessThanOrEqual(POPUP.maxHeightPx)
 }
 
 function PopupHeader() {
@@ -70,18 +74,21 @@ export const RelayPopupOnline: Story = {
         <Dialog id="popup-unpair">
           <DialogTrigger variant="destructive">Unpair</DialogTrigger>
           <DialogContent className="max-w-[300px]">
-            <DialogHeader>
-              <DialogTitle>Unpair this browser?</DialogTitle>
-              <DialogDescription>It stops syncing and can't be controlled until you pair it again.</DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <DialogClose size="sm" autoFocus>
-                Keep it
-              </DialogClose>
-              <DialogClose size="sm" variant="destructive-solid">
-                Unpair
-              </DialogClose>
-            </DialogFooter>
+            {/* The action is a real submit, the safe choice only closes: see the Dialog's Confirm story. */}
+            <form method="post" action="/unpair" className="grid gap-4" onSubmit={submitInStory}>
+              <DialogHeader>
+                <DialogTitle>Unpair this browser?</DialogTitle>
+                <DialogDescription>It stops syncing and can't be controlled until you pair it again.</DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <DialogClose size="sm" autoFocus>
+                  Keep it
+                </DialogClose>
+                <Button type="submit" size="sm" variant="destructive-solid" name="intent" value="unpair">
+                  Unpair
+                </Button>
+              </DialogFooter>
+            </form>
           </DialogContent>
         </Dialog>
       </div>

@@ -37,12 +37,15 @@ const buttonVariants = cva(
   }
 )
 
+// `style` is left out on purpose: products render under a nonce-only CSP that blocks style attributes.
+type ButtonProps = Omit<ButtonPrimitive.Props, "style"> & VariantProps<typeof buttonVariants>
+
 function Button({
   className,
   variant = "default",
   size = "default",
   ...props
-}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
+}: ButtonProps) {
   return (
     <ButtonPrimitive
       data-slot="button"

@@ -6,12 +6,15 @@ import { cn } from "../../lib/utils.ts"
 /**
  * An ordered list of steps (pairing: copy the message, send it, sign in). The list numbers itself, so
  * the markup carries no numbers to keep in sync; the current step has aria-current="step" and a done
- * step says so in words, so neither state relies on colour.
+ * step says so in words, so neither state relies on colour. It keeps role="list", which list-none would
+ * otherwise take away in Safari.
  */
 function Steps({ className, ...props }: React.ComponentProps<"ol">) {
   return (
     <ol
       data-slot="steps"
+      // list-none removes list semantics in Safari and VoiceOver; the role puts them back.
+      role="list"
       className={cn("m-0 flex list-none flex-col gap-2.5 p-0 [counter-reset:step]", className)}
       {...props}
     />

@@ -13,6 +13,14 @@ import { Button } from "./button.tsx"
 // markup, opens and closes without JavaScript through invoker commands (`commandfor` / `command`, in
 // every current engine), traps focus, closes on Escape, sits in the top layer and returns focus to
 // its trigger. Products that need to open it from code pass `open` and `onOpenChange`.
+//
+// Every Dialog needs an `id` that is unique on the page: the trigger finds its dialog by it
+// (`commandfor`), and React's useId restarts in every root and every renderToString, so a generated
+// id would repeat across islands and copied recipes.
+//
+// A dialog that confirms an action keeps the two outcomes apart without JavaScript: the safe choice
+// is a DialogClose with autoFocus (it only closes), and the action is a real submit button in a
+// <form method="post"> inside DialogContent, so a page that never hydrates still does the right thing.
 
 type DialogState = {
   id: string
@@ -39,29 +47,39 @@ function Dialog({
   onOpenChange,
   children,
 }: {
-  /** The dialog element's id. Defaults to a generated one; set it to open the dialog from other markup. */
-  id?: string
+  /**
+   * The dialog element's id, unique on the page. The trigger opens the dialog by it, and the title and
+   * description get `${id}-title` and `${id}-description`.
+   */
+  id: string
   /** Controlled open state (client only). Without it the dialog opens and closes through its buttons. */
   open?: boolean
   onOpenChange?: (open: boolean) => void
   children?: React.ReactNode
 }) {
-  const generated = React.useId()
-  const value = React.useMemo(
-    () => ({ id: id ?? `dialog-${generated.replace(/[^\w-]/g, "")}`, open, onOpenChange }),
-    [id, generated, open, onOpenChange],
-  )
+  const value = React.useMemo(() => ({ id, open, onOpenChange }), [id, open, onOpenChange])
   return <DialogContext.Provider value={value}>{children}</DialogContext.Provider>
 }
 
 function DialogTrigger({ variant = "outline", ...props }: React.ComponentProps<typeof Button>) {
   const { id } = useDialog("DialogTrigger")
-  return <Button data-slot="dialog-trigger" variant={variant} aria-haspopup="dialog" {...command(id, "show-modal")} {...props} />
+  return <Button data-slot="dialog-trigger" type="button" variant={variant} aria-haspopup="dialog" {...command(id, "show-modal")} {...props} />
 }
 
 function DialogClose({ variant = "outline", ...props }: React.ComponentProps<typeof Button>) {
   const { id } = useDialog("DialogClose")
-  return <Button data-slot="dialog-close" variant={variant} {...command(id, "close")} {...props} />
+  // type="button": inside a dialog's form it closes the dialog and never submits.
+  return <Button data-slot="dialog-close" type="button" variant={variant} {...command(id, "close")} {...props} />
+}
+
+/** Whether a DialogDescription is among these children, so aria-describedby never points at nothing. */
+function containsDescription(node: React.ReactNode): boolean {
+  let found = false
+  React.Children.forEach(node, (child) => {
+    if (found || !React.isValidElement(child)) return
+    found = child.type === DialogDescription || containsDescription((child.props as { children?: React.ReactNode }).children)
+  })
+  return found
 }
 
 function DialogContent({
@@ -93,7 +111,7 @@ function DialogContent({
       id={id}
       data-slot="dialog-content"
       aria-labelledby={`${id}-title`}
-      aria-describedby={`${id}-description`}
+      aria-describedby={containsDescription(children) ? `${id}-description` : undefined}
       closedby="any"
       onClose={(event) => {
         onClose?.(event)
