@@ -1,15 +1,24 @@
 // Products render these components on the server (front-door pages, under a nonce-only CSP with no
 // hydration), so the server markup itself must be complete: no inline styles from the components
-// or from their dependencies, and every control named and operable without JavaScript.
+// or from their dependencies, and every control named and operable without JavaScript. This renders
+// the BUILT package (packages/react/dist, through its exports), and checks that every HTML recipe in
+// the built @tanksterai/css is exactly its story's server output.
+import { createHash } from "node:crypto"
+import { readdirSync, readFileSync } from "node:fs"
+import path from "node:path"
+
+import { composeStories } from "@storybook/react"
+import { createElement, type ComponentType } from "react"
 import { renderToString } from "react-dom/server"
 import { describe, expect, test } from "vitest"
 
-import * as ui from "../src/index"
+import * as ui from "@tanksterai/react"
 
 const { Alert, AlertDescription, AlertTitle, AmbientBackdrop, Badge, Button, Card, CardAction, CardContent, CardDescription } = ui
 const { CardFooter, CardHeader, CardTitle } = ui
 const { CodeDisplay, FactItem, FactList, Input, Kbd, Label, Mark, Separator, SettingGroup, SettingRow, Skeleton, Spinner } = ui
-const { StatusIndicator, Switch } = ui
+const { StatusIndicator, Switch, Meter, Steps, Step, Field, FieldLabel, FieldDescription, FieldError } = ui
+const { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription, DialogClose } = ui
 
 const EVERY_COMPONENT = (
   <main>
@@ -26,6 +35,7 @@ const EVERY_COMPONENT = (
           <AlertDescription>Detail</AlertDescription>
         </Alert>
         <Badge variant="signal">Ready</Badge>
+        <Badge orbit>Waiting</Badge>
         <Button type="submit" name="decision" value="approve">
           Allow
         </Button>
@@ -49,6 +59,31 @@ const EVERY_COMPONENT = (
         <Label>
           <Switch name="plain" /> Plain switch
         </Label>
+        <Meter value={40} aria-label="Time left" />
+        <Steps>
+          <Step state="done">One</Step>
+          <Step state="current">Two</Step>
+          <Step>Three</Step>
+        </Steps>
+        <Field invalid>
+          <FieldLabel htmlFor="f">Field</FieldLabel>
+          <Input id="f" aria-invalid="true" aria-describedby="f-error" />
+          <FieldDescription>Help</FieldDescription>
+          <FieldError id="f-error">Wrong</FieldError>
+        </Field>
+        <Button variant="destructive-solid">Delete</Button>
+        <Dialog id="confirm">
+          <DialogTrigger>Open</DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Sure?</DialogTitle>
+              <DialogDescription>It cannot be undone.</DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <DialogClose>Cancel</DialogClose>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </CardContent>
       <CardFooter>Footer</CardFooter>
     </Card>
@@ -95,6 +130,77 @@ describe("server rendering", () => {
   test("submit buttons keep their name and value", () => {
     const button = attributes(html, /<button[^>]*name="decision"[^>]*>/)
     expect(button).toMatchObject({ type: "submit", name: "decision", value: "approve" })
+  })
+
+  test("the dialog is in the server markup and opens and closes without JavaScript", () => {
+    const dialog = attributes(html, /<dialog[^>]*>/)
+    expect(dialog).toMatchObject({ id: "confirm", "aria-labelledby": "confirm-title", "aria-describedby": "confirm-description" })
+    expect(dialog).not.toHaveProperty("open")
+    expect(textOf(html, "confirm-title")).toBe("Sure?")
+    expect(attributes(html, /<button[^>]*command="show-modal"[^>]*>/)).toMatchObject({ commandfor: "confirm", type: "button" })
+    expect(attributes(html, /<button[^>]*command="close"[^>]*>/)).toMatchObject({ commandfor: "confirm", type: "button" })
+  })
+
+  test("the meter carries its value as an attribute, and the steps say their state in words", () => {
+    expect(attributes(html, /<meter[^>]*>/)).toMatchObject({ value: "40", min: "0", max: "100", "aria-label": "Time left" })
+    expect(html).toMatch(/aria-current="step"/)
+    expect(html).toMatch(/<span class="sr-only">Done: <\/span>One/)
+    expect(attributes(html, /<div[^>]*data-slot="field-error"[^>]*>/)).toMatchObject({ role: "alert", id: "f-error" })
+  })
+})
+
+// Every story module, loaded through the same plugin as the recipes (built components).
+const STORY_MODULES = {
+  ...import.meta.glob("../packages/react/src/**/*.stories.tsx", { eager: true }),
+  ...import.meta.glob("../stories/**/*.stories.tsx", { eager: true }),
+} as Record<string, Parameters<typeof composeStories>[0]>
+
+const RECIPES = path.resolve(import.meta.dirname, "../packages/css/dist/recipes")
+
+describe("HTML recipes", () => {
+  const index = JSON.parse(readFileSync(path.join(RECIPES, "recipes.json"), "utf8")) as {
+    version: string
+    recipes: { id: string; file: string; kind: string; sha256: string }[]
+  }
+  const stories = Object.values(STORY_MODULES).flatMap((mod) => Object.values(composeStories(mod)) as unknown as (ComponentType & { id: string })[])
+
+  test("there is one recipe for every story, and nothing else unindexed", () => {
+    const fromStories = stories.map((s) => `${s.id}.html`).sort()
+    const storyRecipes = index.recipes.filter((r) => !["head", "jsonld", "document"].includes(r.kind)).map((r) => r.file).sort()
+    expect(storyRecipes).toEqual(fromStories)
+    expect(readdirSync(RECIPES).filter((f) => f !== "recipes.json").sort()).toEqual(index.recipes.map((r) => r.file).sort())
+  })
+
+  test.each(stories.map((s) => [s.id, s] as const))("%s equals its story's server output", (id, Story) => {
+    const recipe = readFileSync(path.join(RECIPES, `${id}.html`), "utf8")
+    expect(recipe).toBe(renderToString(createElement(Story)))
+    expect(recipe).not.toMatch(/\sstyle="/)
+  })
+
+  test("the index's hashes match the files", () => {
+    for (const r of index.recipes) {
+      const hash = createHash("sha256").update(readFileSync(path.join(RECIPES, r.file), "utf8")).digest("hex")
+      expect(hash, r.file).toBe(r.sha256)
+    }
+  })
+
+  test('the head recipes declare private or public for search, and pages are lang="en-GB"', () => {
+    const read = (f: string) => readFileSync(path.join(RECIPES, f), "utf8")
+    const priv = read("head-private.html")
+    expect(priv).toContain('<meta name="robots" content="noindex, nofollow">')
+    expect(priv).not.toMatch(/ld\+json|og:|rel="canonical"/)
+    expect(priv).toContain(`<meta name="tankster-ui" content="css@${index.version}">`)
+    const pub = read("head-public.html")
+    for (const needle of ['name="robots" content="index, follow"', 'name="description"', 'rel="canonical"', 'property="og:title"', 'property="og:image"', "application/ld+json"]) {
+      expect(pub, needle).toContain(needle)
+    }
+    expect(pub).toContain(`<meta name="tankster-ui" content="css@${index.version}">`)
+    expect(JSON.parse(read("jsonld-organization.json"))["@type"]).toBe("Organization")
+    const app = JSON.parse(read("jsonld-software-application.json"))
+    expect(app["@type"]).toBe("SoftwareApplication")
+    expect(app.offers["@type"]).toBe("Offer")
+    expect(read("document.html")).toContain('<html lang="en-GB">')
+    for (const f of ["head-private.html", "head-public.html", "document.html"]) expect(read(f)).not.toMatch(/\sstyle=/)
   })
 })
 
