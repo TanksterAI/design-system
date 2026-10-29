@@ -1,0 +1,43 @@
+{
+  "$comment": "The products the weekly drift report checks (scripts/drift-report.mjs). `files` are read through the contents API in order; the first that mentions @tanksterai/css decides the pinned version. `url` is one public page whose <meta name=\"tankster-ui\"> shows the version actually deployed; null until a product has one.",
+  "supportWindowDays": 90,
+  "minorGraceDays": 14,
+  "consumers": [
+    {
+      "product": "Front door (consent, approval, passkeys)",
+      "repo": "TanksterAI/mcp-workers",
+      "files": ["package-lock.json", "front-door/package.json"],
+      "url": null
+    },
+    {
+      "product": "browser-relay extension",
+      "repo": "TanksterAI/browser-relay",
+      "files": ["extension/package-lock.json", "package-lock.json", "extension/package.json"],
+      "url": null
+    },
+    {
+      "product": "mcp-commerce",
+      "repo": "TanksterAI/mcp-commerce",
+      "files": ["package-lock.json", "package.json"],
+      "url": null
+    },
+    {
+      "product": "Quarterdeck",
+      "repo": "TanksterAI/quarterdeck",
+      "files": ["pnpm-lock.yaml", "package.json"],
+      "url": null
+    },
+    {
+      "product": "drillwright",
+      "repo": "TanksterAI/drillwright",
+      "files": ["package-lock.json", "package.json"],
+      "url": null
+    },
+    {
+      "product": "news-brief editor",
+      "repo": "rishitank/news-brief",
+      "files": ["static/tankster.version", "server/editor/static/tankster.version"],
+      "url": null
+    }
+  ]
+}

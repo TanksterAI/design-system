@@ -1,6 +1,14 @@
 node_modules/
-package-lock.json
 storybook-static/
 .wrangler/
 *.log
 .DS_Store
+# Built in CI; @tanksterai/tokens' dist/ is committed (the token contract diffs it against a fresh build).
+packages/css/dist/
+packages/react/dist/
+packages/*/AGENTS.md
+packages/*/*.tgz
+# Vitest's output for a failed screenshot comparison (the baselines in __screenshots__ are committed).
+.vitest/
+test/browser/__screenshots__/**/*-actual-*.png
+test/browser/__screenshots__/**/*-diff-*.png

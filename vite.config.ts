@@ -1,43 +1,84 @@
 import path from "node:path"
 
 import { storybookTest } from "@storybook/addon-vitest/vitest-plugin"
-import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import { playwright } from "@vitest/browser-playwright"
 import { defineConfig } from "vitest/config"
 
+import { builtReact } from "./scripts/built-react.mjs"
+
 const dirname = import.meta.dirname
 
-// The story tests render every story in real Chromium and fail on any axe accessibility violation
-// (parameters.a11y.test = "error" in .storybook/preview.tsx) or failed play function.
-function storyProject(
-  name: string,
-  contextOptions: { colorScheme: "dark" | "light"; contrast?: "more"; forcedColors?: "active" },
-) {
+type Mode = { colorScheme: "dark" | "light"; contrast?: "more"; forcedColors?: "active"; reducedMotion?: "reduce" }
+
+// The five display modes every story and every HTML recipe is checked in: dark, light, both again
+// with prefers-contrast: more (where glass is opaque, so axe can measure every text pair; over live
+// glass it can only mark them "needs review", and test/contrast.test.ts covers glass itself), and
+// forced colours (Windows High Contrast), where the system repaints every colour.
+const MODES: [string, Mode][] = [
+  ["dark", { colorScheme: "dark" }],
+  ["light", { colorScheme: "light" }],
+  ["dark-solid", { colorScheme: "dark", contrast: "more" }],
+  ["light-solid", { colorScheme: "light", contrast: "more" }],
+  ["forced", { colorScheme: "dark", forcedColors: "active" }],
+]
+
+function browser(contextOptions: Mode) {
+  return {
+    enabled: true,
+    headless: true,
+    // CHROMIUM_PATH points at a local Chromium when Playwright's own build is not installed.
+    provider: playwright({
+      launchOptions: process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {},
+      contextOptions,
+    }),
+    instances: [{ browser: "chromium" as const, viewport: { width: 1024, height: 768 } }],
+  }
+}
+
+// Every story in Chromium, failing on any axe violation (parameters.a11y.test = "error" in
+// .storybook/preview.tsx) or failed play function.
+function storyProject(name: string, mode: Mode) {
   return {
     extends: true,
     plugins: [storybookTest({ configDir: path.join(dirname, ".storybook") })],
+    test: { name: `stories-${name}`, browser: browser(mode) },
+  }
+}
+
+// Every HTML recipe in @tanksterai/css, styled only by the compiled stylesheet, through axe.
+function recipeProject(name: string, mode: Mode) {
+  return {
+    extends: true,
+    test: { name: `recipes-${name}`, include: ["test/browser/recipes.browser.test.ts"], browser: browser(mode) },
+  }
+}
+
+// A screenshot of every story, compared with the committed baselines. Motion is reduced so every
+// frame is the final one. Baselines are written only by the update-baselines workflow, in CI's
+// pinned Playwright container, never on a laptop.
+function visualProject(scheme: "dark" | "light") {
+  return {
+    extends: true,
     test: {
-      name,
+      name: `visual-${scheme}`,
+      include: ["test/browser/visual.browser.test.tsx"],
       browser: {
-        enabled: true,
-        headless: true,
-        // CHROMIUM_PATH points at a local Chromium when Playwright's own build is not installed.
-        provider: playwright({
-          launchOptions: process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {},
-          contextOptions,
-        }),
-        instances: [{ browser: "chromium" as const }],
+        ...browser({ colorScheme: scheme, reducedMotion: "reduce" }),
+        expect: { toMatchScreenshot: { comparatorName: "pixelmatch" as const, comparatorOptions: { threshold: 0.1, allowedMismatchedPixelRatio: 0.001 } } },
       },
     },
   }
 }
 
-// One config for Storybook (which merges it), the unit tests and the story tests.
+// One config for Storybook (which merges it), the unit gates and the browser gates. Every test runs
+// on the BUILT packages: under Vitest, builtReact() points the stories' component imports at
+// packages/react/dist, and the stylesheet is always packages/css/dist/tankster.css. Run `npm run
+// build` first. Storybook itself reads the component sources, so its docs keep their prop tables.
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [process.env.VITEST ? builtReact() : null, react()],
   resolve: {
-    alias: { "@": path.resolve(dirname, "src") },
+    alias: { "@": path.resolve(dirname, "packages/react/src") },
   },
   test: {
     projects: [
@@ -46,18 +87,14 @@ export default defineConfig({
         test: {
           name: "unit",
           include: ["test/**/*.test.{ts,tsx}"],
+          exclude: ["test/browser/**"],
           environment: "node",
         },
       },
-      // Every story, in dark and light, and again with prefers-contrast: more. Under more contrast the
-      // glass turns opaque, so axe can measure every text pair (over live glass it can only mark them
-      // "needs review"; test/contrast.test.ts covers glass itself).
-      storyProject("stories-dark", { colorScheme: "dark" }),
-      storyProject("stories-light", { colorScheme: "light" }),
-      storyProject("stories-dark-solid", { colorScheme: "dark", contrast: "more" }),
-      storyProject("stories-light-solid", { colorScheme: "light", contrast: "more" }),
-      // And under forced colours (Windows High Contrast), where the system repaints every colour.
-      storyProject("stories-forced", { colorScheme: "dark", forcedColors: "active" }),
+      ...MODES.map(([name, mode]) => storyProject(name, mode)),
+      ...MODES.map(([name, mode]) => recipeProject(name, mode)),
+      visualProject("dark"),
+      visualProject("light"),
     ],
   },
 })

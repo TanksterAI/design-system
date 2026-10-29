@@ -1,0 +1,18 @@
+{
+  "$comment": "Performance budgets for @tanksterai/css, checked on the built package by test/budgets.test.ts. Each limit is the first build's size plus 10% (counts rounded down). Raise one only in a pull request that says why.",
+  "firstBuild": {
+    "date": "2026-10-29",
+    "cssGzipBytes": 10917,
+    "fontBytes": 146868,
+    "latinFontBytes": 52528,
+    "infiniteAnimations": 3,
+    "reducedMotionRules": 1
+  },
+  "limits": {
+    "cssGzipBytes": 12008,
+    "fontBytes": 161554,
+    "latinFontBytes": 57780,
+    "infiniteAnimations": 3,
+    "reducedMotionRules": { "min": 1, "max": 1 }
+  }
+}
