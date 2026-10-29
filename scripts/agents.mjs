@@ -47,10 +47,22 @@ export function generate() {
     "4. **Worker pages use the recipes, not React.** Copy the recipe markup and keep its classes and `data-slot` attributes; change only the text and attributes.",
     "5. **Every page declares private or public for search.** Paste `head-private.html` (noindex, nofollow, no structured data, and send `X-Robots-Tag: noindex, nofollow`) or `head-public.html` (title, description, canonical, Open Graph, JSON-LD). Private is the default.",
     '6. **`lang="en-GB"`** on every `<html>`, and UK English in the copy.',
-    "7. **Text sits on a surface:** the background, glass, glass-inset or popover. Never on the ambient glow.",
+    "7. **Text sits on a surface:** the background, glass, glass-inset, popover or the raised surface (`surface-raised`). Never on the ambient glow.",
     "8. **Motion stops under `prefers-reduced-motion`** (the stylesheet does it for CSS animations; JavaScript animation must check the media query).",
     "9. **Fonts are self-hosted.** Load `fonts.css` from the package; never Google Fonts or another CDN.",
     "10. **Every page shows its UI version:** the head recipes carry `<meta name=\"tankster-ui\" content=\"css@<version>\">`, and the stylesheet sets `--tankster-ui-version`.",
+    "",
+    "## Using the components and recipes",
+    "",
+    "Each of these is a requirement, and the recipe gate in TanksterAI/design-system fails the recipes that break the first four.",
+    "",
+    "- **Name every meter.** `<Meter aria-label=\"Time left on the code\">`, or a `<label for>` pointing at it. A meter with no name is announced as a bare number.",
+    "- **Wire every field error.** Give the control `aria-invalid=\"true\"` and `aria-describedby` with the `FieldError`'s `id` (and the `FieldDescription`'s, when there is one), and mark the `Field` `invalid`. The error says what went wrong in words.",
+    "- **A confirm dialog starts on the safe choice and keeps the outcomes apart without JavaScript.** The safe choice is a `DialogClose` with `autoFocus` (it only closes). The action is a real submit, `<Button type=\"submit\" name=\"intent\" value=\"…\">`, in a `<form method=\"post\" action=\"…\">` inside `DialogContent`, so a page that never hydrates still does the right thing. Never make the destructive button a `DialogClose`.",
+    "- **Every dialog id is unique on the page.** `<Dialog id=\"unpair-relay\">` is required: triggers open their dialog by id (`commandfor`), and a generated id would repeat across React roots and copied recipes. The dialog recipes say `{{dialog-id}}` (`{{dialog-id-2}}` for a second dialog) wherever the id goes: replace every occurrence with one id of your own. `recipes.json` lists each recipe's `placeholders`.",
+    "- **Pick the head recipe:** `head-private.html` (the default: noindex, no structured data, plus the `X-Robots-Tag: noindex, nofollow` header) or `head-public.html`. Fill the public head's JSON-LD with `jsonLd()` or `jsonLdScript()` from `@tanksterai/css/jsonld`, never by pasting text: they escape `<`, `>` and `&`, so a `</script>` in a description cannot end the script.",
+    '- **`<html lang=\"en-GB\">`**, and UK English in every string.',
+    "- **No `style` prop.** The components leave it out of their props on purpose (rule 3); use `className` and data attributes.",
     "",
     "## Colour roles",
     "",
@@ -95,12 +107,15 @@ export function generate() {
     "",
     "## Recipes (`@tanksterai/css/recipes/`)",
     "",
-    "Static markup, rendered from the same components. `surface: glass` means place it on a `glass` panel; `own` means it brings its own surface.",
+    "Static markup, rendered from the same components. `surface: glass` means place it on a `glass` panel; `own` means it brings its own surface. Replace every placeholder listed (see the dialog rule above).",
     "",
-    "| Recipe | Kind | File | Surface |",
-    "| --- | --- | --- | --- |",
+    "| Recipe | Kind | File | Surface | Placeholders |",
+    "| --- | --- | --- | --- | --- |",
   )
-  for (const r of recipes.recipes) push(`| ${cell(r.name)} (\`${r.id}\`) | ${r.kind} | \`${r.file}\` | ${r.surface ?? ""} |`)
+  for (const r of recipes.recipes) {
+    const fill = (r.placeholders ?? []).map((/** @type {string} */ x) => `\`${x}\``).join(", ")
+    push(`| ${cell(r.name)} (\`${r.id}\`) | ${r.kind} | \`${r.file}\` | ${r.surface ?? ""} | ${fill} |`)
+  }
   push(
     "",
     "## Data slots",

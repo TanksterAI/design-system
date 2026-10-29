@@ -8,7 +8,7 @@ import { describe, expect, test } from "vitest"
 import { generate as agents, TARGETS } from "../scripts/agents.mjs"
 import { API_FILE, classesIn, generate as api } from "../scripts/api.mjs"
 import { removals } from "../scripts/breaking.mjs"
-import { evaluate } from "../scripts/changeset-check.mjs"
+import { evaluate, isVersionPr } from "../scripts/changeset-check.mjs"
 
 const ROOT = path.resolve(import.meta.dirname, "..")
 
@@ -31,6 +31,7 @@ describe("api/public-api.json", () => {
     }
     expect(parsed.components.Button.props.variant.values).toContain("destructive-solid")
     expect(parsed.components.Badge.props.orbit).toEqual({ optional: true })
+    expect(parsed.components.Dialog.props.id, "every dialog needs its own id").toEqual({ optional: false })
   })
 
   test("unescapes class names", () => {
@@ -47,6 +48,28 @@ test("AGENTS.md is current, in both packages, and covers every token, component 
   for (const id of parsed.recipes) expect(fresh, id).toContain(`\`${id}\``)
   for (const rule of ["Glass always", "No raw colours", "No inline `style`", "Worker pages use the recipes", "private or public", 'lang="en-GB"']) {
     expect(fresh).toContain(rule)
+  }
+  // The usage rules that live in the components' contracts, not in their props.
+  for (const rule of [
+    "Name every meter",
+    "Wire every field error",
+    "`aria-invalid=\"true\"`",
+    "`aria-describedby`",
+    "starts on the safe choice",
+    "`autoFocus`",
+    '<form method=\"post\"',
+    "Every dialog id is unique on the page",
+    "`{{dialog-id}}`",
+    "Pick the head recipe",
+    "`jsonLd()`",
+    "No `style` prop",
+    "`surface-raised`",
+  ]) {
+    expect(fresh, rule).toContain(rule)
+  }
+  // Rule 3 forbids inline styles, so no component may offer a style prop.
+  for (const [name, info] of Object.entries(parsed.components) as [string, { props?: Record<string, unknown> }][]) {
+    expect(Object.keys(info.props ?? {}), name).not.toContain("style")
   }
 })
 
@@ -92,6 +115,12 @@ describe("the Changesets check", () => {
   test("needs nothing when packages/ is untouched", () => {
     expect(evaluate([{ status: "M", file: "README.md" }]).needs).toBe(false)
   })
+  test("exempts only the Version packages pull request: release.yml's branch, opened by the Actions bot", () => {
+    expect(isVersionPr("changeset-release/main", "github-actions[bot]")).toBe(true)
+    expect(isVersionPr("changeset-release/main", "someone")).toBe(false)
+    expect(isVersionPr("changeset-release/sneaky", "github-actions[bot]")).toBe(false)
+    expect(isVersionPr("feat/x", "github-actions[bot]")).toBe(false)
+  })
 })
 
 describe("release notes", async () => {
@@ -103,5 +132,12 @@ describe("release notes", async () => {
     expect(text).toContain("| `@tanksterai/css@1.0.0` | `tanksterai-css-1.0.0.tgz` | `abc` | `sha512-xyz` |")
     expect(text).toContain("`@tanksterai/react@1.0.0`")
     expect(notes("1.1.0-next.0", "")).toContain("`next` dist-tag")
+  })
+  test("the Version packages pull request says what merging it releases, with the changelog", async () => {
+    const { versionPrBody } = await import("../scripts/release-notes.mjs")
+    const body = versionPrBody("1.0.0", "# @tanksterai/css\n\n## 1.0.0\n\n### Major Changes\n\n- First release\n")
+    expect(body).toContain("`@tanksterai/tokens`, `@tanksterai/css`, `@tanksterai/react` **1.0.0**")
+    expect(body).toContain("- First release")
+    expect(versionPrBody("1.1.0-next.0", "")).toContain("`next` dist-tag")
   })
 })
