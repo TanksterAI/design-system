@@ -921,7 +921,7 @@ esac`
       git(work, "push", "-q", "origin", "HEAD:main")
       if (o.tagged) {
         // An earlier run tagged the version commit, then main's workflow files changed.
-        for (const name of NAMES) git(work, "tag", "-a", `@tanksterai/${name}@${VERSION}`, "-m", name, versionCommit)
+        for (const name of NAMES) git(work, "-c", "user.name=t", "-c", "user.email=t@example.com", "tag", "-a", `@tanksterai/${name}@${VERSION}`, "-m", name, versionCommit)
         git(work, "push", "-q", "origin", "--tags")
       }
       strict(origin)
