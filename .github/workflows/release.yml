@@ -7,10 +7,17 @@
 #                             runs in a job that can only read; a second job, which runs no dependency
 #                             code, commits its patch to changeset-release/main and opens the PR;
 #   - a version not yet    -> build, run EVERY gate on the built packages, pack the three tarballs,
-#     published               publish exactly those tarballs to GitHub Packages, push one tag per
-#                             package (@tanksterai/tokens@1.0.0 …), and create a GitHub Release with the
-#                             changelog, a Syft SBOM and the tarballs' SHA-256s;
+#     fully released          take a Syft SBOM (both in jobs that can only read), then publish exactly
+#                             those tarballs to GitHub Packages, push one tag per package
+#                             (@tanksterai/tokens@1.0.0 …) and create the GitHub Release with the
+#                             changelog, the SBOM and the tarballs' SHA-256s;
 #   - otherwise            -> nothing.
+#
+# "Fully released" means the css tag AND its GitHub Release exist. Every publish step is safe to run
+# again after a partial release: a version already on the registry with the tested tarball's integrity
+# is skipped (a different integrity fails before anything is published), an existing tag must point at
+# this commit, and an existing Release gets its assets re-uploaded. So re-running the workflow, or the
+# next push to main, finishes whatever a failed run left undone.
 #
 # A version with a pre-release suffix (npx changeset pre enter next) goes out under the `next`
 # dist-tag and as a GitHub pre-release. Every outcome of a publish is sent to the owner's ntfy topic.
@@ -35,6 +42,12 @@ env:
   npm_config_audit: "false"
   npm_config_fund: "false"
 
+defaults:
+  run:
+    # bash with -eo pipefail in every job. A container job's default shell is sh, which has no
+    # pipefail: the first publish failed on exactly that, in the gates job's Playwright container.
+    shell: bash
+
 jobs:
   plan:
     name: Version, publish or nothing
@@ -56,6 +69,8 @@ jobs:
           fi
       - name: Decide
         id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           version=$(node -p 'require("./packages/css/package.json").version')
@@ -68,10 +83,24 @@ jobs:
             mode=version
           elif [ "$version" = "0.0.0" ]; then
             mode=none
-          elif git rev-parse -q --verify "refs/tags/@tanksterai/css@${version}" >/dev/null; then
-            mode=none
           else
-            mode=publish
+            # Released means the css tag and its GitHub Release both exist (the Release is the last
+            # step). Anything less is publish mode, whose steps finish what is missing.
+            tag="@tanksterai/css@${version}"
+            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>"$RUNNER_TEMP/gh.err"; then
+              release=yes
+            elif grep -qi "not found" "$RUNNER_TEMP/gh.err"; then
+              release=no
+            else
+              cat "$RUNNER_TEMP/gh.err" >&2
+              echo "::error::Could not ask GitHub whether the Release ${tag} exists."
+              exit 1
+            fi
+            if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null && [ "$release" = yes ]; then
+              mode=none
+            else
+              mode=publish
+            fi
           fi
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -182,6 +211,7 @@ jobs:
         run: npm run build
       - name: Generated files that are committed are current
         run: |
+          # The workspace belongs to another user inside the container: git refuses it until trusted.
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git diff --exit-code -- packages/tokens/dist api/public-api.json
       - name: Type check
@@ -209,12 +239,49 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  sbom:
+    name: SBOM (read-only)
+    needs: plan
+    if: needs.plan.outputs.mode == 'publish' && github.ref == 'refs/heads/main'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    # A third-party action: it gets a token that can only read, never the publish job's.
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: mkdir -p "$RUNNER_TEMP/sbom"
+      - name: SBOM (Syft, SPDX)
+        uses: anchore/sbom-action@fffec3d851af758d56fee099cf3fbf8aa8779843 # v0.24.3
+        with:
+          path: .
+          format: spdx-json
+          output-file: ${{ runner.temp }}/sbom/tankster-ui-${{ needs.plan.outputs.version }}.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: Checksum, so the publish job can check it before it goes up
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/sbom"
+          sha256sum ./*.spdx.json | sed 's# \./# #' > SBOM.sha256
+          cat SBOM.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: ${{ runner.temp }}/sbom/
+          if-no-files-found: error
+          retention-days: 30
+
   publish:
     name: Publish, tag and release
-    needs: [plan, gates]
+    needs: [plan, gates, sbom]
     if: needs.plan.outputs.mode == 'publish' && github.ref == 'refs/heads/main'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
+    # Runs no third-party action and no dependency code: checkout, setup-node, download-artifact, then
+    # npm publish, git and gh.
     permissions:
       contents: write
       packages: write
@@ -236,9 +303,15 @@ jobs:
         with:
           name: release-assets
           path: release-assets/
-      - name: The tarballs are the ones the gates packed
-        working-directory: release-assets
-        run: sha256sum -c SHA256SUMS
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sbom
+          path: sbom/
+      - name: The tarballs are the ones the gates packed, and the SBOM the one the sbom job took
+        run: |
+          set -euo pipefail
+          (cd release-assets && sha256sum -c --strict SHA256SUMS)
+          (cd sbom && sha256sum -c --strict SBOM.sha256)
       - name: Publish to GitHub Packages
         id: npm
         env:
@@ -246,31 +319,54 @@ jobs:
         run: |
           set -euo pipefail
           case "$VERSION" in *-*) tag=next ;; *) tag=latest ;; esac
+          sri() { echo "sha512-$(openssl dgst -sha512 -binary "$1" | base64 -w0)"; }
+          # First ask the registry about all three, and change nothing unless each is either missing or
+          # already holds exactly the tarball the gates tested. So a re-run after a partial publish
+          # finishes it, and a conflict is found before anything is published.
+          declare -A todo
+          for name in tokens css react; do
+            spec="@tanksterai/${name}@${VERSION}"
+            local_sri=$(sri "release-assets/tanksterai-${name}-${VERSION}.tgz")
+            if remote=$(npm view "$spec" dist.integrity 2>"$RUNNER_TEMP/npm-view.err"); then
+              : # an existing package without this version prints nothing
+            elif grep -q E404 "$RUNNER_TEMP/npm-view.err"; then
+              remote=""
+            else
+              cat "$RUNNER_TEMP/npm-view.err" >&2
+              echo "::error::Could not ask GitHub Packages about ${spec}. Nothing was published."
+              exit 1
+            fi
+            if [ -z "$remote" ]; then
+              todo[$name]=publish
+            elif [ "$remote" = "$local_sri" ]; then
+              todo[$name]=skip
+              echo "::notice::${spec} is already published from exactly this tarball; not publishing it again."
+            else
+              echo "::error::${spec} is already published with ${remote}, but the tested tarball is ${local_sri}. Nothing was published: a published version cannot be replaced, so release a new one."
+              exit 1
+            fi
+          done
           echo "{}" > release-assets/integrity.json
           for name in tokens css react; do
+            spec="@tanksterai/${name}@${VERSION}"
             file="release-assets/tanksterai-${name}-${VERSION}.tgz"
-            if npm view "@tanksterai/${name}@${VERSION}" version >/dev/null 2>&1; then
-              echo "::notice::@tanksterai/${name}@${VERSION} is already published; not publishing it again."
-            else
+            local_sri=$(sri "$file")
+            if [ "${todo[$name]}" = publish ]; then
               npm publish "$file" --tag "$tag" --ignore-scripts
             fi
-            # The registry's SHA-512 must be the local tarball's.
-            remote=$(npm view "@tanksterai/${name}@${VERSION}" dist.integrity)
-            local_sri="sha512-$(openssl dgst -sha512 -binary "$file" | base64 -w0)"
+            # The registry's SHA-512 must be the tested tarball's (allowing a moment to show up).
+            remote=""
+            for _ in 1 2 3 4 5 6; do
+              remote=$(npm view "$spec" dist.integrity 2>/dev/null || true)
+              [ -n "$remote" ] && break
+              sleep 5
+            done
             if [ "$remote" != "$local_sri" ]; then
-              echo "::error::@tanksterai/${name}@${VERSION}: the registry has ${remote}, the tested tarball is ${local_sri}."
+              echo "::error::${spec}: the registry has '${remote}', the tested tarball is ${local_sri}."
               exit 1
             fi
             node -e 'const f="release-assets/integrity.json";const j=require("./"+f);j[process.argv[1]]=process.argv[2];require("fs").writeFileSync(f,JSON.stringify(j))' "@tanksterai/${name}" "$remote"
           done
-      - name: SBOM (Syft, SPDX)
-        uses: anchore/sbom-action@fffec3d851af758d56fee099cf3fbf8aa8779843 # v0.24.3
-        with:
-          path: .
-          format: spdx-json
-          output-file: release-assets/tankster-ui-${{ needs.plan.outputs.version }}.spdx.json
-          upload-artifact: false
-          upload-release-assets: false
       - name: Tag each package
         env:
           GH_TOKEN: ${{ github.token }}
@@ -279,29 +375,57 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           gh auth setup-git
+          git fetch --quiet --force --tags origin
+          push=()
           for name in tokens css react; do
             tag="@tanksterai/${name}@${VERSION}"
-            git rev-parse -q --verify "refs/tags/${tag}" >/dev/null || git tag -a "$tag" -m "$tag" "$GITHUB_SHA"
+            if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
+              at=$(git rev-parse "refs/tags/${tag}^{commit}")
+              if [ "$at" != "$GITHUB_SHA" ]; then
+                echo "::error::The tag ${tag} already exists on ${at}, not on ${GITHUB_SHA}."
+                exit 1
+              fi
+              echo "::notice::The tag ${tag} already exists on this commit."
+            else
+              git tag -a "$tag" -m "$tag" "$GITHUB_SHA"
+              push+=("refs/tags/${tag}")
+            fi
           done
-          git push origin "refs/tags/@tanksterai/tokens@${VERSION}" "refs/tags/@tanksterai/css@${VERSION}" "refs/tags/@tanksterai/react@${VERSION}"
+          if [ "${#push[@]}" -gt 0 ]; then git push origin "${push[@]}"; fi
       - name: GitHub Release with the changelog, SBOM and checksums
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          node scripts/release-notes.mjs "$VERSION" release-assets/SHA256SUMS release-assets/integrity.json > release-notes.md
-          pre=""
-          case "$VERSION" in *-*) pre="--prerelease" ;; esac
-          gh release create "@tanksterai/css@${VERSION}" $pre \
-            --title "Tankster UI ${VERSION}" \
-            --notes-file release-notes.md \
-            release-assets/*.tgz release-assets/SHA256SUMS release-assets/*.spdx.json
-          echo "url=$(gh release view "@tanksterai/css@${VERSION}" --json url --jq .url)" >> "$GITHUB_OUTPUT"
+          tag="@tanksterai/css@${VERSION}"
+          # Check what goes up right before it goes up, and upload only what was checked.
+          (cd release-assets && sha256sum -c --strict SHA256SUMS)
+          (cd sbom && sha256sum -c --strict SBOM.sha256)
+          assets=(release-assets/SHA256SUMS)
+          while read -r _ f; do assets+=("release-assets/${f}"); done < release-assets/SHA256SUMS
+          while read -r _ f; do assets+=("sbom/${f}"); done < sbom/SBOM.sha256
+          node scripts/release-notes.mjs "$VERSION" release-assets/SHA256SUMS release-assets/integrity.json > "$RUNNER_TEMP/release-notes.md"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>"$RUNNER_TEMP/gh.err"; then
+            echo "::notice::The GitHub Release ${tag} already exists: uploading its checked assets again."
+            gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber "${assets[@]}"
+          elif grep -qi "not found" "$RUNNER_TEMP/gh.err"; then
+            pre=()
+            case "$VERSION" in *-*) pre=(--prerelease) ;; esac
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag "${pre[@]}" \
+              --title "Tankster UI ${VERSION}" \
+              --notes-file "$RUNNER_TEMP/release-notes.md" \
+              "${assets[@]}"
+          else
+            cat "$RUNNER_TEMP/gh.err" >&2
+            echo "::error::Could not ask GitHub whether the Release ${tag} exists."
+            exit 1
+          fi
+          echo "url=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url --jq .url)" >> "$GITHUB_OUTPUT"
 
   notify:
     name: Tell the owner
-    needs: [plan, gates, publish]
+    needs: [plan, gates, sbom, publish]
     if: always() && needs.plan.outputs.mode == 'publish'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 2
@@ -311,6 +435,7 @@ jobs:
           NTFY: ${{ secrets.ALERT_NTFY_URL }}
           VERSION: ${{ needs.plan.outputs.version }}
           GATES: ${{ needs.gates.result }}
+          SBOM: ${{ needs.sbom.result }}
           PUBLISH: ${{ needs.publish.result }}
           RELEASE_URL: ${{ needs.publish.outputs.release-url }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -320,11 +445,11 @@ jobs:
             echo "::notice title=No ntfy topic::The ALERT_NTFY_URL secret is not set, so no notification was sent."
             exit 0
           fi
-          if [ "$GATES" = "success" ] && [ "$PUBLISH" = "success" ]; then
+          if [ "$GATES" = "success" ] && [ "$SBOM" = "success" ] && [ "$PUBLISH" = "success" ]; then
             curl -fsS -X POST "$NTFY" -H "Title: Tankster UI ${VERSION} published" -H "Tags: package" -H "Click: ${RELEASE_URL}" \
               --data "@tanksterai/tokens, css and react ${VERSION} are on GitHub Packages. Changelog: ${RELEASE_URL}" >/dev/null
           else
-            if [ "$GATES" != "success" ]; then step="the gates (build and tests)"; else step="publishing, tagging or the release"; fi
+            if [ "$GATES" != "success" ]; then step="the gates (build and tests)"; elif [ "$SBOM" != "success" ]; then step="the SBOM"; else step="publishing, tagging or the release"; fi
             curl -fsS -X POST "$NTFY" -H "Title: Tankster UI ${VERSION} release failed" -H "Priority: high" -H "Tags: warning" -H "Click: ${RUN_URL}" \
-              --data "Failed in ${step}: gates ${GATES}, publish ${PUBLISH}. ${RUN_URL}" >/dev/null
+              --data "Failed in ${step}: gates ${GATES}, SBOM ${SBOM}, publish ${PUBLISH}. Re-run the workflow: it finishes what is missing. ${RUN_URL}" >/dev/null
           fi
