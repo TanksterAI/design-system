@@ -28,6 +28,12 @@ env:
   npm_config_audit: "false"
   npm_config_fund: "false"
 
+defaults:
+  run:
+    # bash with -eo pipefail in every job. A container job's default shell is sh, which has no
+    # pipefail: the first publish failed on exactly that, in release.yml's Playwright container.
+    shell: bash
+
 jobs:
   unit:
     name: Build, types and the unit gates

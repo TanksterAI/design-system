@@ -19,6 +19,12 @@ concurrency:
 permissions:
   contents: read
 
+defaults:
+  run:
+    # bash with -eo pipefail in every job. A container job's default shell is sh, which has no
+    # pipefail: the first publish failed on exactly that, in release.yml's Playwright container.
+    shell: bash
+
 jobs:
   screenshots:
     name: Take every story's screenshot in both themes
