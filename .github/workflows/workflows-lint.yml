@@ -1,5 +1,4 @@
 # actionlint over this repo's workflows.
-# (temporary probe line: this commit's workflow files differ from main's)
 name: workflows-lint
 
 on:
