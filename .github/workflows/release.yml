@@ -622,7 +622,8 @@ jobs:
           done
           for name in tokens css react; do
             spec="@tanksterai/${name}@${VERSION}"
-            file="release-assets/tanksterai-${name}-${VERSION}.tgz"
+            # The leading ./ matters: npm reads a bare dir/file.tgz as a GitHub repository (owner/repo).
+            file="./release-assets/tanksterai-${name}-${VERSION}.tgz"
             if [ "${todo[$name]}" = publish ]; then
               npm publish "$file" --tag "$tag" --ignore-scripts
             fi
