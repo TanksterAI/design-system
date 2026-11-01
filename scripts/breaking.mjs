@@ -1,8 +1,8 @@
-// The breaking-change gate. Diffs api/public-api.json against the one in the last published release
-// (the newest @tanksterai/css@x.y.z tag; the three packages share a version) and fails when something
-// was removed or renamed (a rename is a removal plus an addition) unless the affected package carries
-// a `major` changeset, or its version has already been bumped to a new major (the "Version packages"
-// pull request, where the changesets have been consumed).
+// The breaking-change gate. Diffs api/public-api.json against the one in the last tagged release
+// (the newest @tanksterai/css@x.y.z tag, pushed just before publishing; the three packages share a
+// version) and fails when something was removed or renamed (a rename is a removal plus an addition)
+// unless the affected package carries a `major` changeset, or its version has already been bumped to
+// a new major (the "Version packages" pull request, where the changesets have been consumed).
 //
 // Usage: node scripts/breaking.mjs [--base <git ref>]
 import { execFileSync } from "node:child_process"
