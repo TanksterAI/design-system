@@ -1,0 +1,75 @@
+# Temporary: do Release operations work on an EXISTING tag whose commit has other workflow files than
+# main? Stage A (no @probe/old@* tag yet) tags this commit. Stage B (the next commit restores the
+# workflow files) checks the tagged commit is now refused for NEW refs, then runs the release
+# workflow's gh release sequence on the existing tag and deletes the Release and the tag.
+# Removed before this branch is reviewed.
+name: probe-release
+
+on:
+  push:
+    branches: [fix/release-draft-403]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 4
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Probe
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e -u
+          R="$GITHUB_REPOSITORY"
+          step() {
+            local label="$1" out
+            shift
+            if out=$("$@" 2>&1); then echo "PASS ${label}"; else echo "FAIL ${label}:"; fi
+            if [ -n "$out" ]; then sed 's/^/  /' <<<"$out"; fi
+            return 0
+          }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          gh auth setup-git
+          echo "head=$GITHUB_SHA"
+          echo "== workflow files: this commit vs main"
+          git diff --stat origin/main HEAD -- .github/workflows
+          t=$(git ls-remote --tags origin 'refs/tags/@probe/old@*' | awk '{print $2}' | grep -v '\^{}$' | head -n 1 | sed 's#^refs/tags/##')
+          if [ -z "$t" ]; then
+            echo "== stage A: tag this commit"
+            t="@probe/old@0.0.$GITHUB_RUN_ID"
+            git tag "$t" HEAD
+            step "push lightweight tag on this commit" git push origin "refs/tags/$t"
+            exit 0
+          fi
+          echo "== stage B: existing tag $t"
+          at=$(git rev-parse "refs/tags/$t^{commit}" 2>/dev/null || git ls-remote origin "refs/tags/$t" | cut -f1)
+          echo "tag commit=$at"
+          echo "== its workflow files vs main"
+          git diff --stat origin/main "$at" -- .github/workflows
+          # Faithfulness: a NEW ref on that commit must now be refused, as on c3144b0.
+          git tag "@probe/new@0.0.$GITHUB_RUN_ID" "$at"
+          step "push a new tag on the tagged commit (expect refused)" git push origin "refs/tags/@probe/new@0.0.$GITHUB_RUN_ID"
+          mkdir -p a; echo "sums $GITHUB_RUN_ID" > a/SHA256SUMS; echo x > a/extra.tgz; echo notes > a/notes.md
+          step "create draft on the existing tag (--verify-tag)" gh release create "$t" --repo "$R" --draft --verify-tag --title probe --notes probe
+          step "view draft" gh release view "$t" --repo "$R" --json isDraft,assets --jq '(.isDraft | tostring), .assets[].name'
+          step "upload" gh release upload "$t" --repo "$R" a/SHA256SUMS
+          step "upload --clobber" gh release upload "$t" --repo "$R" --clobber a/SHA256SUMS a/extra.tgz
+          step "download from draft" gh release download "$t" --repo "$R" --pattern SHA256SUMS --output got-draft
+          step "publish (edit --draft=false)" gh release edit "$t" --repo "$R" --draft=false --prerelease=false --title probe --notes-file a/notes.md
+          step "view published" gh release view "$t" --repo "$R" --json isDraft,assets,tagName --jq '(.isDraft | tostring), .tagName, .assets[].name'
+          step "download published" gh release download "$t" --repo "$R" --pattern SHA256SUMS --output got-pub
+          echo "== the tag after publishing still points at"; git ls-remote origin "refs/tags/$t" "refs/tags/$t^{}"
+          step "delete release and tag" gh release delete "$t" --repo "$R" --yes --cleanup-tag
+          echo "== left"
+          gh api "repos/$R/releases" --jq '.[] | select(.name == "probe") | .id' | while read -r id; do gh api -X DELETE "repos/$R/releases/${id}" && echo "deleted release ${id}"; done
+          git ls-remote --tags origin | sed 's/^/  tag: /'
