@@ -167,7 +167,8 @@ describe("release.yml releases one commit, safely, and finishes a partial releas
   /**
    * A fake GitHub Packages (npm view, publish and pack) in $FAKE_REGISTRY: a file per published version
    * holding its integrity, and its tarball. `down` makes every call fail; `lag` makes a publish not
-   * show up; `log` records each publish with its dist-tag.
+   * show up; `log` records each publish with its dist-tag. Like npm, publish takes a tarball only by a
+   * path starting ./, ../, / or ~/: npm reads "release-assets/x.tgz" as a GitHub repository and fails.
    */
   const NPM = `reg="$FAKE_REGISTRY"
 key() { echo "$1" | tr '/@' '__'; }
@@ -177,6 +178,8 @@ case "$1" in
     [ -f "$reg/$(key "$2")" ] && { cat "$reg/$(key "$2")"; exit 0; }
     echo "npm error code E404" >&2; exit 1 ;;
   publish)
+    # Like npm-package-arg: only ./, ../, / or ~/ make a path a file; "dir/file.tgz" is a GitHub repository.
+    case "$2" in ./*|../*|/*|"~/"*) ;; *) echo "npm error command git --no-replace-objects ls-remote ssh://git@github.com/$2.git" >&2; exit 128 ;; esac
     base=$(basename "$2"); [[ $base =~ ^tanksterai-(tokens|css|react)-(.+)\\.tgz$ ]]
     echo "publish $base $3 $4" >> "$reg/log"
     [ -f "$reg/lag" ] && exit 0
@@ -438,6 +441,11 @@ esac`
       const partly = plan({ published: ["tokens"], tags: "version", workflowChange: true })
       expect(partly.mode).toBe("publish")
       expect(partly.sha).toBe(partly.versionCommit)
+      // Tagged but nothing published (1.0.0: the publish step failed): the fixed workflow on main
+      // publishes the tagged commit.
+      const tagged = plan({ published: [], tags: "version", release: "draft", workflowChange: true })
+      expect(tagged.mode, tagged.out).toBe("publish")
+      expect(tagged.sha).toBe(tagged.versionCommit)
     })
 
     test("finishes the release when all three are published but some tags or a complete Release are missing", () => {
@@ -551,6 +559,18 @@ esac`
       const r = run(publish, dir, { ...env, VERSION })
       expect(r.code, r.out).toBe(0)
       expect(log(path.join(dir, "registry/log"))).toEqual(NAMES.map((n) => `publish ${tarball(n)} --tag latest`))
+    })
+
+    test("passes npm each tarball as a file path, which a bare release-assets/... is not", () => {
+      const { dir, env } = workdir()
+      packed(dir)
+      // The fake refuses what npm refuses (it ran git ls-remote on GitHub for release 1.0.0).
+      const bare = run(`npm publish release-assets/${tarball("tokens")} --tag latest`, dir, env)
+      expect(bare.code).toBe(128)
+      expect(bare.out).toContain("ls-remote")
+      expect(publish).toMatch(/file="\.\/release-assets\//)
+      const r = run(publish, dir, { ...env, VERSION })
+      expect(r.code, r.out).toBe(0)
     })
 
     test("publishes a pre-release under next", () => {
