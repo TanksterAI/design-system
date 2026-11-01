@@ -96,8 +96,10 @@ export const Confirm: Story = {
       await closedBackTo(dialog, trigger)
 
       await open(trigger, dialog)
-      // Top left of the viewport: on the backdrop, outside the dialog's box (closedby="any").
-      await trustedUserEvent.click(dialog, { position: { x: -dialog.offsetLeft + 4, y: -dialog.offsetTop + 4 }, force: true })
+      // Top left of the viewport, on the backdrop (closedby="any"). The point is taken from the page,
+      // never from the dialog: while the dialog is still opening its offsetLeft and offsetTop can read
+      // 0, which put the click inside the dialog.
+      await trustedUserEvent.click(document.documentElement, { position: { x: 4, y: 4 }, force: true })
       await closedBackTo(dialog, trigger)
     }
 

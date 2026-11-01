@@ -14,6 +14,16 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
+/**
+ * Where the thumb sits inside its track, in px from the track's left edge. Measured against the track,
+ * never the viewport: the story is centred, so the whole switch moves sideways when the web font
+ * replaces the fallback and the label's width changes, and that is not the thumb travelling.
+ */
+function thumbOffset(toggle: HTMLElement) {
+  const part = (slot: string) => toggle.parentElement!.querySelector<HTMLElement>(`[data-slot="${slot}"]`)!
+  return part("switch-thumb").getBoundingClientRect().left - part("switch-track").getBoundingClientRect().left
+}
+
 export const Labelled: Story = {
   render: (args) => (
     <Label className="gap-3">
@@ -23,14 +33,13 @@ export const Labelled: Story = {
   ),
   play: async ({ args, canvasElement }) => {
     const toggle = within(canvasElement).getByRole("switch", { name: "Relay in this browser" })
-    const thumb = toggle.parentElement!.querySelector<HTMLElement>('[data-slot="switch-thumb"]')!
-    const start = thumb.getBoundingClientRect().left
+    const start = thumbOffset(toggle)
     await expect(toggle).not.toBeChecked()
     await userEvent.click(toggle)
     await expect(toggle).toBeChecked()
     await expect(args.onCheckedChange).toHaveBeenCalledWith(true)
     // The thumb travels towards the end of the line: right in left-to-right text.
-    await waitFor(() => expect(thumb.getBoundingClientRect().left).toBeGreaterThan(start + 15))
+    await waitFor(() => expect(thumbOffset(toggle)).toBeGreaterThan(start + 15))
     await userEvent.keyboard(" ")
     await expect(toggle).not.toBeChecked()
   },
@@ -47,12 +56,11 @@ export const RightToLeft: Story = {
   ),
   play: async ({ canvasElement }) => {
     const toggle = within(canvasElement).getByRole("switch", { name: "Relay in this browser" })
-    const thumb = toggle.parentElement!.querySelector<HTMLElement>('[data-slot="switch-thumb"]')!
-    const start = thumb.getBoundingClientRect().left
+    const start = thumbOffset(toggle)
     await userEvent.click(toggle)
     await expect(toggle).toBeChecked()
     // In right-to-left text the thumb starts on the right and travels left.
-    await waitFor(() => expect(thumb.getBoundingClientRect().left).toBeLessThan(start - 15))
+    await waitFor(() => expect(thumbOffset(toggle)).toBeLessThan(start - 15))
   },
 }
 

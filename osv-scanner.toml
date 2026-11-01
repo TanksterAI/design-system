@@ -1,0 +1,14 @@
+# osv-scanner reads this file beside package-lock.json (the security workflow scans the repository
+# with --recursive). Every entry needs a reason and an expiry, so an ignore is revisited, not
+# forgotten. Fixable advisories are fixed in package.json (a version bump or an override), never
+# ignored here.
+
+[[IgnoredVulns]]
+# deepmerge <= 4.3.1: prototype poisoning in mergeObject(). No fixed release exists. It is a dev
+# dependency only, reached through style-dictionary -> @bundled-es-modules/deepmerge, and it merges
+# nothing but this repository's own committed token files at build time. No package we publish
+# depends on it, and no input from outside the repository reaches it. Remove this entry when
+# deepmerge or style-dictionary ships a fix.
+id = "GHSA-gcqx-w48m-w2h4"
+ignoreUntil = 2027-02-01
+reason = "No fix released. Dev-only, build-time use by style-dictionary on this repository's own token files; nothing published depends on it."

@@ -26,6 +26,7 @@ The one design system for Tankster AI's interfaces, published as three private n
 | Nothing public is removed or renamed without a major version | `api/public-api.json`, `scripts/breaking.mjs` |
 | The compiled CSS, the fonts and the infinite animations stay within budget, and one reduced-motion rule stops all motion | `test/budgets.test.ts`, `budgets.json` |
 | No raw colours outside the tokens, no inline styles anywhere | `test/source-rules.test.ts` |
+| Every dependency override says why, when it can go, and when to check again | `test/dependencies.test.ts`, the Dependency overrides table below |
 
 ## Develop
 
@@ -79,6 +80,14 @@ Workers Builds deploys it on each push to `main`. Its settings live in Cloudflar
 | Deploy command | `npx wrangler deploy` |
 | Preview builds | Off (the Worker has no preview URLs, and `wrangler preview` needs a `previews` block it does not have) |
 | Build token | `browser-relay-builds` (account-scoped Workers deploy token) |
+
+## Dependency overrides
+
+`package.json` cannot hold comments, so every entry in its `overrides` is explained here, with what has to happen before it can go and a date by which to check again. `test/dependencies.test.ts` fails if an override is missing from this table or its review date has passed. Overrides apply only when this workspace is installed: products that install `@tanksterai/*` never see them.
+
+| Override | Why | Added | Remove when | Review by |
+| --- | --- | --- | --- | --- |
+| `glob` → `14.0.3` | glob 13.0.6 (GHSA-3g3m-2fjr-6pw4) and its minimatch 10.2.6 (GHSA-g3hv-75wg-m249) are fixed only in glob 14.0.2+ and minimatch 11.0.1+. Both consumers, style-dictionary (through `@bundled-es-modules/glob`) and Storybook's `@joshwooding/vite-plugin-react-docgen-typescript`, ask for glob `^13`. | 2026-11-01 | style-dictionary and Storybook's react-docgen plugin both depend on glob ≥ 14.0.2 | 2027-02-01 |
 
 ## Settings and secrets
 
