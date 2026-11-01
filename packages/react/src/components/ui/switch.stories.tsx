@@ -20,8 +20,8 @@ type Story = StoryObj<typeof meta>
  * replaces the fallback and the label's width changes, and that is not the thumb travelling.
  */
 function thumbOffset(toggle: HTMLElement) {
-  const thumb = toggle.parentElement!.querySelector<HTMLElement>('[data-slot="switch-thumb"]')!
-  return thumb.getBoundingClientRect().left - toggle.getBoundingClientRect().left
+  const part = (slot: string) => toggle.parentElement!.querySelector<HTMLElement>(`[data-slot="${slot}"]`)!
+  return part("switch-thumb").getBoundingClientRect().left - part("switch-track").getBoundingClientRect().left
 }
 
 export const Labelled: Story = {
