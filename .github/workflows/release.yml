@@ -12,11 +12,23 @@
 #   finish   all three are published but the release is not complete: take the SBOM and release.
 #   none     released: the three tags exist and the GitHub Release is published (not a draft) with
 #            every asset.
+#   blocked  the release commit failed its gates in an earlier run: nothing runs (see below).
 #
 # The release commit is the commit the version's tags point at or, before any tag exists, the commit
-# that set this version in packages/css/package.json (the Version packages merge). Every job builds,
-# checks and tags that commit, never a later one, so a later push to main finishes an unfinished
-# release of the same commit instead of tagging something else.
+# that set this version in packages/css/package.json (the Version packages merge, found along main's
+# first parents). It must be on main (an ancestor of the pushed commit) and carry this version in all
+# three packages, or the plan fails: a tag pointed at an unreviewed commit is never built or released.
+# Every job builds, checks and tags that commit, never a later one, so a later push to main finishes
+# an unfinished release of the same commit instead of tagging something else.
+#
+# Before publishing, the tested SHA256SUMS is recorded on a draft GitHub Release. Finish mode releases
+# the registry's tarballs only if they reproduce that recorded SHA256SUMS, so nothing published by any
+# other means is ever tagged or released as tested.
+#
+# If the release commit fails its gates, the run records a failed commit status (release/gates) on it
+# and notifies once. Later pushes report "blocked" and skip, without notifying again. The way out: fix
+# the cause and add a changeset (the next version gets a new release commit), or, if the failure was
+# flaky, re-run the failed jobs of that run or dispatch this workflow with retry-gates.
 #
 # "Release" means: download the three tarballs FROM THE REGISTRY (the bytes products install) and check
 # each against its registry integrity; tag the release commit (an existing tag must already point at
@@ -39,6 +51,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      retry-gates:
+        description: Run the gates again on a release commit whose gates failed in an earlier run
+        type: boolean
+        default: false
 
 concurrency:
   group: release
@@ -65,6 +82,7 @@ jobs:
     permissions:
       contents: read
       packages: read
+      statuses: read
     outputs:
       mode: ${{ steps.plan.outputs.mode }}
       version: ${{ steps.plan.outputs.version }}
@@ -90,6 +108,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           NODE_AUTH_TOKEN: ${{ github.token }}
+          RETRY_GATES: ${{ inputs.retry-gates }}
         run: |
           set -euo pipefail
           version=$(node -p 'require("./packages/css/package.json").version')
@@ -122,9 +141,23 @@ jobs:
             if [ -n "$tagged" ]; then
               sha="$tagged"
             else
-              sha=$(git log -n 1 --format=%H -G'"version":' -- packages/css/package.json)
+              # Along main's first parents, and diffing merges against their first parent, so a merge
+              # commit that brought the version in counts as the commit that set it.
+              sha=$(git log -n 1 --first-parent --diff-merges=first-parent --no-patch --format=%H -G'"version":' -- packages/css/package.json)
               [ -n "$sha" ] || { echo "::error::No commit set the version in packages/css/package.json."; exit 1; }
             fi
+            # Fail closed: the release commit must be on main and carry this version in all three packages.
+            if ! git merge-base --is-ancestor "$sha" "$GITHUB_SHA"; then
+              echo "::error::The release commit ${sha} of ${version} is not on main (not an ancestor of ${GITHUB_SHA}). Its tags point at an unreviewed commit: nothing is built or released. Delete those tags (an admin; see the README) and run again."
+              exit 1
+            fi
+            for name in tokens css react; do
+              at=$(git show "${sha}:packages/${name}/package.json" | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version')
+              if [ "$at" != "$version" ]; then
+                echo "::error::The release commit ${sha} has @tanksterai/${name} ${at}, not ${version}: nothing is built or released."
+                exit 1
+              fi
+            done
             # Published: all three versions are on GitHub Packages.
             published=0
             for name in tokens css react; do
@@ -159,6 +192,19 @@ jobs:
               mode=finish
             else
               mode=publish
+            fi
+            # A release commit whose gates failed in an earlier run is skipped, not re-run and
+            # re-notified on every push.
+            if [ "$mode" = publish ] && [ "${RETRY_GATES:-false}" != true ]; then
+              if ! gates=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${sha}/statuses" --jq '[.[] | select(.context == "release/gates")][0].state // ""' 2>"$RUNNER_TEMP/gh.err"); then
+                cat "$RUNNER_TEMP/gh.err" >&2
+                echo "::error::Could not read the commit statuses of ${sha}."
+                exit 1
+              fi
+              if [ "$gates" = failure ]; then
+                mode=blocked
+                echo "::warning title=Release blocked::The release commit ${sha} of ${version} failed its gates in an earlier run, so this run skips it. Fix the cause and add a changeset to release the next version; or, if the failure was flaky, re-run the failed jobs of that run, or run this workflow with retry-gates."
+              fi
             fi
           fi
           {
@@ -347,9 +393,85 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  gates-status:
+    name: Record the gates result on the release commit
+    needs: [plan, gates]
+    if: always() && needs.plan.outputs.mode == 'publish' && github.ref == 'refs/heads/main' && (needs.gates.result == 'success' || needs.gates.result == 'failure')
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 2
+    # Writes one commit status, with gh only. The plan reads it: a failed release commit is skipped.
+    permissions:
+      statuses: write
+    steps:
+      - name: Commit status release/gates
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ needs.plan.outputs.sha }}
+          GATES: ${{ needs.gates.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ "$GATES" = success ]; then
+            state=success
+            description="The release gates passed."
+          else
+            state=failure
+            description="The release gates failed: later pushes skip this release (see the README)."
+          fi
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/statuses/${RELEASE_SHA}" \
+            -f state="$state" -f context=release/gates -f description="$description" -f target_url="$RUN_URL" >/dev/null
+
+  record:
+    name: Record the tested checksums on a draft Release
+    needs: [plan, gates]
+    if: needs.plan.outputs.mode == 'publish' && github.ref == 'refs/heads/main'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    # Runs no third-party action and no dependency code: download-artifact, sha256sum and gh. Before
+    # anything is published, the tested SHA256SUMS goes on the version's draft Release, where a later
+    # finish run checks the registry's tarballs against it.
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      RELEASE_SHA: ${{ needs.plan.outputs.sha }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-assets
+          path: release-assets/
+      - name: Record the tested SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUMS_SHA256: ${{ needs.gates.outputs.sums-sha256 }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          tag="@tanksterai/css@${VERSION}"
+          [ -n "$SUMS_SHA256" ] || { echo "::error::The gates job reported no checksum."; exit 1; }
+          echo "${SUMS_SHA256}  release-assets/SHA256SUMS" | sha256sum -c --strict
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft >/dev/null 2>"$RUNNER_TEMP/gh.err"; then
+            if gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --output "$RUNNER_TEMP/recorded" 2>/dev/null; then
+              if cmp -s "$RUNNER_TEMP/recorded" release-assets/SHA256SUMS; then
+                echo "::notice::The tested SHA256SUMS of ${VERSION} is already recorded."
+                exit 0
+              fi
+              echo "::error::The Release ${tag} records other tested tarballs: an earlier run of this release commit built different ones. Nothing was published by this run. Re-run the failed jobs of that run (it holds its tarballs), or, if nothing of ${VERSION} is on the registry yet, delete the draft Release and run again."
+              exit 1
+            fi
+          elif grep -qi "not found" "$RUNNER_TEMP/gh.err"; then
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft --target "$RELEASE_SHA" \
+              --title "Tankster UI ${VERSION}" --notes "Being released by ${RUN_URL}. Not published until every asset is checked."
+          else
+            cat "$RUNNER_TEMP/gh.err" >&2
+            echo "::error::Could not ask GitHub about the Release ${tag}."
+            exit 1
+          fi
+          gh release upload "$tag" --repo "$GITHUB_REPOSITORY" release-assets/SHA256SUMS
+
   publish:
     name: Publish the tested tarballs
-    needs: [plan, gates, sbom]
+    needs: [plan, gates, sbom, record]
     if: needs.plan.outputs.mode == 'publish' && github.ref == 'refs/heads/main'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
@@ -478,6 +600,7 @@ jobs:
       - name: The published tarballs, from the registry
         env:
           NODE_AUTH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
           MODE: ${{ needs.plan.outputs.mode }}
           SUMS_SHA256: ${{ needs.gates.outputs.sums-sha256 }}
         run: |
@@ -500,10 +623,24 @@ jobs:
             node -e 'const f="release-assets/integrity.json";const j=require("./"+f);j[process.argv[1]]=process.argv[2];require("fs").writeFileSync(f,JSON.stringify(j))' "$spec" "$remote"
           done
           (cd release-assets && sha256sum "tanksterai-css-${VERSION}.tgz" "tanksterai-react-${VERSION}.tgz" "tanksterai-tokens-${VERSION}.tgz" > SHA256SUMS && cat SHA256SUMS)
-          # In this run's own publish, they must also be the tarballs the gates tested.
-          if [ "$MODE" = publish ] && [ "$(sha256sum release-assets/SHA256SUMS | cut -d ' ' -f 1)" != "$SUMS_SHA256" ]; then
-            echo "::error::The published tarballs are not the ones the gates job tested."
-            exit 1
+          # They must be the tarballs a gates job tested: this run's (publish mode), or the ones the
+          # publishing run recorded on the draft Release (finish mode).
+          if [ "$MODE" = publish ]; then
+            if [ "$(sha256sum release-assets/SHA256SUMS | cut -d ' ' -f 1)" != "$SUMS_SHA256" ]; then
+              echo "::error::The published tarballs are not the ones the gates job tested."
+              exit 1
+            fi
+          else
+            tag="@tanksterai/css@${VERSION}"
+            if ! gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --output "$RUNNER_TEMP/recorded" 2>"$RUNNER_TEMP/gh.err"; then
+              cat "$RUNNER_TEMP/gh.err" >&2
+              echo "::error::No tested SHA256SUMS is recorded for ${VERSION} (the Release ${tag} has none), so the registry's tarballs cannot be tied to a tested build. Nothing was tagged or released. Versions published outside this workflow are never released by it: release a new version."
+              exit 1
+            fi
+            if ! cmp -s "$RUNNER_TEMP/recorded" release-assets/SHA256SUMS; then
+              echo "::error::The registry's tarballs of ${VERSION} are not the ones the publishing run tested (SHA256SUMS differs from the recorded one). Nothing was tagged or released."
+              exit 1
+            fi
           fi
       - name: Tag each package
         env:
@@ -549,7 +686,16 @@ jobs:
           echo "${SBOM_SHA256}  ${sbom}" | sha256sum -c --strict
           (cd release-assets && sha256sum -c --strict SHA256SUMS)
           node scripts/release-notes.mjs "$VERSION" release-assets/SHA256SUMS release-assets/integrity.json > "$RUNNER_TEMP/release-notes.md"
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft >/dev/null 2>"$RUNNER_TEMP/gh.err"; then
+          if info=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,assets --jq '(.isDraft | tostring), .assets[].name' 2>"$RUNNER_TEMP/gh.err"); then
+            complete=yes
+            [ "$(head -n 1 <<<"$info")" = false ] || complete=no
+            for asset in "${assets[@]}"; do tail -n +2 <<<"$info" | grep -qxF "$(basename "$asset")" || complete=no; done
+            if [ "$complete" = yes ]; then
+              # Only the tags were missing: a published, complete Release is left exactly as it is.
+              echo "::notice::The GitHub Release ${tag} is already published with every asset; leaving it as it is."
+              echo "url=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url --jq .url)" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
             echo "::notice::The GitHub Release ${tag} already exists: completing it."
           elif grep -qi "not found" "$RUNNER_TEMP/gh.err"; then
             # A draft first: nobody sees the Release until every asset is on it.
