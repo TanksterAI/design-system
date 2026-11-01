@@ -4,7 +4,7 @@
 // dependency code or third-party actions can only read; publishing is safe to re-run after a partial
 // release; every job runs bash; and every action and reusable workflow is pinned to a commit.
 import { execFileSync } from "node:child_process"
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 
@@ -190,11 +190,20 @@ esac`
   /**
    * A fake gh in $FAKE_GH. Releases: `exists`, `draft` (true/false), `assets` (names) and `recorded`
    * (the uploaded SHA256SUMS) are the Release; `error` makes view fail; `drop` makes uploads go missing.
-   * Commit statuses: `gates` is the release/gates state; `status-error` makes reading them fail;
-   * `statuses` records each one set. `log` records every call.
+   * Commit statuses: `gates-<sha>`, or else `gates`, is what the plan's query prints for a commit (state
+   * and description); `status-error` makes reading them fail; `statuses` records each one set. `log`
+   * records every call. With $FAKE_ORIGIN (a bare repository) it is as strict as GitHub: --verify-tag
+   * needs the tag there, and --target on a commit whose workflow files are not main's is refused.
    */
   const GH = `st="$FAKE_GH"
 echo "gh $*" >> "$st/log"
+if [ "$1 $2" = "release create" ] && [ -n "\${FAKE_ORIGIN:-}" ]; then
+  case " $* " in *" --verify-tag "*) git --git-dir "$FAKE_ORIGIN" rev-parse -q --verify "refs/tags/$3" >/dev/null || { echo "tag $3 doesn't exist" >&2; exit 1; } ;; esac
+  target=""; prev=""; for a in "$@"; do [ "$prev" = --target ] && target="$a"; prev="$a"; done
+  if [ -n "$target" ] && ! git --git-dir "$FAKE_ORIGIN" diff --quiet "$target" refs/heads/main -- .github/workflows; then
+    echo "HTTP 403: Resource not accessible by integration" >&2; exit 1
+  fi
+fi
 case "$1 $2" in
   "release view")
     [ -f "$st/error" ] && { echo "HTTP 502" >&2; exit 1; }
@@ -224,7 +233,10 @@ case "$1 $2" in
   api*)
     case "$*" in
       *"/statuses/"*) echo "$*" >> "$st/statuses" ;;
-      *"/statuses "*) [ -f "$st/status-error" ] && { echo "HTTP 502" >&2; exit 1; }; cat "$st/gates" 2>/dev/null || echo "" ;;
+      *"/statuses "*)
+        [ -f "$st/status-error" ] && { echo "HTTP 502" >&2; exit 1; }
+        [[ $* =~ commits/([0-9a-f]+)/statuses ]] && [ -f "$st/gates-\${BASH_REMATCH[1]}" ] && { cat "$st/gates-\${BASH_REMATCH[1]}"; exit 0; }
+        cat "$st/gates" 2>/dev/null || echo "" ;;
     esac ;;
 esac`
 
@@ -258,6 +270,34 @@ esac`
       return []
     }
   }
+  /** What the plan's status query prints for a commit whose release/gates is `state` for `version`. */
+  const gatesStatus = (state: "failure" | "success", version = VERSION) =>
+    `${state} The release gates of ${version} ${state === "failure" ? "failed: this commit is not released (see the README)." : "passed."}\n`
+  /**
+   * Makes a bare repository as strict as GitHub is with the workflow's token: a new ref on a commit
+   * whose workflow files differ from main's is refused, with GitHub's message.
+   */
+  function strict(bare: string) {
+    const hook = path.join(bare, "hooks", "pre-receive")
+    writeFileSync(
+      hook,
+      [
+        "#!/usr/bin/env bash",
+        "zero=0000000000000000000000000000000000000000",
+        "while read -r old new ref; do",
+        '  [ "$old" = "$zero" ] && [ "$new" != "$zero" ] || continue',
+        "  git rev-parse -q --verify refs/heads/main >/dev/null || continue",
+        '  if ! git diff --quiet "$new" refs/heads/main -- .github/workflows; then',
+        '    f=$(git diff --name-only "$new" refs/heads/main -- .github/workflows | head -n 1)',
+        '    echo "refusing to allow a GitHub App to create or update workflow \\`$f\\` without \\`workflows\\` permission" >&2',
+        "    exit 1",
+        "  fi",
+        "done",
+        "",
+      ].join("\n"),
+    )
+    chmodSync(hook, 0o755)
+  }
 
   test("the SBOM is taken in a job that can only read; the jobs that write run no third-party action", () => {
     expect(all.sbom).toMatch(/permissions:\n {6}contents: read\n(?! {6}\w)/)
@@ -266,7 +306,7 @@ esac`
       const actions = [...all[job].matchAll(/uses: ([\w/-]+)@/g)].map((m) => m[1])
       expect(new Set(actions), job).toEqual(new Set(["actions/checkout", "actions/setup-node", "actions/download-artifact"]))
     }
-    expect([...all.record.matchAll(/uses: ([\w/-]+)@/g)].map((m) => m[1])).toEqual(["actions/download-artifact"])
+    expect([...all.record.matchAll(/uses: ([\w/-]+)@/g)].map((m) => m[1])).toEqual(["actions/checkout", "actions/download-artifact"])
     expect(all["gates-status"]).not.toMatch(/\n\s+- uses:/)
     expect(all["gates-status"]).toMatch(/permissions:\n {6}statuses: write\n(?! {6}\w)/)
     expect(all.record).toMatch(/permissions:\n {6}contents: write\n(?! {6}\w)/)
@@ -275,13 +315,25 @@ esac`
     expect(all.release).toMatch(/permissions:\n {6}contents: write\n {6}packages: read\n(?! {6}\w)/)
   })
 
-  test("every job that builds, checks or tags uses the plan's release commit, never the pushed one", () => {
-    for (const job of ["gates", "sbom", "publish", "release"]) {
+  test("every job that builds, checks or tags uses the plan's release commit", () => {
+    for (const job of ["gates", "sbom", "record", "publish", "release"]) {
       const [checkout] = steps(all[job]).filter((s) => /actions\/checkout@/.test(s))
       expect(checkout, job).toContain("ref: ${{ needs.plan.outputs.sha }}")
     }
-    expect(all.release).toContain("RELEASE_SHA: ${{ needs.plan.outputs.sha }}")
-    expect(script(step(all.release, "Tag each package"))).not.toContain("GITHUB_SHA")
+    for (const job of ["record", "release"]) {
+      expect(all[job], job).toContain("RELEASE_SHA: ${{ needs.plan.outputs.sha }}")
+      expect(script(step(all[job], "Tag each package")), job).not.toContain("GITHUB_SHA")
+    }
+  })
+
+  test("the tags are pushed before anything is published, by the same step the release job runs", () => {
+    const names = steps(all.record).map((s) => /name: ([^\n]+)\n/.exec(s)?.[1])
+    expect(names.indexOf("Tag each package")).toBeGreaterThanOrEqual(0)
+    expect(names.indexOf("Tag each package")).toBeLessThan(names.indexOf("Record the tested SHA256SUMS"))
+    expect(all.publish).toMatch(/needs: \[plan, gates, sbom, record\]/)
+    expect(script(step(all.record, "Tag each package"))).toBe(script(step(all.release, "Tag each package")))
+    // A Release that targets a commit is refused like a tag on it would be: the draft goes on the tag.
+    expect(all.release + all.record).not.toContain("--target")
   })
 
   describe("the plan", () => {
@@ -290,15 +342,20 @@ esac`
       version?: string
       pending?: boolean
       published?: string[]
-      tags?: "version" | "later" | "split" | "side" | "start"
+      tags?: "version" | "later" | "split" | "side" | "start" | "partial"
       release?: "complete" | "draft" | "no-sbom" | "error"
       down?: boolean
-      merge?: boolean
+      workflowChange?: boolean
       gates?: "failure" | "success"
+      gatesVersion?: string
+      parentGates?: "failure" | "success"
       statusError?: boolean
       retry?: boolean
     }
-    /** A repository whose second commit sets the version and whose third changes something else. */
+    /**
+     * A repository whose second commit sets the version, whose third ("later") changes something else
+     * (with `workflowChange`, a workflow file), and whose last commit is the pushed one.
+     */
     function plan(o: Setup) {
       const { dir, env } = workdir()
       const version = o.version ?? VERSION
@@ -317,24 +374,14 @@ esac`
       writeFileSync(path.join(dir, ".gitignore"), ".bin/\nregistry/\ngh/\nout\nsummary\n*.err\n")
       mkdirSync(path.join(dir, ".changeset"))
       writeFileSync(path.join(dir, ".changeset/README.md"), "")
+      mkdirSync(path.join(dir, ".github/workflows"), { recursive: true })
+      writeFileSync(path.join(dir, ".github/workflows/ci.yml"), "name: ci\n")
       versions("0.0.0")
       const start = commit("start")
-      let versionCommit: string
-      if (o.merge) {
-        // The version lands through a merge commit, not a squash.
-        git(dir, "checkout", "-q", "-b", "changeset-release/main")
-        versions(version)
-        commit("version packages")
-        git(dir, "checkout", "-q", "main")
-        writeFileSync(path.join(dir, "other"), "meanwhile")
-        commit("meanwhile on main")
-        git(dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "merge", "-q", "--no-ff", "-m", "Merge the Version packages PR", "changeset-release/main")
-        versionCommit = git(dir, "rev-parse", "HEAD")
-      } else {
-        versions(version)
-        versionCommit = commit("version packages")
-      }
+      versions(version)
+      const versionCommit = commit("version packages")
       writeFileSync(path.join(dir, "README.md"), "later")
+      if (o.workflowChange) writeFileSync(path.join(dir, ".github/workflows/ci.yml"), "name: ci\n# changed\n")
       if (o.pending) writeFileSync(path.join(dir, ".changeset/next.md"), "---\n---\n")
       const later = commit("later")
       // A commit on a branch that never reached main, carrying the version.
@@ -345,7 +392,9 @@ esac`
       const at = { version: versionCommit, later, side, start } as Record<string, string>
       for (const name of NAMES) {
         if (o.tags === "split") git(dir, "tag", `@tanksterai/${name}@${version}`, name === "react" ? later : versionCommit)
-        else if (o.tags) git(dir, "tag", `@tanksterai/${name}@${version}`, at[o.tags])
+        else if (o.tags === "partial") {
+          if (name === "tokens") git(dir, "tag", `@tanksterai/${name}@${version}`, versionCommit)
+        } else if (o.tags) git(dir, "tag", `@tanksterai/${name}@${version}`, at[o.tags])
       }
       writeFileSync(path.join(dir, "README.md"), "pushed")
       const pushed = commit("pushed")
@@ -359,7 +408,8 @@ esac`
         const assets = ["SHA256SUMS", ...NAMES.map((n) => tarball(n, version)), `tankster-ui-${version}.spdx.json`]
         writeFileSync(path.join(gh, "assets"), assets.filter((a) => o.release !== "no-sbom" || !a.endsWith(".spdx.json")).join("\n") + "\n")
       }
-      if (o.gates) writeFileSync(path.join(gh, "gates"), `${o.gates}\n`)
+      if (o.gates) writeFileSync(path.join(gh, "gates"), gatesStatus(o.gates, o.gatesVersion ?? version))
+      if (o.parentGates) writeFileSync(path.join(gh, `gates-${later}`), gatesStatus(o.parentGates, version))
       if (o.statusError) writeFileSync(path.join(gh, "status-error"), "")
       const out = path.join(dir, "out")
       const r = run(decide, dir, {
@@ -370,23 +420,25 @@ esac`
         GITHUB_STEP_SUMMARY: path.join(dir, "summary"),
         RETRY_GATES: o.retry ? "true" : "",
       })
-      if (r.code !== 0) return { mode: `exit ${r.code}`, sha: "", versionCommit, later, out: r.out }
+      if (r.code !== 0) return { mode: `exit ${r.code}`, sha: "", repeat: "", versionCommit, later, pushed, out: r.out }
       const text = readFileSync(out, "utf8")
-      return { mode: /mode=(\w+)/.exec(text)![1], sha: /sha=(\w+)/.exec(text)![1], versionCommit, later, out: r.out }
+      const field = (name: string) => new RegExp(`${name}=(\\w+)`).exec(text)![1]
+      return { mode: field("mode"), sha: field("sha"), repeat: field("repeat"), versionCommit, later, pushed, out: r.out }
     }
     const ALL = NAMES
 
-    test("publishes the commit that set the version, not the pushed one, until all three are on the registry", () => {
-      const none = plan({})
+    test("publishes an untagged version from the pushed commit, whose workflow files are main's", () => {
+      const none = plan({ workflowChange: true })
       expect(none.mode, none.out).toBe("publish")
-      expect(none.sha).toBe(none.versionCommit)
+      expect(none.sha).toBe(none.pushed)
+      expect(none.repeat).toBe("false")
       expect(plan({ published: ["tokens"] }).mode).toBe("publish")
     })
 
     test("finishes the release when all three are published but the tags or a complete Release are missing", () => {
       const untagged = plan({ published: ALL })
       expect(untagged.mode).toBe("finish")
-      expect(untagged.sha).toBe(untagged.versionCommit)
+      expect(untagged.sha).toBe(untagged.pushed)
       expect(plan({ published: ALL, tags: "version" }).mode).toBe("finish")
       expect(plan({ published: ALL, tags: "version", release: "draft" }).mode).toBe("finish")
       expect(plan({ published: ALL, tags: "version", release: "no-sbom" }).mode).toBe("finish")
@@ -413,24 +465,38 @@ esac`
       expect(start.out).toContain("has @tanksterai/tokens 0.0.0, not 1.0.0")
     })
 
-    test("takes the merge commit as the release commit when the version came in through a merge", () => {
-      const merged = plan({ merge: true })
-      expect(merged.mode).toBe("publish")
-      expect(merged.sha).toBe(merged.versionCommit)
+    test("refuses to leave tags incomplete on a commit whose workflow files are not main's (GitHub would refuse them)", () => {
+      const partial = plan({ published: ALL, tags: "partial", workflowChange: true })
+      expect(partial.mode).toBe("exit 1")
+      expect(partial.out).toContain("other workflow files than main")
+      // Same workflow files: the missing tags can be pushed.
+      expect(plan({ published: ALL, tags: "partial" }).mode).toBe("finish")
+      // All three tags there: nothing to push, so other workflow files do not matter.
+      const tagged = plan({ published: ALL, tags: "version", workflowChange: true })
+      expect(tagged.mode).toBe("finish")
+      expect(tagged.sha).toBe(tagged.versionCommit)
     })
 
-    test("skips a release commit whose gates already failed, without notifying again, unless retried", () => {
+    test("skips a release commit whose gates already failed, unless retried; a repeated failure is not notified", () => {
       const blocked = plan({ gates: "failure" })
       expect(blocked.mode).toBe("blocked")
       expect(blocked.out).toContain("failed its gates in an earlier run")
       expect(plan({ gates: "failure", retry: true }).mode).toBe("publish")
       expect(plan({ gates: "success" }).mode).toBe("publish")
+      // A failure recorded for another version is not this one's.
+      expect(plan({ gates: "failure", gatesVersion: "0.9.0" }).mode).toBe("publish")
       // Finish mode needs no gates, so a failed status there does not block it.
       expect(plan({ gates: "failure", published: ALL }).mode).toBe("finish")
       expect(plan({ statusError: true }).mode).toBe("exit 1")
-      const notify = /\n {4}if: ([^\n]*)\n/.exec(all.notify)![1]
+      // The pushed commit after a failed one is retried (the fix may be in it), quietly if it fails too.
+      const after = plan({ parentGates: "failure" })
+      expect(after.mode).toBe("publish")
+      expect(after.repeat).toBe("true")
+      expect(plan({ parentGates: "success" }).repeat).toBe("false")
+      const notify = /\n {4}if: (>-\n(?: {6}[^\n]*\n)+|[^\n]*\n)/.exec(all.notify)![1]
       expect(notify).not.toContain("blocked")
-    })
+      expect(notify).toContain("!(needs.plan.outputs.repeat == 'true' && needs.gates.result == 'failure')")
+    }, 30_000)
 
     test("versions with pending changesets, does nothing at 0.0.0, and fails when GitHub cannot be asked", () => {
       expect(plan({ pending: true, published: ALL, tags: "version", release: "complete" }).mode).toBe("version")
@@ -531,15 +597,14 @@ esac`
       SUMS_SHA256: sums,
     })
 
-    test("records the tested SHA256SUMS on a new draft Release on the release commit, before anything is published", () => {
+    test("records the tested SHA256SUMS on a new draft Release on the release commit's tag, before anything is published", () => {
       const { dir, env: base } = workdir()
       const sums = packed(dir)
       const r = run(record, dir, env(base, sums))
       expect(r.code, r.out).toBe(0)
       const create = log(path.join(dir, "gh/log")).find((l) => l.startsWith("gh release create"))!
-      expect(create).toContain(`--draft --target ${"a".repeat(40)}`)
+      expect(create).toContain(`@tanksterai/css@${VERSION} --repo o/r --draft --verify-tag`)
       expect(readFileSync(path.join(dir, "gh/recorded"))).toEqual(readFileSync(path.join(dir, "release-assets/SHA256SUMS")))
-      expect(all.publish).toMatch(/needs: \[plan, gates, sbom, record\]/)
     })
 
     test("accepts the same checksums already recorded, and refuses different ones", () => {
@@ -569,12 +634,14 @@ esac`
     const status = script(step(all["gates-status"], "Commit status release/gates"))
     test.each(["failure", "success"])("sets release/gates to %s on the release commit", (result) => {
       const { dir, env } = workdir()
-      const r = run(status, dir, { ...env, GATES: result, RELEASE_SHA: "a".repeat(40), GITHUB_REPOSITORY: "o/r", RUN_URL: "https://example.invalid/run" })
+      const r = run(status, dir, { ...env, GATES: result, VERSION, RELEASE_SHA: "a".repeat(40), GITHUB_REPOSITORY: "o/r", RUN_URL: "https://example.invalid/run" })
       expect(r.code, r.out).toBe(0)
       const set = readFileSync(path.join(dir, "gh/statuses"), "utf8")
       expect(set).toContain(`repos/o/r/statuses/${"a".repeat(40)}`)
       expect(set).toContain(`state=${result}`)
       expect(set).toContain("context=release/gates")
+      // The plan reads the version back from the description.
+      expect(set).toContain(`description=${gatesStatus(result as "failure" | "success").trim().split(" ").slice(1).join(" ")}`)
     })
   })
 
@@ -664,6 +731,38 @@ esac`
       expect(r.out).toContain(`already exists on ${versionCommit}`)
     })
 
+    test("fails, saying why, when GitHub refuses tags on a commit whose workflow files are not main's", () => {
+      // The first 1.0.0 run failed exactly so: its release commit predated a workflow change on main.
+      const { dir, env } = workdir()
+      const origin = path.join(dir, "origin.git")
+      git(dir, "init", "-q", "--bare", "-b", "main", origin)
+      git(dir, "clone", "-q", origin, "work")
+      const work = path.join(dir, "work")
+      const commit = (ci: string, m: string) => {
+        mkdirSync(path.join(work, ".github/workflows"), { recursive: true })
+        writeFileSync(path.join(work, ".github/workflows/ci.yml"), ci)
+        git(work, "add", "-A")
+        git(work, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", m)
+        return git(work, "rev-parse", "HEAD")
+      }
+      const old = commit("name: ci\n", "version packages")
+      const head = commit("name: ci\nshell: bash\n", "a workflow change")
+      git(work, "push", "-q", "origin", "HEAD:main")
+      strict(origin)
+      mkdirSync(path.join(work, ".bin"))
+      for (const f of ["gh"]) writeFileSync(path.join(work, ".bin", f), readFileSync(path.join(dir, ".bin", f)), { mode: 0o755 })
+      const refused = run(tagging, work, { ...env, VERSION, RELEASE_SHA: old })
+      expect(refused.code).toBe(1)
+      expect(refused.out).toContain("without `workflows` permission")
+      expect(refused.out).toContain("GitHub refused the tags of 1.0.0")
+      expect(remoteTags(work)).toBe("")
+      // A fresh checkout, as the next run has: the refused tags were only ever local.
+      for (const t of git(work, "tag", "-l").split("\n").filter(Boolean)) git(work, "tag", "-d", t)
+      const ok = run(tagging, work, { ...env, VERSION, RELEASE_SHA: head })
+      expect(ok.code, ok.out).toBe(0)
+      expect(remoteTags(work)).toContain(`refs/tags/@tanksterai/css@${VERSION}`)
+    })
+
     /** The release job's files at the Release step: the tarballs, SHA256SUMS, integrity.json and the SBOM. */
     function ready(version = VERSION) {
       const w = workdir()
@@ -742,6 +841,121 @@ esac`
       expect(run(releasing, tgz.dir, tgz.env).code).not.toBe(0)
       expect(calls(tgz.dir)).toEqual([])
     })
+  })
+
+  describe("the whole chain, against fakes as strict as GitHub", () => {
+    /**
+     * main as it was for the first 1.0.0 run: the version set, then a workflow change, then the push.
+     * The origin refuses a new ref on a commit whose workflow files are not main's, and gh refuses a
+     * draft on a missing tag or one targeting such a commit, as GitHub does with the workflow's token.
+     */
+    function main() {
+      const { dir, env } = workdir()
+      const origin = path.join(dir, "origin.git")
+      git(dir, "init", "-q", "--bare", "-b", "main", origin)
+      git(dir, "clone", "-q", origin, "work")
+      const work = path.join(dir, "work")
+      const commit = (m: string) => {
+        git(work, "add", "-A")
+        git(work, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", m)
+        return git(work, "rev-parse", "HEAD")
+      }
+      const versions = (v: string) => {
+        for (const name of NAMES) {
+          mkdirSync(path.join(work, "packages", name), { recursive: true })
+          writeFileSync(path.join(work, "packages", name, "package.json"), `{\n  "name": "@tanksterai/${name}",\n  "version": "${v}"\n}\n`)
+        }
+      }
+      writeFileSync(path.join(work, ".gitignore"), ".bin/\nrelease-assets/\nsbom/\nscripts\nout*\nsummary\n*.err\nrecorded\n")
+      mkdirSync(path.join(work, ".changeset"))
+      writeFileSync(path.join(work, ".changeset/README.md"), "")
+      mkdirSync(path.join(work, ".github/workflows"), { recursive: true })
+      writeFileSync(path.join(work, ".github/workflows/ci.yml"), "name: ci\n")
+      versions("0.0.0")
+      commit("start")
+      versions(VERSION)
+      const versionCommit = commit("version packages (#6)")
+      writeFileSync(path.join(work, ".github/workflows/ci.yml"), "name: ci\ndefaults:\n  run:\n    shell: bash\n")
+      commit("fix(release): bash in every container job (#7)")
+      writeFileSync(path.join(work, "README.md"), "pushed")
+      const pushed = commit("the push that runs the release")
+      git(work, "push", "-q", "origin", "HEAD:main")
+      strict(origin)
+      mkdirSync(path.join(work, ".bin"))
+      for (const f of ["npm", "gh", "sleep"]) writeFileSync(path.join(work, ".bin", f), readFileSync(path.join(dir, ".bin", f)), { mode: 0o755 })
+      symlinkSync(path.resolve(import.meta.dirname, "../scripts"), path.join(work, "scripts"))
+      const base = {
+        ...env,
+        FAKE_ORIGIN: origin,
+        GITHUB_SHA: pushed,
+        GITHUB_REPOSITORY: "o/r",
+        GITHUB_STEP_SUMMARY: path.join(work, "summary"),
+        RUN_URL: "https://example.invalid/run",
+      }
+      return { dir, work, base, versionCommit, pushed, gh: path.join(dir, "gh") }
+    }
+    const decide = script(step(all.plan, "Decide"))
+    const outputs = (file: string) => Object.fromEntries(readFileSync(file, "utf8").trim().split("\n").map((l) => l.split("=", 2) as [string, string]))
+
+    test("plan, gates, record, publish and release run through and leave the version released", () => {
+      const { work, base, pushed, gh } = main()
+      // plan
+      const p = run(decide, work, { ...base, GITHUB_OUTPUT: path.join(work, "out-plan") })
+      expect(p.code, p.out).toBe(0)
+      const plan = outputs(path.join(work, "out-plan"))
+      expect(plan).toMatchObject({ mode: "publish", version: VERSION, sha: pushed, repeat: "false" })
+      const job = { ...base, VERSION, RELEASE_SHA: plan.sha }
+      // gates: the tested artifact, and the job output vouching for it
+      mkdirSync(path.join(work, "release-assets"))
+      const sums = packed(work)
+      // gates-status
+      const s = run(script(step(all["gates-status"], "Commit status release/gates")), work, { ...job, GATES: "success" })
+      expect(s.code, s.out).toBe(0)
+      expect(readFileSync(path.join(gh, "statuses"), "utf8")).toContain(`description=The release gates of ${VERSION} passed.`)
+      // record: the tags first, then the draft with the tested sums on the tag
+      for (const name of ["Tag each package", "Record the tested SHA256SUMS"]) {
+        const r = run(script(step(all.record, name)), work, { ...job, SUMS_SHA256: sums })
+        expect(r.code, `${name}\n${r.out}`).toBe(0)
+      }
+      for (const name of NAMES) expect(git(work, "rev-parse", `refs/tags/@tanksterai/${name}@${VERSION}^{commit}`)).toBe(pushed)
+      expect(git(work, "ls-remote", "--tags", "origin")).toContain(`refs/tags/@tanksterai/react@${VERSION}^{}`)
+      // publish
+      for (const name of ["The tarballs are the ones the gates job packed", "Publish to GitHub Packages"]) {
+        const r = run(script(step(all.publish, name)), work, { ...job, SUMS_SHA256: sums })
+        expect(r.code, `${name}\n${r.out}`).toBe(0)
+      }
+      // release, on a fresh runner: the tarballs come from the registry
+      rmTarballs(work)
+      mkdirSync(path.join(work, "sbom"))
+      const sbom = path.join(work, "sbom", `tankster-ui-${VERSION}.spdx.json`)
+      writeFileSync(sbom, "{}")
+      const release = { ...job, MODE: "publish", SUMS_SHA256: sums, SBOM_SHA256: sha256(sbom), GITHUB_OUTPUT: path.join(work, "out-release") }
+      for (const name of ["The published tarballs, from the registry", "Tag each package", "GitHub Release with the changelog, SBOM and checksums"]) {
+        const r = run(script(step(all.release, name)), work, release)
+        expect(r.code, `${name}\n${r.out}`).toBe(0)
+      }
+      expect(readFileSync(path.join(gh, "draft"), "utf8").trim()).toBe("false")
+      // The next push to main finds it released.
+      const again = run(decide, work, { ...base, GITHUB_OUTPUT: path.join(work, "out-again") })
+      expect(again.code, again.out).toBe(0)
+      expect(outputs(path.join(work, "out-again")).mode).toBe("none")
+    }, 30_000)
+
+    test("the first run's release commit (the version commit, before a workflow change) is refused, as GitHub refused it", () => {
+      const { work, base, versionCommit, gh } = main()
+      const job = { ...base, VERSION, RELEASE_SHA: versionCommit }
+      mkdirSync(path.join(work, "release-assets"))
+      const sums = packed(work)
+      const tag = run(script(step(all.record, "Tag each package")), work, job)
+      expect(tag.code).toBe(1)
+      expect(tag.out).toContain("without `workflows` permission")
+      // The old record step's draft, targeting that commit, is refused too.
+      const draft = run(`gh release create "@tanksterai/css@${VERSION}" --repo o/r --draft --target "${versionCommit}" --title t --notes n`, work, job)
+      expect(draft.code).toBe(1)
+      expect(draft.out).toContain("HTTP 403: Resource not accessible by integration")
+      expect(existsSync(path.join(gh, "exists"))).toBe(false)
+      expect(sums).toMatch(/^[0-9a-f]{64}$/)
+    }, 30_000)
   })
 
   /** Removes the gates' tarballs, so the release job's step has to download them. */
