@@ -330,6 +330,8 @@ esac`
     const names = steps(all.record).map((s) => /name: ([^\n]+)\n/.exec(s)?.[1])
     expect(names.indexOf("Tag each package")).toBeGreaterThanOrEqual(0)
     expect(names.indexOf("Tag each package")).toBeLessThan(names.indexOf("Record the tested SHA256SUMS"))
+    // Only when everything publish needs has passed.
+    expect(all.record).toMatch(/needs: \[plan, gates, sbom\]/)
     expect(all.publish).toMatch(/needs: \[plan, gates, sbom, record\]/)
     expect(script(step(all.record, "Tag each package"))).toBe(script(step(all.release, "Tag each package")))
     // A Release that targets a commit is refused like a tag on it would be: the draft goes on the tag.
@@ -348,7 +350,7 @@ esac`
       workflowChange?: boolean
       gates?: "failure" | "success"
       gatesVersion?: string
-      parentGates?: "failure" | "success"
+      statusAt?: Partial<Record<"start" | "version" | "later" | "pushed", "failure" | "success">>
       statusError?: boolean
       retry?: boolean
     }
@@ -409,7 +411,8 @@ esac`
         writeFileSync(path.join(gh, "assets"), assets.filter((a) => o.release !== "no-sbom" || !a.endsWith(".spdx.json")).join("\n") + "\n")
       }
       if (o.gates) writeFileSync(path.join(gh, "gates"), gatesStatus(o.gates, o.gatesVersion ?? version))
-      if (o.parentGates) writeFileSync(path.join(gh, `gates-${later}`), gatesStatus(o.parentGates, version))
+      const commits = { start, version: versionCommit, later, pushed }
+      for (const [at, state] of Object.entries(o.statusAt ?? {})) writeFileSync(path.join(gh, `gates-${commits[at as keyof typeof commits]}`), gatesStatus(state, version))
       if (o.statusError) writeFileSync(path.join(gh, "status-error"), "")
       const out = path.join(dir, "out")
       const r = run(decide, dir, {
@@ -420,10 +423,10 @@ esac`
         GITHUB_STEP_SUMMARY: path.join(dir, "summary"),
         RETRY_GATES: o.retry ? "true" : "",
       })
-      if (r.code !== 0) return { mode: `exit ${r.code}`, sha: "", repeat: "", versionCommit, later, pushed, out: r.out }
+      if (r.code !== 0) return { mode: `exit ${r.code}`, sha: "", versionCommit, later, pushed, out: r.out }
       const text = readFileSync(out, "utf8")
       const field = (name: string) => new RegExp(`${name}=(\\w+)`).exec(text)![1]
-      return { mode: field("mode"), sha: field("sha"), repeat: field("repeat"), versionCommit, later, pushed, out: r.out }
+      return { mode: field("mode"), sha: field("sha"), versionCommit, later, pushed, out: r.out }
     }
     const ALL = NAMES
 
@@ -431,14 +434,14 @@ esac`
       const none = plan({ workflowChange: true })
       expect(none.mode, none.out).toBe("publish")
       expect(none.sha).toBe(none.pushed)
-      expect(none.repeat).toBe("false")
-      expect(plan({ published: ["tokens"] }).mode).toBe("publish")
+      // Partly published: the tags went on first, so the tagged commit is finished.
+      const partly = plan({ published: ["tokens"], tags: "version", workflowChange: true })
+      expect(partly.mode).toBe("publish")
+      expect(partly.sha).toBe(partly.versionCommit)
     })
 
-    test("finishes the release when all three are published but the tags or a complete Release are missing", () => {
-      const untagged = plan({ published: ALL })
-      expect(untagged.mode).toBe("finish")
-      expect(untagged.sha).toBe(untagged.pushed)
+    test("finishes the release when all three are published but some tags or a complete Release are missing", () => {
+      expect(plan({ published: ALL, tags: "partial" }).mode).toBe("finish")
       expect(plan({ published: ALL, tags: "version" }).mode).toBe("finish")
       expect(plan({ published: ALL, tags: "version", release: "draft" }).mode).toBe("finish")
       expect(plan({ published: ALL, tags: "version", release: "no-sbom" }).mode).toBe("finish")
@@ -477,25 +480,37 @@ esac`
       expect(tagged.sha).toBe(tagged.versionCommit)
     })
 
-    test("skips a release commit whose gates already failed, unless retried; a repeated failure is not notified", () => {
+    test("never tags another commit for a version that is published but has no tag at all", () => {
+      for (const published of [ALL, ["tokens"]]) {
+        const untagged = plan({ published })
+        expect(untagged.mode).toBe("exit 1")
+        expect(untagged.out).toContain("no tag of 1.0.0 exists. Restore the tags on the commit that built them")
+      }
+    })
+
+    test("after a gates failure of this version, later pushes are blocked (no gates, no notification) until retry-gates", () => {
       const blocked = plan({ gates: "failure" })
       expect(blocked.mode).toBe("blocked")
-      expect(blocked.out).toContain("failed its gates in an earlier run")
+      expect(blocked.out).toContain("failed in an earlier run")
+      expect(blocked.out).toContain("retry-gates")
+      // A failed earlier push of the version blocks this one, even past pushes that were themselves
+      // blocked (they carry no status), back to the commit that set the version.
+      expect(plan({ statusAt: { later: "failure" } }).mode).toBe("blocked")
+      expect(plan({ statusAt: { version: "failure" } }).mode).toBe("blocked")
+      // The newest result counts: a pass after a failure releases.
+      expect(plan({ statusAt: { version: "failure", later: "success" } }).mode).toBe("publish")
+      // Not before the version was set, and not another version's.
+      expect(plan({ statusAt: { start: "failure" } }).mode).toBe("publish")
+      expect(plan({ gates: "failure", gatesVersion: "0.9.0" }).mode).toBe("publish")
+      // A tagged release commit that failed is blocked too.
+      expect(plan({ published: ["tokens"], tags: "version", statusAt: { version: "failure" } }).mode).toBe("blocked")
+      // retry-gates runs them; finish mode needs no gates; an unreadable status fails.
       expect(plan({ gates: "failure", retry: true }).mode).toBe("publish")
       expect(plan({ gates: "success" }).mode).toBe("publish")
-      // A failure recorded for another version is not this one's.
-      expect(plan({ gates: "failure", gatesVersion: "0.9.0" }).mode).toBe("publish")
-      // Finish mode needs no gates, so a failed status there does not block it.
-      expect(plan({ gates: "failure", published: ALL }).mode).toBe("finish")
+      expect(plan({ gates: "failure", published: ALL, tags: "version" }).mode).toBe("finish")
       expect(plan({ statusError: true }).mode).toBe("exit 1")
-      // The pushed commit after a failed one is retried (the fix may be in it), quietly if it fails too.
-      const after = plan({ parentGates: "failure" })
-      expect(after.mode).toBe("publish")
-      expect(after.repeat).toBe("true")
-      expect(plan({ parentGates: "success" }).repeat).toBe("false")
-      const notify = /\n {4}if: (>-\n(?: {6}[^\n]*\n)+|[^\n]*\n)/.exec(all.notify)![1]
+      const notify = /\n {4}if: ([^\n]*)\n/.exec(all.notify)![1]
       expect(notify).not.toContain("blocked")
-      expect(notify).toContain("!(needs.plan.outputs.repeat == 'true' && needs.gates.result == 'failure')")
     }, 30_000)
 
     test("versions with pending changesets, does nothing at 0.0.0, and fails when GitHub cannot be asked", () => {
@@ -843,13 +858,37 @@ esac`
     })
   })
 
+  describe("notify", () => {
+    const ntfy = script(step(all.notify, "ntfy"))
+    const send = (results: Record<string, string>) => {
+      const { dir } = workdir()
+      fake(dir, "curl", 'printf "%s\\n" "$@" > "$(dirname "$0")/../sent"')
+      const base = { NTFY: "https://example.invalid/topic", VERSION, RELEASE_URL: "https://example.invalid/release", RUN_URL: "https://example.invalid/run" }
+      const r = run(ntfy, dir, { ...base, GATES: "success", SBOM: "success", RECORD: "success", PUBLISH: "success", RELEASE: "success", ...results })
+      expect(r.code, r.out).toBe(0)
+      return readFileSync(path.join(dir, "sent"), "utf8")
+    }
+
+    test("says what to do, and that re-running does not help after refused tags", () => {
+      expect(send({})).toContain(`Tankster UI ${VERSION} released`)
+      const refused = send({ RECORD: "failure", PUBLISH: "skipped", RELEASE: "skipped" })
+      expect(refused).toContain("record failure")
+      expect(refused).toContain("The tags were refused or the draft Release failed, so nothing was published")
+      expect(refused).not.toContain("Re-run the failed jobs of this run.")
+      const gates = send({ GATES: "failure", RECORD: "skipped", PUBLISH: "skipped", RELEASE: "skipped" })
+      expect(gates).toContain("later pushes skip 1.0.0 until it is run with retry-gates")
+      expect(send({ PUBLISH: "failure", RELEASE: "skipped" })).toContain("Re-run the failed jobs of this run.")
+      expect(all.notify).toMatch(/needs: \[plan, gates, sbom, record, publish, release\]/)
+    })
+  })
+
   describe("the whole chain, against fakes as strict as GitHub", () => {
     /**
      * main as it was for the first 1.0.0 run: the version set, then a workflow change, then the push.
      * The origin refuses a new ref on a commit whose workflow files are not main's, and gh refuses a
      * draft on a missing tag or one targeting such a commit, as GitHub does with the workflow's token.
      */
-    function main() {
+    function main(o: { tagged?: boolean } = {}) {
       const { dir, env } = workdir()
       const origin = path.join(dir, "origin.git")
       git(dir, "init", "-q", "--bare", "-b", "main", origin)
@@ -880,6 +919,11 @@ esac`
       writeFileSync(path.join(work, "README.md"), "pushed")
       const pushed = commit("the push that runs the release")
       git(work, "push", "-q", "origin", "HEAD:main")
+      if (o.tagged) {
+        // An earlier run tagged the version commit, then main's workflow files changed.
+        for (const name of NAMES) git(work, "tag", "-a", `@tanksterai/${name}@${VERSION}`, "-m", name, versionCommit)
+        git(work, "push", "-q", "origin", "--tags")
+      }
       strict(origin)
       mkdirSync(path.join(work, ".bin"))
       for (const f of ["npm", "gh", "sleep"]) writeFileSync(path.join(work, ".bin", f), readFileSync(path.join(dir, ".bin", f)), { mode: 0o755 })
@@ -903,7 +947,7 @@ esac`
       const p = run(decide, work, { ...base, GITHUB_OUTPUT: path.join(work, "out-plan") })
       expect(p.code, p.out).toBe(0)
       const plan = outputs(path.join(work, "out-plan"))
-      expect(plan).toMatchObject({ mode: "publish", version: VERSION, sha: pushed, repeat: "false" })
+      expect(plan).toMatchObject({ mode: "publish", version: VERSION, sha: pushed })
       const job = { ...base, VERSION, RELEASE_SHA: plan.sha }
       // gates: the tested artifact, and the job output vouching for it
       mkdirSync(path.join(work, "release-assets"))
@@ -936,6 +980,39 @@ esac`
       }
       expect(readFileSync(path.join(gh, "draft"), "utf8").trim()).toBe("false")
       // The next push to main finds it released.
+      const again = run(decide, work, { ...base, GITHUB_OUTPUT: path.join(work, "out-again") })
+      expect(again.code, again.out).toBe(0)
+      expect(outputs(path.join(work, "out-again")).mode).toBe("none")
+    }, 30_000)
+
+    test("finishes a version tagged on a commit whose workflow files are no longer main's", () => {
+      // GitHub refuses only new refs there; Release operations on the existing tag were probed and
+      // accepted (draft --verify-tag, upload, --clobber, download, --draft=false, delete).
+      const { work, base, versionCommit, gh } = main({ tagged: true })
+      const p = run(decide, work, { ...base, GITHUB_OUTPUT: path.join(work, "out-plan") })
+      expect(p.code, p.out).toBe(0)
+      expect(outputs(path.join(work, "out-plan"))).toMatchObject({ mode: "publish", sha: versionCommit })
+      const job = { ...base, VERSION, RELEASE_SHA: versionCommit }
+      mkdirSync(path.join(work, "release-assets"))
+      const sums = packed(work)
+      for (const name of ["Tag each package", "Record the tested SHA256SUMS"]) {
+        const r = run(script(step(all.record, name)), work, { ...job, SUMS_SHA256: sums })
+        expect(r.code, `${name}\n${r.out}`).toBe(0)
+      }
+      for (const name of ["The tarballs are the ones the gates job packed", "Publish to GitHub Packages"]) {
+        const r = run(script(step(all.publish, name)), work, { ...job, SUMS_SHA256: sums })
+        expect(r.code, `${name}\n${r.out}`).toBe(0)
+      }
+      rmTarballs(work)
+      mkdirSync(path.join(work, "sbom"))
+      const sbom = path.join(work, "sbom", `tankster-ui-${VERSION}.spdx.json`)
+      writeFileSync(sbom, "{}")
+      const release = { ...job, MODE: "publish", SUMS_SHA256: sums, SBOM_SHA256: sha256(sbom), GITHUB_OUTPUT: path.join(work, "out-release") }
+      for (const name of ["The published tarballs, from the registry", "Tag each package", "GitHub Release with the changelog, SBOM and checksums"]) {
+        const r = run(script(step(all.release, name)), work, release)
+        expect(r.code, `${name}\n${r.out}`).toBe(0)
+      }
+      expect(readFileSync(path.join(gh, "draft"), "utf8").trim()).toBe("false")
       const again = run(decide, work, { ...base, GITHUB_OUTPUT: path.join(work, "out-again") })
       expect(again.code, again.out).toBe(0)
       expect(outputs(path.join(work, "out-again")).mode).toBe("none")
