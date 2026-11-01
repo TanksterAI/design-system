@@ -30,7 +30,8 @@ export function section(changelog, version) {
 /**
  * @param {string} version
  * @param {string} sums SHA256SUMS text ("<hash>  <file>.tgz" lines)
- * @param {Record<string, string>} integrity package name -> registry dist.integrity
+ * @param {Record<string, string>} integrity registry dist.integrity by package spec ("@tanksterai/css@1.0.0",
+ *   as release.yml writes integrity.json) or by package name
  */
 export function notes(version, sums, integrity = {}) {
   const changelog = path.join(ROOT, "packages/css/CHANGELOG.md")
@@ -47,7 +48,7 @@ export function notes(version, sums, integrity = {}) {
   )
   const rows = PACKAGES.map((name) => {
     const file = `${name.replace("@", "").replace("/", "-")}-${version}.tgz`
-    return `| \`${name}@${version}\` | \`${file}\` | \`${hashes[file] ?? "missing"}\` | \`${integrity[name] ?? "not checked"}\` |`
+    return `| \`${name}@${version}\` | \`${file}\` | \`${hashes[file] ?? "missing"}\` | \`${integrity[`${name}@${version}`] ?? integrity[name] ?? "not checked"}\` |`
   })
   return [
     `Tankster UI · Ember Glass ${version}, published to GitHub Packages${version.includes("-") ? " under the `next` dist-tag" : ""}.`,
