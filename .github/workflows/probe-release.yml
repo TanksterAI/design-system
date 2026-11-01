@@ -1,0 +1,49 @@
+# Temporary: finds which draft Releases GITHUB_TOKEN may create. Creates drafts only (a draft makes
+# no tag) and deletes every draft it made. Removed before this branch is reviewed.
+name: probe-release
+
+on:
+  push:
+    branches: [fix/release-draft-403]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - name: Create and delete drafts
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -u
+          n="$GITHUB_RUN_ID"
+          try() {
+            local label="$1" tag="$2" target="$3"
+            if id=$(gh api -X POST "repos/${GITHUB_REPOSITORY}/releases" -f tag_name="$tag" -F draft=true -f target_commitish="$target" -f name=probe --jq .id 2>err); then
+              echo "PASS ${label} (${tag} -> ${target}): draft ${id}"
+              gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/${id}" && echo "  deleted ${id}"
+            else
+              echo "FAIL ${label} (${tag} -> ${target}): $(cat err)"
+            fi
+          }
+          head="$GITHUB_SHA"
+          release=c3144b04793794510c9de798e6f935fb8353d7e2
+          try plain "probe-${n}" "$head"
+          try plain-release-commit "probe-b-${n}" "$release"
+          try plain-branch "probe-c-${n}" main
+          try with-at "probe@0.0.${n}" "$head"
+          try other-scope "@probe/x@0.0.${n}" "$head"
+          try ruleset-match "@tanksterai/probe@0.0.${n}" "$head"
+          try ruleset-match-release-commit "@tanksterai/probe@0.1.${n}" "$release"
+          echo "== leftover probe drafts"
+          gh api "repos/${GITHUB_REPOSITORY}/releases" --jq '.[] | select(.name == "probe") | .id' | while read -r id; do
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/${id}" && echo "deleted ${id}"
+          done
+          echo "== tags"
+          gh api "repos/${GITHUB_REPOSITORY}/tags" --jq '.[].name'
