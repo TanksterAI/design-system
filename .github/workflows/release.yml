@@ -35,10 +35,15 @@
 # other means is ever tagged or released as tested.
 #
 # If the release commit fails its gates, the run records a failed commit status (release/gates) on it
-# and notifies. Nothing is tagged, so the next push to main is a new release commit and runs the gates
-# again (a fix pushed to main releases the version); a failure straight after a failed push of the same
-# version is not notified again. A run on a commit that already failed (a dispatch, or a tagged release
-# commit) reports "blocked" and skips, unless dispatched with retry-gates or its failed jobs are re-run.
+# and notifies once. Later pushes of the same version report "blocked" and skip the gates (the plan
+# reads the newest release/gates result of the version along main), without notifying again. The way
+# out: fix the cause outside packages/ and dispatch this workflow with retry-gates, which builds the
+# newest main; a fix in packages/ needs a changeset and releases the next version. A flaky failure:
+# re-run the failed jobs of that run, or dispatch with retry-gates.
+#
+# A published package of a version with no tag at all is never left by this workflow (the tags go
+# first): the plan stops rather than tag another commit; an admin restores the tags on the commit that
+# built them.
 #
 # "Release" means: download the three tarballs FROM THE REGISTRY (the bytes products install) and check
 # each against its registry integrity; check the tags are on the release commit (an existing tag must
@@ -97,7 +102,6 @@ jobs:
       mode: ${{ steps.plan.outputs.mode }}
       version: ${{ steps.plan.outputs.version }}
       sha: ${{ steps.plan.outputs.sha }}
-      repeat: ${{ steps.plan.outputs.repeat }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -182,6 +186,12 @@ jobs:
                 exit 1
               fi
             done
+            # The tags go on before anything is published, so a published package with no tag at all
+            # was not left by this workflow (or its tags were deleted): never tag another commit for it.
+            if [ "$published" -gt 0 ] && [ "$tags" -eq 0 ]; then
+              echo "::error::${published} of the three packages of ${version} are on GitHub Packages, but no tag of ${version} exists. Restore the tags on the commit that built them (an admin; see the README), then run again. Nothing was built or released."
+              exit 1
+            fi
             # Released: the three tags, and the GitHub Release published (not a draft) with every asset.
             released=no
             if [ "$tags" -eq 3 ]; then
@@ -210,22 +220,28 @@ jobs:
               local got
               if ! got=$(gh api "repos/${GITHUB_REPOSITORY}/commits/$1/statuses" --jq '[.[] | select(.context == "release/gates")][0] | if . == null then "" else .state + " " + .description end' 2>"$RUNNER_TEMP/gh.err"); then
                 cat "$RUNNER_TEMP/gh.err" >&2
-                echo "::error::Could not read the commit statuses of $1."
+                echo "::error::Could not read the commit statuses of $1." >&2
                 exit 1
               fi
               case "$got" in *" of ${version} "*) echo "${got%% *}" ;; *) echo "" ;; esac
             }
-            if [ "$mode" = publish ]; then
-              # A release commit whose gates already failed is skipped, not re-run and re-notified.
-              gates=$(gates_of "$sha")
-              if [ "${RETRY_GATES:-false}" != true ] && [ "$gates" = failure ]; then
+            if [ "$mode" = publish ] && [ "${RETRY_GATES:-false}" != true ]; then
+              # The latest gates result for this version: the tagged release commit's, or, untagged,
+              # the newest one along main since the version was set. After a failure, pushes are
+              # skipped (one notification, no 40-minute gates on every push) until retry-gates.
+              latest=""
+              if [ "$sha" != "$GITHUB_SHA" ]; then
+                latest=$(gates_of "$sha")
+              else
+                since=$(git log -n 1 --first-parent --diff-merges=first-parent --no-patch --format=%H -G'"version":' -- packages/css/package.json)
+                for commit in $(git rev-list --first-parent --max-count=50 "$GITHUB_SHA"); do
+                  latest=$(gates_of "$commit")
+                  if [ -n "$latest" ] || [ "$commit" = "$since" ]; then break; fi
+                done
+              fi
+              if [ "$latest" = failure ]; then
                 mode=blocked
-                echo "::warning title=Release blocked::The release commit ${sha} of ${version} failed its gates in an earlier run, so this run skips it. Push a fix to main (the next push is a new release commit); or, if the failure was flaky, re-run the failed jobs of that run, or run this workflow with retry-gates."
-              elif [ "$sha" = "$GITHUB_SHA" ] && parent=$(git rev-parse -q --verify "${GITHUB_SHA}^1"); then
-                # An untagged version is retried on every push, since the fix may be in it; a failure
-                # straight after a failed push of the same version is not notified again.
-                before=$(gates_of "$parent")
-                if [ "$before" = failure ]; then repeat=true; fi
+                echo "::warning title=Release blocked::The gates of ${version} failed in an earlier run (on ${sha} or an earlier push of this version), so this run skips them. Fix the cause outside packages/ and run this workflow by hand with retry-gates; a fix in packages/ needs a changeset, which releases the next version instead. If the failure was flaky, re-run the failed jobs of that run, or run with retry-gates."
               fi
             fi
           fi
@@ -233,7 +249,6 @@ jobs:
             echo "mode=$mode"
             echo "version=$version"
             echo "sha=$sha"
-            echo "repeat=${repeat:-false}"
           } >> "$GITHUB_OUTPUT"
           echo "### Release plan: $mode ($version at ${sha}, $pending pending changesets)" >> "$GITHUB_STEP_SUMMARY"
 
@@ -448,7 +463,8 @@ jobs:
 
   record:
     name: Tag the release commit and record the tested checksums on a draft Release
-    needs: [plan, gates]
+    # After everything publish needs, so the tags go on only when publishing can follow.
+    needs: [plan, gates, sbom]
     if: needs.plan.outputs.mode == 'publish' && github.ref == 'refs/heads/main'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
@@ -784,11 +800,9 @@ jobs:
 
   notify:
     name: Tell the owner
-    needs: [plan, gates, sbom, publish, release]
-    # Not when blocked, and not for a gates failure straight after another one of the same version.
-    if: >-
-      always() && (needs.plan.outputs.mode == 'publish' || needs.plan.outputs.mode == 'finish') &&
-      !(needs.plan.outputs.repeat == 'true' && needs.gates.result == 'failure')
+    needs: [plan, gates, sbom, record, publish, release]
+    # Not when blocked: the run that failed has already notified.
+    if: always() && (needs.plan.outputs.mode == 'publish' || needs.plan.outputs.mode == 'finish')
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 2
     steps:
@@ -798,6 +812,7 @@ jobs:
           VERSION: ${{ needs.plan.outputs.version }}
           GATES: ${{ needs.gates.result }}
           SBOM: ${{ needs.sbom.result }}
+          RECORD: ${{ needs.record.result }}
           PUBLISH: ${{ needs.publish.result }}
           RELEASE: ${{ needs.release.result }}
           RELEASE_URL: ${{ needs.release.outputs.release-url }}
@@ -812,6 +827,13 @@ jobs:
             curl -fsS -X POST "$NTFY" -H "Title: Tankster UI ${VERSION} released" -H "Tags: package" -H "Click: ${RELEASE_URL}" \
               --data "@tanksterai/tokens, css and react ${VERSION} are on GitHub Packages. Changelog: ${RELEASE_URL}" >/dev/null
           else
+            if [ "$GATES" = failure ]; then
+              advice="The gates failed: later pushes skip ${VERSION} until it is run with retry-gates (see the README)."
+            elif [ "$RECORD" = failure ]; then
+              advice="The tags were refused or the draft Release failed, so nothing was published: see the run. If GitHub refused the tags because main's workflow files changed, the next push to main releases; otherwise re-run the failed jobs."
+            else
+              advice="Re-run the failed jobs of this run."
+            fi
             curl -fsS -X POST "$NTFY" -H "Title: Tankster UI ${VERSION} release failed" -H "Priority: high" -H "Tags: warning" -H "Click: ${RUN_URL}" \
-              --data "gates ${GATES}, SBOM ${SBOM}, publish ${PUBLISH}, release ${RELEASE}. Re-run the failed jobs of this run. ${RUN_URL}" >/dev/null
+              --data "gates ${GATES}, SBOM ${SBOM}, record ${RECORD}, publish ${PUBLISH}, release ${RELEASE}. ${advice} ${RUN_URL}" >/dev/null
           fi
