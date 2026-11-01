@@ -1,5 +1,5 @@
-# Temporary: finds which draft Releases GITHUB_TOKEN may create. Creates drafts only (a draft makes
-# no tag) and deletes every draft it made. Removed before this branch is reviewed.
+# Temporary: finds which draft Releases and tags GITHUB_TOKEN may create. Creates drafts (a draft makes
+# no tag) and probe-* tags only, and deletes everything it made. Removed before this branch is reviewed.
 name: probe-release
 
 on:
@@ -16,34 +16,52 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Create and delete drafts
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Create and delete drafts and tags
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -u
           n="$GITHUB_RUN_ID"
+          r="repos/${GITHUB_REPOSITORY}"
           try() {
             local label="$1" tag="$2" target="$3"
-            if id=$(gh api -X POST "repos/${GITHUB_REPOSITORY}/releases" -f tag_name="$tag" -F draft=true -f target_commitish="$target" -f name=probe --jq .id 2>err); then
-              echo "PASS ${label} (${tag} -> ${target}): draft ${id}"
-              gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/${id}" && echo "  deleted ${id}"
+            if id=$(gh api -X POST "$r/releases" -f tag_name="$tag" -F draft=true -f target_commitish="$target" -f name=probe --jq .id 2>err); then
+              echo "PASS release ${label} (${target})"
+              gh api -X DELETE "$r/releases/${id}" >/dev/null
             else
-              echo "FAIL ${label} (${tag} -> ${target}): $(cat err)"
+              echo "FAIL release ${label} (${target}): $(cat err)"
             fi
           }
-          head="$GITHUB_SHA"
+          dangling() { gh api -X POST "$r/git/commits" -f message="probe $1" -f tree="$(git rev-parse "$1^{tree}")" -f 'parents[]'="$(git rev-parse "$1")" --jq .sha; }
+          main=$(git rev-parse origin/main)
           release=c3144b04793794510c9de798e6f935fb8353d7e2
-          try plain "probe-${n}" "$head"
-          try plain-release-commit "probe-b-${n}" "$release"
-          try plain-branch "probe-c-${n}" main
-          try with-at "probe@0.0.${n}" "$head"
-          try other-scope "@probe/x@0.0.${n}" "$head"
-          try ruleset-match "@tanksterai/probe@0.0.${n}" "$head"
-          try ruleset-match-release-commit "@tanksterai/probe@0.1.${n}" "$release"
-          echo "== leftover probe drafts"
-          gh api "repos/${GITHUB_REPOSITORY}/releases" --jq '.[] | select(.name == "probe") | .id' | while read -r id; do
-            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/${id}" && echo "deleted ${id}"
+          parent=$(git rev-parse HEAD~1)
+          echo "head=$GITHUB_SHA parent=$parent main=$main"
+          git diff --stat "$parent" HEAD
+          try control-head "probe-a-$n" "$GITHUB_SHA"
+          try parent-same-workflows-as-head "probe-b-$n" "$parent"
+          try dangling-on-head "probe-c-$n" "$(dangling HEAD)"
+          try dangling-on-main "probe-d-$n" "$(dangling "$main")"
+          try dangling-on-release "probe-e-$n" "$(dangling "$release")"
+          try release-commit "probe-f-$n" "$release"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          gh auth setup-git
+          for pair in "release:$release" "parent:$parent" "head:$GITHUB_SHA"; do
+            label="${pair%%:*}"; sha="${pair#*:}"; tag="probe-tag-${label}-$n"
+            git tag -a "$tag" -m "$tag" "$sha"
+            if git push origin "refs/tags/$tag" 2>err; then
+              echo "PASS tag push ${label} (${sha})"
+              git push origin --delete "refs/tags/$tag" 2>/dev/null && echo "  deleted $tag"
+            else
+              echo "FAIL tag push ${label} (${sha}):"; sed 's/^/  /' err
+            fi
           done
-          echo "== tags"
-          gh api "repos/${GITHUB_REPOSITORY}/tags" --jq '.[].name'
+          echo "== leftovers"
+          gh api "$r/releases" --jq '.[] | select(.name == "probe") | .id' | while read -r id; do gh api -X DELETE "$r/releases/${id}" && echo "deleted release ${id}"; done
+          gh api "$r/tags" --jq '.[].name'
