@@ -46,7 +46,7 @@ Visual baselines are never written on a laptop: add the label `update-baselines`
 
 ## Releasing
 
-Every pull request that changes `packages/` adds a changeset (`npx changeset`; see [.changeset/README.md](.changeset/README.md)). Merging to `main` opens or updates the **Version packages** pull request; merging that runs every gate on the built packages, publishes the three tarballs it tested to GitHub Packages, pushes one tag per package (`@tanksterai/css@1.0.0`) and creates a GitHub Release with the changelog, a Syft SBOM and the tarballs' SHA-256s. The owner gets an ntfy notification either way. Pre-releases go out under the `next` dist-tag (`npx changeset pre enter next`).
+Every pull request that changes `packages/` adds a changeset (`npx changeset`; see [.changeset/README.md](.changeset/README.md)). Merging to `main` opens or updates the **Version packages** pull request; merging that runs every gate on the built packages, publishes the three tarballs it tested to GitHub Packages, pushes one tag per package (`@tanksterai/css@1.0.0`) and creates a GitHub Release with the changelog, a Syft SBOM and the tarballs' SHA-256s. The owner gets an ntfy notification either way. If a release stops part-way, run the **release** workflow again on `main`: a version counts as released only once its tag and GitHub Release both exist, and each step skips what is already done (a tarball already on the registry must have the tested integrity, and an existing tag must point at the same commit). Pre-releases go out under the `next` dist-tag (`npx changeset pre enter next`).
 
 Until the Actions minutes reset, every job runs on the Google Cloud Build fallback runners (`runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}`).
 
