@@ -96,7 +96,7 @@ describe("release.yml", () => {
   })
 
   test("every job that versions, publishes, tags or releases runs only on main", () => {
-    for (const name of ["version", "version-pr", "gates", "sbom", "publish", "release"]) {
+    for (const name of ["version", "version-pr", "gates", "gates-status", "sbom", "record", "publish", "release"]) {
       // The job's `if:`, on one line or folded over several.
       const condition = /\n {4}if: (>-\n(?: {6}[^\n]*\n)+|[^\n]*\n)/.exec(all[name])?.[1] ?? ""
       expect(condition, name).toContain("&& github.ref == 'refs/heads/main'")
@@ -188,8 +188,10 @@ case "$1" in
 esac`
 
   /**
-   * A fake gh for Releases in $FAKE_GH: `exists`, `draft` (true/false) and `assets` (names) are the
-   * Release; `error` makes view fail; `drop` makes uploads go missing; `log` records every call.
+   * A fake gh in $FAKE_GH. Releases: `exists`, `draft` (true/false), `assets` (names) and `recorded`
+   * (the uploaded SHA256SUMS) are the Release; `error` makes view fail; `drop` makes uploads go missing.
+   * Commit statuses: `gates` is the release/gates state; `status-error` makes reading them fail;
+   * `statuses` records each one set. `log` records every call.
    */
   const GH = `st="$FAKE_GH"
 echo "gh $*" >> "$st/log"
@@ -203,8 +205,27 @@ case "$1 $2" in
       *"--json url"*) echo "https://example.invalid/release" ;;
     esac ;;
   "release create") touch "$st/exists"; echo true > "$st/draft" ;;
-  "release upload") [ -f "$st/drop" ] || for f in "\${@:7}"; do basename "$f" >> "$st/assets"; done ;;
+  "release upload")
+    [ -f "$st/drop" ] && exit 0
+    shift 3
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --repo) shift ;;
+        --clobber) ;;
+        *) basename "$1" >> "$st/assets"; [ "$(basename "$1")" = SHA256SUMS ] && cp "$1" "$st/recorded" ;;
+      esac
+      shift
+    done ;;
+  "release download")
+    [ -f "$st/recorded" ] || { echo "no assets match the file pattern" >&2; exit 1; }
+    out=""; while [ $# -gt 0 ]; do [ "$1" = --output ] && out="$2"; shift; done
+    cp "$st/recorded" "$out" ;;
   "release edit") case "$*" in *--draft=false*) echo false > "$st/draft" ;; esac ;;
+  api*)
+    case "$*" in
+      *"/statuses/"*) echo "$*" >> "$st/statuses" ;;
+      *"/statuses "*) [ -f "$st/status-error" ] && { echo "HTTP 502" >&2; exit 1; }; cat "$st/gates" 2>/dev/null || echo "" ;;
+    esac ;;
 esac`
 
   /** A working directory with fake npm, gh and sleep first on PATH, and their state directories. */
@@ -245,6 +266,10 @@ esac`
       const actions = [...all[job].matchAll(/uses: ([\w/-]+)@/g)].map((m) => m[1])
       expect(new Set(actions), job).toEqual(new Set(["actions/checkout", "actions/setup-node", "actions/download-artifact"]))
     }
+    expect([...all.record.matchAll(/uses: ([\w/-]+)@/g)].map((m) => m[1])).toEqual(["actions/download-artifact"])
+    expect(all["gates-status"]).not.toMatch(/\n\s+- uses:/)
+    expect(all["gates-status"]).toMatch(/permissions:\n {6}statuses: write\n(?! {6}\w)/)
+    expect(all.record).toMatch(/permissions:\n {6}contents: write\n(?! {6}\w)/)
     // Publishing and releasing are separate jobs, each with only the write it needs.
     expect(all.publish).toMatch(/permissions:\n {6}contents: read\n {6}packages: write\n(?! {6}\w)/)
     expect(all.release).toMatch(/permissions:\n {6}contents: write\n {6}packages: read\n(?! {6}\w)/)
@@ -265,9 +290,13 @@ esac`
       version?: string
       pending?: boolean
       published?: string[]
-      tags?: "version" | "later" | "split"
+      tags?: "version" | "later" | "split" | "side" | "start"
       release?: "complete" | "draft" | "no-sbom" | "error"
       down?: boolean
+      merge?: boolean
+      gates?: "failure" | "success"
+      statusError?: boolean
+      retry?: boolean
     }
     /** A repository whose second commit sets the version and whose third changes something else. */
     function plan(o: Setup) {
@@ -284,20 +313,39 @@ esac`
           writeFileSync(path.join(dir, "packages", name, "package.json"), `{\n  "name": "@tanksterai/${name}",\n  "version": "${v}"\n}\n`)
         }
       }
-      git(dir, "init", "-q")
+      git(dir, "init", "-q", "-b", "main")
       writeFileSync(path.join(dir, ".gitignore"), ".bin/\nregistry/\ngh/\nout\nsummary\n*.err\n")
       mkdirSync(path.join(dir, ".changeset"))
       writeFileSync(path.join(dir, ".changeset/README.md"), "")
       versions("0.0.0")
-      commit("start")
-      versions(version)
-      const versionCommit = commit("version packages")
+      const start = commit("start")
+      let versionCommit: string
+      if (o.merge) {
+        // The version lands through a merge commit, not a squash.
+        git(dir, "checkout", "-q", "-b", "changeset-release/main")
+        versions(version)
+        commit("version packages")
+        git(dir, "checkout", "-q", "main")
+        writeFileSync(path.join(dir, "other"), "meanwhile")
+        commit("meanwhile on main")
+        git(dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "merge", "-q", "--no-ff", "-m", "Merge the Version packages PR", "changeset-release/main")
+        versionCommit = git(dir, "rev-parse", "HEAD")
+      } else {
+        versions(version)
+        versionCommit = commit("version packages")
+      }
       writeFileSync(path.join(dir, "README.md"), "later")
       if (o.pending) writeFileSync(path.join(dir, ".changeset/next.md"), "---\n---\n")
       const later = commit("later")
+      // A commit on a branch that never reached main, carrying the version.
+      git(dir, "checkout", "-q", "-b", "unreviewed")
+      writeFileSync(path.join(dir, "README.md"), "unreviewed")
+      const side = commit("unreviewed")
+      git(dir, "checkout", "-q", "main")
+      const at = { version: versionCommit, later, side, start } as Record<string, string>
       for (const name of NAMES) {
-        if (o.tags === "version" || (o.tags === "split" && name !== "react")) git(dir, "tag", `@tanksterai/${name}@${version}`, versionCommit)
-        if (o.tags === "later" || (o.tags === "split" && name === "react")) git(dir, "tag", `@tanksterai/${name}@${version}`, later)
+        if (o.tags === "split") git(dir, "tag", `@tanksterai/${name}@${version}`, name === "react" ? later : versionCommit)
+        else if (o.tags) git(dir, "tag", `@tanksterai/${name}@${version}`, at[o.tags])
       }
       writeFileSync(path.join(dir, "README.md"), "pushed")
       const pushed = commit("pushed")
@@ -311,8 +359,17 @@ esac`
         const assets = ["SHA256SUMS", ...NAMES.map((n) => tarball(n, version)), `tankster-ui-${version}.spdx.json`]
         writeFileSync(path.join(gh, "assets"), assets.filter((a) => o.release !== "no-sbom" || !a.endsWith(".spdx.json")).join("\n") + "\n")
       }
+      if (o.gates) writeFileSync(path.join(gh, "gates"), `${o.gates}\n`)
+      if (o.statusError) writeFileSync(path.join(gh, "status-error"), "")
       const out = path.join(dir, "out")
-      const r = run(decide, dir, { ...env, GITHUB_SHA: pushed, GITHUB_REPOSITORY: "o/r", GITHUB_OUTPUT: out, GITHUB_STEP_SUMMARY: path.join(dir, "summary") })
+      const r = run(decide, dir, {
+        ...env,
+        GITHUB_SHA: pushed,
+        GITHUB_REPOSITORY: "o/r",
+        GITHUB_OUTPUT: out,
+        GITHUB_STEP_SUMMARY: path.join(dir, "summary"),
+        RETRY_GATES: o.retry ? "true" : "",
+      })
       if (r.code !== 0) return { mode: `exit ${r.code}`, sha: "", versionCommit, later, out: r.out }
       const text = readFileSync(out, "utf8")
       return { mode: /mode=(\w+)/.exec(text)![1], sha: /sha=(\w+)/.exec(text)![1], versionCommit, later, out: r.out }
@@ -321,7 +378,7 @@ esac`
 
     test("publishes the commit that set the version, not the pushed one, until all three are on the registry", () => {
       const none = plan({})
-      expect(none.mode).toBe("publish")
+      expect(none.mode, none.out).toBe("publish")
       expect(none.sha).toBe(none.versionCommit)
       expect(plan({ published: ["tokens"] }).mode).toBe("publish")
     })
@@ -345,6 +402,34 @@ esac`
       const split = plan({ published: ALL, tags: "split" })
       expect(split.mode).toBe("exit 1")
       expect(split.out).toContain("point at different commits")
+    })
+
+    test("refuses a release commit that is not on main, or that does not carry the version", () => {
+      const side = plan({ published: ALL, tags: "side" })
+      expect(side.mode).toBe("exit 1")
+      expect(side.out).toContain("is not on main")
+      const start = plan({ published: ALL, tags: "start" })
+      expect(start.mode).toBe("exit 1")
+      expect(start.out).toContain("has @tanksterai/tokens 0.0.0, not 1.0.0")
+    })
+
+    test("takes the merge commit as the release commit when the version came in through a merge", () => {
+      const merged = plan({ merge: true })
+      expect(merged.mode).toBe("publish")
+      expect(merged.sha).toBe(merged.versionCommit)
+    })
+
+    test("skips a release commit whose gates already failed, without notifying again, unless retried", () => {
+      const blocked = plan({ gates: "failure" })
+      expect(blocked.mode).toBe("blocked")
+      expect(blocked.out).toContain("failed its gates in an earlier run")
+      expect(plan({ gates: "failure", retry: true }).mode).toBe("publish")
+      expect(plan({ gates: "success" }).mode).toBe("publish")
+      // Finish mode needs no gates, so a failed status there does not block it.
+      expect(plan({ gates: "failure", published: ALL }).mode).toBe("finish")
+      expect(plan({ statusError: true }).mode).toBe("exit 1")
+      const notify = /\n {4}if: ([^\n]*)\n/.exec(all.notify)![1]
+      expect(notify).not.toContain("blocked")
     })
 
     test("versions with pending changesets, does nothing at 0.0.0, and fails when GitHub cannot be asked", () => {
@@ -435,6 +520,64 @@ esac`
     })
   })
 
+  describe("record", () => {
+    const record = script(step(all.record, "Record the tested SHA256SUMS"))
+    const env = (base: Record<string, string>, sums: string) => ({
+      ...base,
+      VERSION,
+      RELEASE_SHA: "a".repeat(40),
+      GITHUB_REPOSITORY: "o/r",
+      RUN_URL: "https://example.invalid/run",
+      SUMS_SHA256: sums,
+    })
+
+    test("records the tested SHA256SUMS on a new draft Release on the release commit, before anything is published", () => {
+      const { dir, env: base } = workdir()
+      const sums = packed(dir)
+      const r = run(record, dir, env(base, sums))
+      expect(r.code, r.out).toBe(0)
+      const create = log(path.join(dir, "gh/log")).find((l) => l.startsWith("gh release create"))!
+      expect(create).toContain(`--draft --target ${"a".repeat(40)}`)
+      expect(readFileSync(path.join(dir, "gh/recorded"))).toEqual(readFileSync(path.join(dir, "release-assets/SHA256SUMS")))
+      expect(all.publish).toMatch(/needs: \[plan, gates, sbom, record\]/)
+    })
+
+    test("accepts the same checksums already recorded, and refuses different ones", () => {
+      const { dir, env: base } = workdir()
+      const sums = packed(dir)
+      writeFileSync(path.join(dir, "gh/exists"), "")
+      writeFileSync(path.join(dir, "gh/draft"), "true\n")
+      writeFileSync(path.join(dir, "gh/recorded"), readFileSync(path.join(dir, "release-assets/SHA256SUMS")))
+      const same = run(record, dir, env(base, sums))
+      expect(same.code, same.out).toBe(0)
+      expect(log(path.join(dir, "gh/log")).some((l) => l.startsWith("gh release upload"))).toBe(false)
+      writeFileSync(path.join(dir, "gh/recorded"), "0000  tanksterai-css-1.0.0.tgz\n")
+      const other = run(record, dir, env(base, sums))
+      expect(other.code).toBe(1)
+      expect(other.out).toContain("records other tested tarballs")
+    })
+
+    test("records nothing when the artifact is not the one the gates job output", () => {
+      const { dir, env: base } = workdir()
+      packed(dir)
+      expect(run(record, dir, env(base, "0".repeat(64))).code).not.toBe(0)
+      expect(log(path.join(dir, "gh/log"))).toEqual([])
+    })
+  })
+
+  describe("gates-status", () => {
+    const status = script(step(all["gates-status"], "Commit status release/gates"))
+    test.each(["failure", "success"])("sets release/gates to %s on the release commit", (result) => {
+      const { dir, env } = workdir()
+      const r = run(status, dir, { ...env, GATES: result, RELEASE_SHA: "a".repeat(40), GITHUB_REPOSITORY: "o/r", RUN_URL: "https://example.invalid/run" })
+      expect(r.code, r.out).toBe(0)
+      const set = readFileSync(path.join(dir, "gh/statuses"), "utf8")
+      expect(set).toContain(`repos/o/r/statuses/${"a".repeat(40)}`)
+      expect(set).toContain(`state=${result}`)
+      expect(set).toContain("context=release/gates")
+    })
+  })
+
   describe("release", () => {
     const fetch = script(step(all.release, "The published tarballs, from the registry"))
     const tagging = script(step(all.release, "Tag each package"))
@@ -451,14 +594,33 @@ esac`
       const integrity = JSON.parse(readFileSync(path.join(dir, "release-assets/integrity.json"), "utf8"))
       expect(integrity[`@tanksterai/css@${VERSION}`]).toMatch(/^sha512-/)
       expect(run(fetch, dir, { ...env, VERSION, MODE: "publish", SUMS_SHA256: "0".repeat(64) }).code).toBe(1)
-      // In finish mode there is no gates job to compare with.
-      expect(run(fetch, dir, { ...env, VERSION, MODE: "finish", SUMS_SHA256: "" }).code).toBe(0)
+    })
+
+    test("in finish mode, releases the registry's tarballs only if they reproduce the recorded SHA256SUMS", () => {
+      const { dir, env } = workdir()
+      packed(dir)
+      const recorded = readFileSync(path.join(dir, "release-assets", "SHA256SUMS"))
+      for (const name of NAMES) onRegistry(dir, name)
+      rmTarballs(dir)
+      const finish = { ...env, VERSION, MODE: "finish", SUMS_SHA256: "", GITHUB_REPOSITORY: "o/r" }
+      // Nothing recorded: published by other means, never released as tested.
+      const none = run(fetch, dir, finish)
+      expect(none.code).toBe(1)
+      expect(none.out).toContain("No tested SHA256SUMS is recorded")
+      // Recorded by the publishing run.
+      writeFileSync(path.join(dir, "gh", "recorded"), recorded)
+      expect(run(fetch, dir, finish).code).toBe(0)
+      // Recorded, but for other tarballs.
+      writeFileSync(path.join(dir, "gh", "recorded"), "0000  tanksterai-css-1.0.0.tgz\n")
+      const other = run(fetch, dir, finish)
+      expect(other.code).toBe(1)
+      expect(other.out).toContain("are not the ones the publishing run tested")
     })
 
     test("fails when a downloaded tarball does not match the registry's integrity", () => {
       const { dir, env } = workdir()
       for (const name of NAMES) onRegistry(dir, name, VERSION, name === "react")
-      const r = run(fetch, dir, { ...env, VERSION, MODE: "finish", SUMS_SHA256: "" })
+      const r = run(fetch, dir, { ...env, VERSION, MODE: "finish", SUMS_SHA256: "", GITHUB_REPOSITORY: "o/r" })
       expect(r.code).toBe(1)
       expect(r.out).toContain("does not match the registry's integrity")
     })
@@ -547,6 +709,18 @@ esac`
       expect(calls(dir).some((l) => l.startsWith("gh release create"))).toBe(false)
       expect(state(dir, "draft")).toBe("false")
       expect(state(dir, "assets").split("\n")).toContain(tarball("react"))
+    })
+
+    test("leaves a published Release that has every asset exactly as it is (only the tags were missing)", () => {
+      const { dir, env } = ready()
+      writeFileSync(path.join(dir, "gh/exists"), "")
+      writeFileSync(path.join(dir, "gh/draft"), "false\n")
+      writeFileSync(path.join(dir, "gh/assets"), ["SHA256SUMS", `tankster-ui-${VERSION}.spdx.json`, ...NAMES.map((n) => tarball(n))].join("\n") + "\n")
+      const r = run(releasing, dir, env)
+      expect(r.code, r.out).toBe(0)
+      expect(r.out).toContain("already published with every asset")
+      expect(calls(dir).filter((l) => /^gh release (create|upload|edit)/.test(l))).toEqual([])
+      expect(readFileSync(path.join(dir, "out"), "utf8")).toContain("url=https://example.invalid/release")
     })
 
     test("leaves the Release a draft when an upload is missing afterwards", () => {
