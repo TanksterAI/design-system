@@ -74,6 +74,14 @@ describe("release.yml", () => {
     expect(all["version-pr"]).toMatch(/contents: write/)
     expect(all["version-pr"]).not.toMatch(/\bnpm\b|\bnpx\b|\bnode\b/)
   })
+
+  test("the versioning job checks out the full history, which changeset version needs without credentials", () => {
+    // In a shallow clone, changeset version runs `git fetch --deepen` to find the commits that added
+    // the changesets, and the job keeps no credentials: the first release failed exactly so.
+    const [checkout] = steps(all.version).filter((s) => /actions\/checkout@/.test(s))
+    expect(checkout).toMatch(/\n {10}persist-credentials: false(\n|$)/)
+    expect(checkout).toMatch(/\n {10}fetch-depth: 0(\n|$)/)
+  })
 })
 
 describe("the commit-back workflows never push to main or the Version packages branch", () => {
