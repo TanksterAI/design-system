@@ -1,5 +1,6 @@
-# Temporary: finds which draft Releases and tags GITHUB_TOKEN may create. Creates drafts (a draft makes
-# no tag) and probe-* tags only, and deletes everything it made. Removed before this branch is reviewed.
+# Temporary: runs the release workflow's gh release commands on a scoped tag outside the protected
+# pattern (@probe/...), at this run's own commit, and deletes the Release and the tag afterwards.
+# Removed before this branch is reviewed.
 name: probe-release
 
 on:
@@ -12,56 +13,55 @@ permissions:
 jobs:
   probe:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 3
+    timeout-minutes: 4
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
-      - name: Create and delete drafts and tags
+      - name: gh release on scoped tags
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -u
           n="$GITHUB_RUN_ID"
-          r="repos/${GITHUB_REPOSITORY}"
-          try() {
-            local label="$1" tag="$2" target="$3"
-            if id=$(gh api -X POST "$r/releases" -f tag_name="$tag" -F draft=true -f target_commitish="$target" -f name=probe --jq .id 2>err); then
-              echo "PASS release ${label} (${target})"
-              gh api -X DELETE "$r/releases/${id}" >/dev/null
-            else
-              echo "FAIL release ${label} (${target}): $(cat err)"
-            fi
-          }
-          dangling() { gh api -X POST "$r/git/commits" -f message="probe $1" -f tree="$(git rev-parse "$1^{tree}")" -f 'parents[]'="$(git rev-parse "$1")" --jq .sha; }
-          main=$(git rev-parse origin/main)
-          release=c3144b04793794510c9de798e6f935fb8353d7e2
-          parent=$(git rev-parse HEAD~1)
-          echo "head=$GITHUB_SHA parent=$parent main=$main"
-          git diff --stat "$parent" HEAD
-          try control-head "probe-a-$n" "$GITHUB_SHA"
-          try parent-same-workflows-as-head "probe-b-$n" "$parent"
-          try dangling-on-head "probe-c-$n" "$(dangling HEAD)"
-          try dangling-on-main "probe-d-$n" "$(dangling "$main")"
-          try dangling-on-release "probe-e-$n" "$(dangling "$release")"
-          try release-commit "probe-f-$n" "$release"
+          R="$GITHUB_REPOSITORY"
+          gh --version | head -n 1
+          step() { local label="$1"; shift; if out=$("$@" 2>&1); then echo "PASS ${label}"; [ -n "$out" ] && sed 's/^/  /' <<<"$out"; else echo "FAIL ${label}:"; sed 's/^/  /' <<<"$out"; fi; }
+          echo "== immutable releases"
+          immutable=$(gh api "repos/$R/immutable-releases" --jq .enabled 2>&1 || true); echo "  $immutable"
+          mkdir -p a; echo "sums $n" > a/SHA256SUMS; echo "{}" > a/notes.md; echo x > a/extra.tgz
+          # As the record job does today: a draft for a tag that does not exist yet.
+          d="@probe/draft@0.0.$n"
+          step "view missing" gh release view "$d" --repo "$R" --json isDraft
+          step "create draft, no tag" gh release create "$d" --repo "$R" --draft --title probe --notes probe
+          step "view draft" gh release view "$d" --repo "$R" --json isDraft,assets --jq '(.isDraft | tostring), .assets[].name'
+          step "upload to draft" gh release upload "$d" --repo "$R" a/SHA256SUMS
+          step "download from draft" gh release download "$d" --repo "$R" --pattern SHA256SUMS --output got-draft
+          cmp a/SHA256SUMS got-draft && echo "  same bytes"
+          step "delete draft" gh release delete "$d" --repo "$R" --yes
+          # As the tag and Release steps do: an annotated tag, then a draft on it, then publish.
+          t="@probe/css@0.0.$n"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           gh auth setup-git
-          for pair in "release:$release" "parent:$parent" "head:$GITHUB_SHA"; do
-            label="${pair%%:*}"; sha="${pair#*:}"; tag="probe-tag-${label}-$n"
-            git tag -a "$tag" -m "$tag" "$sha"
-            if git push origin "refs/tags/$tag" 2>err; then
-              echo "PASS tag push ${label} (${sha})"
-              git push origin --delete "refs/tags/$tag" 2>/dev/null && echo "  deleted $tag"
-            else
-              echo "FAIL tag push ${label} (${sha}):"; sed 's/^/  /' err
-            fi
-          done
+          git tag -a "$t" -m "$t" HEAD
+          step "push tag" git push --atomic origin "refs/tags/$t"
+          step "create draft on tag" gh release create "$t" --repo "$R" --verify-tag --draft --prerelease=false --title probe --notes-file a/notes.md
+          step "upload clobber" gh release upload "$t" --repo "$R" --clobber a/SHA256SUMS a/extra.tgz
+          step "assets" gh release view "$t" --repo "$R" --json assets --jq '.assets[].name'
+          if [ "$immutable" = true ]; then
+            echo "SKIP publish: immutable releases are on, so a published probe could not be cleaned up"
+          else
+            step "publish" gh release edit "$t" --repo "$R" --draft=false --prerelease=false --title probe --notes-file a/notes.md
+            step "view published" gh release view "$t" --repo "$R" --json isDraft,assets --jq '(.isDraft | tostring), .assets[].name'
+            step "url" gh release view "$t" --repo "$R" --json url --jq .url
+            step "download published" gh release download "$t" --repo "$R" --pattern SHA256SUMS --output got-pub
+          fi
+          step "delete release and tag" gh release delete "$t" --repo "$R" --yes --cleanup-tag
+          git ls-remote --tags origin "refs/tags/@probe/*" | sed 's/^/  left: /'
           echo "== leftovers"
-          gh api "$r/releases" --jq '.[] | select(.name == "probe") | .id' | while read -r id; do gh api -X DELETE "$r/releases/${id}" && echo "deleted release ${id}"; done
-          gh api "$r/tags" --jq '.[].name'
+          gh api "repos/$R/releases" --jq '.[] | select(.name == "probe") | .id' | while read -r id; do gh api -X DELETE "repos/$R/releases/${id}" && echo "deleted release ${id}"; done
+          git ls-remote --tags origin | sed 's/^/  tag: /'
