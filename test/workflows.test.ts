@@ -167,8 +167,8 @@ describe("release.yml releases one commit, safely, and finishes a partial releas
   /**
    * A fake GitHub Packages (npm view, publish and pack) in $FAKE_REGISTRY: a file per published version
    * holding its integrity, and its tarball. `down` makes every call fail; `lag` makes a publish not
-   * show up; `log` records each publish with its dist-tag. Like npm, publish takes a tarball only by a
-   * path starting ./, ../, / or ~/: npm reads "release-assets/x.tgz" as a GitHub repository and fails.
+   * show up; `log` records each publish with its dist-tag. Like npm, publish reads a path of exactly two
+   * parts ("release-assets/x.tgz") as a GitHub repository (owner/repo) and fails; ./ makes it a file.
    */
   const NPM = `reg="$FAKE_REGISTRY"
 key() { echo "$1" | tr '/@' '__'; }
@@ -178,8 +178,10 @@ case "$1" in
     [ -f "$reg/$(key "$2")" ] && { cat "$reg/$(key "$2")"; exit 0; }
     echo "npm error code E404" >&2; exit 1 ;;
   publish)
-    # Like npm-package-arg: only ./, ../, / or ~/ make a path a file; "dir/file.tgz" is a GitHub repository.
-    case "$2" in ./*|../*|/*|"~/"*) ;; *) echo "npm error command git --no-replace-objects ls-remote ssh://git@github.com/$2.git" >&2; exit 128 ;; esac
+    # As hosted-git-info's GitHub shorthand: one slash, not first, no leading . or @, no colon.
+    if [[ $2 == */* && $2 != */*/* && $2 != [/.@]* && $2 != *:* ]]; then
+      echo "npm error command git --no-replace-objects ls-remote ssh://git@github.com/$2.git" >&2; exit 128
+    fi
     base=$(basename "$2"); [[ $base =~ ^tanksterai-(tokens|css|react)-(.+)\\.tgz$ ]]
     echo "publish $base $3 $4" >> "$reg/log"
     [ -f "$reg/lag" ] && exit 0
@@ -1005,16 +1007,26 @@ esac`
       expect(outputs(path.join(work, "out-again")).mode).toBe("none")
     }, 30_000)
 
-    test("finishes a version tagged on a commit whose workflow files are no longer main's", () => {
-      // GitHub refuses only new refs there; Release operations on the existing tag were probed and
-      // accepted (draft --verify-tag, upload, --clobber, download, --draft=false, delete).
+    /**
+     * Runs the chain on a version tagged on a commit whose workflow files are no longer main's.
+     * GitHub refuses only new refs there; Release operations on the existing tag were probed and
+     * accepted (draft --verify-tag, upload, --clobber, download, --draft=false, delete). With `draft`,
+     * an earlier run already recorded these tested SHA256SUMS on a draft Release and published nothing.
+     */
+    function finishTagged(o: { draft?: boolean } = {}) {
       const { work, base, versionCommit, gh } = main({ tagged: true })
-      const p = run(decide, work, { ...base, GITHUB_OUTPUT: path.join(work, "out-plan") })
-      expect(p.code, p.out).toBe(0)
-      expect(outputs(path.join(work, "out-plan"))).toMatchObject({ mode: "publish", sha: versionCommit })
       const job = { ...base, VERSION, RELEASE_SHA: versionCommit }
       mkdirSync(path.join(work, "release-assets"))
       const sums = packed(work)
+      if (o.draft) {
+        writeFileSync(path.join(gh, "exists"), "")
+        writeFileSync(path.join(gh, "draft"), "true\n")
+        writeFileSync(path.join(gh, "assets"), "SHA256SUMS\n")
+        writeFileSync(path.join(gh, "recorded"), readFileSync(path.join(work, "release-assets", "SHA256SUMS")))
+      }
+      const p = run(decide, work, { ...base, GITHUB_OUTPUT: path.join(work, "out-plan") })
+      expect(p.code, p.out).toBe(0)
+      expect(outputs(path.join(work, "out-plan"))).toMatchObject({ mode: "publish", sha: versionCommit })
       for (const name of ["Tag each package", "Record the tested SHA256SUMS"]) {
         const r = run(script(step(all.record, name)), work, { ...job, SUMS_SHA256: sums })
         expect(r.code, `${name}\n${r.out}`).toBe(0)
@@ -1036,6 +1048,20 @@ esac`
       const again = run(decide, work, { ...base, GITHUB_OUTPUT: path.join(work, "out-again") })
       expect(again.code, again.out).toBe(0)
       expect(outputs(path.join(work, "out-again")).mode).toBe("none")
+      return { gh }
+    }
+
+    test("finishes a version tagged on a commit whose workflow files are no longer main's", () => {
+      finishTagged()
+    }, 30_000)
+
+    test("finishes 1.0.0 as its first publish left it: tagged, a draft holding the tested SHA256SUMS, nothing published", () => {
+      const { gh } = finishTagged({ draft: true })
+      const calls = log(path.join(gh, "log"))
+      // The draft is reused, never created again, and only the release job uploads to it.
+      expect(calls.filter((l) => l.startsWith("gh release create"))).toEqual([])
+      expect(calls.filter((l) => l.startsWith("gh release upload"))).toHaveLength(1)
+      expect(readFileSync(path.join(gh, "assets"), "utf8")).toContain(`tankster-ui-${VERSION}.spdx.json`)
     }, 30_000)
 
     test("the first run's release commit (the version commit, before a workflow change) is refused, as GitHub refused it", () => {
