@@ -137,9 +137,13 @@ describe("release notes", async () => {
     // 1.0.0's notes said "not checked" for every package: release.yml keys integrity.json by spec.
     const text = notes("1.0.0", "abc  tanksterai-css-1.0.0.tgz\n", { "@tanksterai/css@1.0.0": "sha512-xyz", "@tanksterai/css@0.9.0": "sha512-old" })
     expect(text).toContain("| `@tanksterai/css@1.0.0` | `tanksterai-css-1.0.0.tgz` | `abc` | `sha512-xyz` |")
+    // The release job's step that writes integrity.json, and only that step: the key is the spec.
     const release = readFileSync(path.join(ROOT, ".github/workflows/release.yml"), "utf8")
-    expect(release).toContain('spec="@tanksterai/${name}@${VERSION}"')
-    expect(release).toMatch(/node -e '[^']*release-assets\/integrity\.json[^']*' "\$spec" "\$remote"/)
+    const start = release.indexOf("- name: The published tarballs, from the registry")
+    expect(start).toBeGreaterThan(0)
+    const step = release.slice(start, release.indexOf("- name:", start + 1))
+    expect(step).toContain('spec="@tanksterai/${name}@${VERSION}"')
+    expect(step).toMatch(/node -e '[^']*release-assets\/integrity\.json[^']*j\[process\.argv\[1\]\]=process\.argv\[2\][^']*' "\$spec" "\$remote"/)
   })
   test("the Version packages pull request says what merging it releases, with the changelog", async () => {
     const { versionPrBody } = await import("../scripts/release-notes.mjs")
