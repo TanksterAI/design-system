@@ -25,14 +25,14 @@
       "groupName": "storybook"
     },
     {
-      "description": "Vitest, its browser provider and Playwright move together. groupSlug as well as groupName: the org presets set groupSlug, which names the branch, so without it these would still split across the non-major branches.",
+      "description": "Vitest, its browser provider and Playwright move together, in one branch (renovate/vitest) with the Playwright container image below. Never automerged: a playwright bump without the matching image fails the browser jobs, so the pair is merged by hand.",
       "matchPackageNames": [
         "vitest",
         "@vitest/**",
         "playwright"
       ],
       "groupName": "vitest",
-      "groupSlug": "vitest"
+      "automerge": false
     },
     {
       "description": "Tailwind CSS and its Vite plugin release together.",
@@ -73,7 +73,7 @@
       "automerge": false
     },
     {
-      "description": "The Playwright container image in the workflows must match the playwright package, or screenshots stop matching their baselines. It shares the vitest group's branch (groupSlug), so both bump in one pull request, never automerged. Pinned by digest as well as tag: Renovate adds and updates the digest.",
+      "description": "The Playwright container image in the workflows must match the playwright package, or screenshots stop matching their baselines. It shares the vitest group's branch. mcr.microsoft.com gives Renovate no release dates, so the presets' 3-day minimumReleaseAge would hold every new tag forever under the default timestamp-required behaviour; timestamp-optional lets it through. Pinned by digest as well as tag: Renovate adds and updates the digest.",
       "matchDatasources": [
         "docker"
       ],
@@ -81,9 +81,9 @@
         "mcr.microsoft.com/playwright"
       ],
       "groupName": "vitest",
-      "groupSlug": "vitest",
       "automerge": false,
-      "pinDigests": true
+      "pinDigests": true,
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
     }
   ]
 }
