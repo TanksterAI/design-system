@@ -17,6 +17,14 @@
       "allowedVersions": "<99"
     },
     {
+      "description": "Published packages: peer ranges and engines are part of the public contract, so Renovate only widens them when a new version falls outside (the presets' rangeStrategy bump would narrow ^19.0.0 to ^19.3.1 and >=22 to >=22.23.4, turning away consumers). Narrowing is a hand-made, changeset-backed decision.",
+      "matchDepTypes": [
+        "peerDependencies",
+        "engines"
+      ],
+      "rangeStrategy": "widen"
+    },
+    {
       "description": "Storybook and its addons release together and must stay on one version.",
       "matchPackageNames": [
         "storybook",
@@ -25,13 +33,14 @@
       "groupName": "storybook"
     },
     {
-      "description": "Vitest, its browser provider and Playwright move together.",
+      "description": "Vitest, its browser provider and Playwright move together, in one branch (renovate/vitest) with the Playwright container image below. Never automerged: a playwright bump without the matching image fails the browser jobs, so the pair is merged by hand.",
       "matchPackageNames": [
         "vitest",
         "@vitest/**",
         "playwright"
       ],
-      "groupName": "vitest"
+      "groupName": "vitest",
+      "automerge": false
     },
     {
       "description": "Tailwind CSS and its Vite plugin release together.",
@@ -72,7 +81,7 @@
       "automerge": false
     },
     {
-      "description": "The Playwright container image in the workflows must match the playwright package, or screenshots stop matching their baselines. Pinned by digest as well as tag: Renovate adds and updates the digest.",
+      "description": "The Playwright container image in the workflows must match the playwright package, or screenshots stop matching their baselines. It shares the vitest group's branch. mcr.microsoft.com gives Renovate no release dates, so the presets' 3-day minimumReleaseAge would hold every new tag forever under the default timestamp-required behaviour; timestamp-optional lets it through. Pinned by digest as well as tag: Renovate adds and updates the digest.",
       "matchDatasources": [
         "docker"
       ],
@@ -81,7 +90,8 @@
       ],
       "groupName": "vitest",
       "automerge": false,
-      "pinDigests": true
+      "pinDigests": true,
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
     }
   ]
 }
