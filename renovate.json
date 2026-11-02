@@ -17,6 +17,14 @@
       "allowedVersions": "<99"
     },
     {
+      "description": "Published packages: peer ranges and engines are part of the public contract, so Renovate only widens them when a new version falls outside (the presets' rangeStrategy bump would narrow ^19.0.0 to ^19.3.1 and >=22 to >=22.23.4, turning away consumers). Narrowing is a hand-made, changeset-backed decision.",
+      "matchDepTypes": [
+        "peerDependencies",
+        "engines"
+      ],
+      "rangeStrategy": "widen"
+    },
+    {
       "description": "Storybook and its addons release together and must stay on one version.",
       "matchPackageNames": [
         "storybook",
