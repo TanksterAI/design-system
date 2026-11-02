@@ -175,6 +175,21 @@ describe("release notes", async () => {
     const both = changes("1.0.1", { ...changelogs, "@tanksterai/tokens": "## 1.0.1\n\n### Patch Changes\n\n- tokens fix\n" })
     expect(both.indexOf("### @tanksterai/tokens")).toBeLessThan(both.indexOf("### @tanksterai/react"))
     expect(both).toContain("#### Patch Changes\n\n- tokens fix")
+    // A changeset naming several packages is written into each of their changelogs: show it once, under
+    // the first package, and drop a heading it leaves empty (1.0.0's notes repeated "First release").
+    const first = "- 5019045: First release of all three.\n\n  A second paragraph."
+    const shared = changes("1.0.0", {
+      "@tanksterai/tokens": `## 1.0.0\n\n### Major Changes\n\n${first}\n`,
+      "@tanksterai/css": `## 1.0.0\n\n### Major Changes\n\n${first}\n\n### Patch Changes\n\n- Updated dependencies [5019045]\n  - @tanksterai/tokens@1.0.0\n`,
+      "@tanksterai/react": `## 1.0.0\n\n### Major Changes\n\n${first}\n`,
+    })
+    expect(shared).toBe(
+      `### @tanksterai/tokens\n\n#### Major Changes\n\n${first}\n\n### @tanksterai/css\n\n#### Patch Changes\n\n- Updated dependencies [5019045]\n  - @tanksterai/tokens@1.0.0`,
+    )
+    // The real layout survives: entries back to back, a blank line after each heading.
+    expect(changes("1.0.1", { ...changelogs, "@tanksterai/react": "## 1.0.1\n\n### Patch Changes\n\n- a\n- b\n\n### Minor Changes\n\n- c\n" })).toBe(
+      "### @tanksterai/react\n\n#### Patch Changes\n\n- a\n- b\n\n#### Minor Changes\n\n- c",
+    )
     // None: the fallback.
     expect(notes("1.0.1", "", {}, { "@tanksterai/tokens": "", "@tanksterai/css": "", "@tanksterai/react": "" })).toContain("_No changelog entry._")
   })

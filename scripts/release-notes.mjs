@@ -40,19 +40,61 @@ const NOTHING = "No changes in this release."
  * @returns {string} Markdown, or "" when no package has an entry
  */
 export function changes(version, changelogs) {
+  const seen = new Set()
   return PACKAGES.map((name) => {
     let text = changelogs?.[name]
     if (text === undefined) {
       const file = path.join(ROOT, "packages", name.split("/")[1], "CHANGELOG.md")
       text = existsSync(file) ? readFileSync(file, "utf8") : ""
     }
-    const body = section(text, version)
+    const body = unseen(section(text, version), seen)
     if (!body || body === NOTHING) return ""
     // A section's own headings (### Patch Changes) sit one level under the package's heading.
     return `### ${name}\n\n${body.replace(/^(#{3,5}) /gm, "#$1 ")}`
   })
     .filter(Boolean)
     .join("\n\n")
+}
+
+/**
+ * A changelog section without the entries already in `seen` (which it adds to), and without any
+ * heading left with no entries. Changesets writes a changeset that names several packages into each
+ * of their changelogs, so the notes would otherwise repeat it once per package.
+ * @param {string} body
+ * @param {Set<string>} seen
+ */
+function unseen(body, seen) {
+  // Blocks: a heading line, an entry ("- " and every following line that is indented or blank and
+  // followed by more indented text), or any other paragraph line.
+  const lines = body.split("\n")
+  const blocks = []
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    if (/^- /.test(line)) {
+      let end = i + 1
+      while (end < lines.length) {
+        if (/^\s+\S/.test(lines[end])) end++
+        else if (lines[end].trim() === "" && /^\s+\S/.test(lines.slice(end).find((l) => l.trim() !== "") ?? "")) end++
+        else break
+      }
+      blocks.push({ kind: "entry", text: lines.slice(i, end).join("\n") })
+      i = end - 1
+    } else if (/^#{1,6} /.test(line)) blocks.push({ kind: "heading", text: line })
+    else if (line.trim() !== "") blocks.push({ kind: "text", text: line })
+  }
+  const kept = blocks.filter((b) => {
+    if (b.kind !== "entry") return true
+    if (seen.has(b.text)) return false
+    seen.add(b.text)
+    return true
+  })
+  // A heading stays only if an entry or text follows it before the next heading.
+  const out = kept.filter((b, i) => b.kind !== "heading" || (kept[i + 1] && kept[i + 1].kind !== "heading"))
+  // Changesets' layout: a blank line around headings and between paragraphs, entries back to back.
+  return out
+    .map((b, i) => (i > 0 && !(b.kind === "entry" && out[i - 1].kind === "entry") ? `\n${b.text}` : b.text))
+    .join("\n")
+    .trim()
 }
 
 /**
