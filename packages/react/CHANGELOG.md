@@ -1,5 +1,12 @@
 # @tanksterai/react
 
+## 1.0.1
+
+### Patch Changes
+
+- 1244ff7: Update `lucide-react` from 1.61.0 to 1.64.0. No component's icons, props or markup change.
+- @tanksterai/css@1.0.1
+
 ## 1.0.0
 
 ### Major Changes
