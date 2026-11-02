@@ -25,13 +25,14 @@
       "groupName": "storybook"
     },
     {
-      "description": "Vitest, its browser provider and Playwright move together.",
+      "description": "Vitest, its browser provider and Playwright move together. groupSlug as well as groupName: the org presets set groupSlug, which names the branch, so without it these would still split across the non-major branches.",
       "matchPackageNames": [
         "vitest",
         "@vitest/**",
         "playwright"
       ],
-      "groupName": "vitest"
+      "groupName": "vitest",
+      "groupSlug": "vitest"
     },
     {
       "description": "Tailwind CSS and its Vite plugin release together.",
@@ -72,7 +73,7 @@
       "automerge": false
     },
     {
-      "description": "The Playwright container image in the workflows must match the playwright package, or screenshots stop matching their baselines. Pinned by digest as well as tag: Renovate adds and updates the digest.",
+      "description": "The Playwright container image in the workflows must match the playwright package, or screenshots stop matching their baselines. It shares the vitest group's branch (groupSlug), so both bump in one pull request, never automerged. Pinned by digest as well as tag: Renovate adds and updates the digest.",
       "matchDatasources": [
         "docker"
       ],
@@ -80,6 +81,7 @@
         "mcr.microsoft.com/playwright"
       ],
       "groupName": "vitest",
+      "groupSlug": "vitest",
       "automerge": false,
       "pinDigests": true
     }
