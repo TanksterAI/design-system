@@ -1,7 +1,7 @@
-// Writes the GitHub Release notes for one version of the three packages: the changelog section, the
-// tags, and each tarball's SHA-256 (from SHA256SUMS) with the registry's SHA-512 integrity.
+// Writes the GitHub Release notes for one version of the three packages: each package's changelog
+// section, the tags, and each tarball's SHA-256 (from SHA256SUMS) with the registry's SHA-512 integrity.
 //
-// Also writes the body of the Version packages pull request (release.yml), from the same changelog.
+// Also writes the body of the Version packages pull request (release.yml), from the same changelogs.
 //
 // Usage: node scripts/release-notes.mjs <version> <SHA256SUMS> [<integrity.json>] > notes.md
 //        node scripts/release-notes.mjs --version-pr <version> > body.md
@@ -27,15 +27,43 @@ export function section(changelog, version) {
     .trim()
 }
 
+/** What Changesets writes for a package of a fixed group that had nothing of its own. */
+const NOTHING = "No changes in this release."
+
+/**
+ * Every package's changelog section for `version`, each under its own heading, leaving out the ones
+ * with nothing of their own. The packages are released as one fixed group, so a release often changes
+ * only one of them (1.0.1 changed only @tanksterai/react): reading one package's changelog alone loses
+ * the change.
+ * @param {string} version
+ * @param {Record<string, string>} [changelogs] each package's CHANGELOG.md text by name (read from disk when left out)
+ * @returns {string} Markdown, or "" when no package has an entry
+ */
+export function changes(version, changelogs) {
+  return PACKAGES.map((name) => {
+    let text = changelogs?.[name]
+    if (text === undefined) {
+      const file = path.join(ROOT, "packages", name.split("/")[1], "CHANGELOG.md")
+      text = existsSync(file) ? readFileSync(file, "utf8") : ""
+    }
+    const body = section(text, version)
+    if (!body || body === NOTHING) return ""
+    // A section's own headings (### Patch Changes) sit one level under the package's heading.
+    return `### ${name}\n\n${body.replace(/^(#{3,5}) /gm, "#$1 ")}`
+  })
+    .filter(Boolean)
+    .join("\n\n")
+}
+
 /**
  * @param {string} version
  * @param {string} sums SHA256SUMS text ("<hash>  <file>.tgz" lines)
  * @param {Record<string, string>} integrity registry dist.integrity by package spec ("@tanksterai/css@1.0.0",
  *   as release.yml writes integrity.json) or by package name
+ * @param {Record<string, string>} [changelogs] each package's CHANGELOG.md text by name (read from disk when left out)
  */
-export function notes(version, sums, integrity = {}) {
-  const changelog = path.join(ROOT, "packages/css/CHANGELOG.md")
-  const body = existsSync(changelog) ? section(readFileSync(changelog, "utf8"), version) : ""
+export function notes(version, sums, integrity = {}, changelogs = undefined) {
+  const body = changes(version, changelogs)
   const hashes = Object.fromEntries(
     sums
       .trim()
@@ -71,11 +99,9 @@ export function notes(version, sums, integrity = {}) {
 /**
  * The Version packages pull request's body: what merging it releases.
  * @param {string} version
- * @param {string} [changelog] packages/css/CHANGELOG.md's text (read from disk when left out)
+ * @param {Record<string, string>} [changelogs] each package's CHANGELOG.md text by name (read from disk when left out)
  */
-export function versionPrBody(version, changelog) {
-  const file = path.join(ROOT, "packages/css/CHANGELOG.md")
-  const text = changelog ?? (existsSync(file) ? readFileSync(file, "utf8") : "")
+export function versionPrBody(version, changelogs) {
   return [
     `Merging this releases \`${PACKAGES.join("`, `")}\` **${version}**${version.includes("-") ? " under the `next` dist-tag" : ""}: release.yml builds them, runs every gate on the built packages, publishes the tested tarballs to GitHub Packages, tags each package and creates the GitHub Release.`,
     "",
@@ -83,7 +109,7 @@ export function versionPrBody(version, changelog) {
     "",
     `## ${version}`,
     "",
-    section(text, version) || "_No changelog entry._",
+    changes(version, changelogs) || "_No changelog entry._",
     "",
   ].join("\n")
 }

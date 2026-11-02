@@ -147,9 +147,35 @@ describe("release notes", async () => {
   })
   test("the Version packages pull request says what merging it releases, with the changelog", async () => {
     const { versionPrBody } = await import("../scripts/release-notes.mjs")
-    const body = versionPrBody("1.0.0", "# @tanksterai/css\n\n## 1.0.0\n\n### Major Changes\n\n- First release\n")
+    const body = versionPrBody("1.0.0", {
+      "@tanksterai/tokens": "",
+      "@tanksterai/css": "# @tanksterai/css\n\n## 1.0.0\n\n### Major Changes\n\n- First release\n",
+      "@tanksterai/react": "",
+    })
     expect(body).toContain("`@tanksterai/tokens`, `@tanksterai/css`, `@tanksterai/react` **1.0.0**")
     expect(body).toContain("- First release")
-    expect(versionPrBody("1.1.0-next.0", "")).toContain("`next` dist-tag")
+    expect(versionPrBody("1.1.0-next.0", { "@tanksterai/tokens": "", "@tanksterai/css": "", "@tanksterai/react": "" })).toContain("`next` dist-tag")
+  })
+  test("collect every package's entry, so a release that changes only one of the group says what changed", async () => {
+    // 1.0.1 changed only @tanksterai/react: its notes and pull request said "No changes in this release."
+    const { changes, notes, versionPrBody } = await import("../scripts/release-notes.mjs")
+    const changelogs = {
+      "@tanksterai/tokens": "# @tanksterai/tokens\n\n## 1.0.1\n\nNo changes in this release.\n\n## 1.0.0\n\n- old\n",
+      "@tanksterai/css": "# @tanksterai/css\n\n## 1.0.1\n\nNo changes in this release.\n",
+      "@tanksterai/react": "# @tanksterai/react\n\n## 1.0.1\n\n### Patch Changes\n\n- 1244ff7: Update lucide-react.\n- @tanksterai/css@1.0.1\n\n## 1.0.0\n\n- old\n",
+    }
+    const text = changes("1.0.1", changelogs)
+    expect(text).toBe("### @tanksterai/react\n\n#### Patch Changes\n\n- 1244ff7: Update lucide-react.\n- @tanksterai/css@1.0.1")
+    for (const out of [notes("1.0.1", "", {}, changelogs), versionPrBody("1.0.1", changelogs)]) {
+      expect(out).toContain("- 1244ff7: Update lucide-react.")
+      expect(out).not.toContain("No changes in this release.")
+      expect(out).not.toContain("- old")
+    }
+    // Two packages with entries: each under its own heading, in the group's order.
+    const both = changes("1.0.1", { ...changelogs, "@tanksterai/tokens": "## 1.0.1\n\n### Patch Changes\n\n- tokens fix\n" })
+    expect(both.indexOf("### @tanksterai/tokens")).toBeLessThan(both.indexOf("### @tanksterai/react"))
+    expect(both).toContain("#### Patch Changes\n\n- tokens fix")
+    // None: the fallback.
+    expect(notes("1.0.1", "", {}, { "@tanksterai/tokens": "", "@tanksterai/css": "", "@tanksterai/react": "" })).toContain("_No changelog entry._")
   })
 })
