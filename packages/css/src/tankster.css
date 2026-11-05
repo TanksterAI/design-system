@@ -15,9 +15,12 @@
  * Chrome extension pages (browser-relay's popup and settings page). Chrome injects its own stylesheet
  * into every extension page, `body { font-family: <its UI font>; font-size: 75% }`, as an unlayered
  * author sheet, and an unlayered rule beats every layer whatever its specificity, so the base layer's
- * Geist and 16 px base would lose there. Restated here, outside the layers. Elsewhere this changes
- * nothing: it is what the base layer and the browser already give the body. Put type utilities on a
- * wrapper inside <body> (as the page shell does), never on <body> itself.
+ * Geist and 16 px base would lose there. Restated here, outside the layers: this rule wins because
+ * Chrome's sheet comes before the page's and both select plain `body`, so keep the selector `body`
+ * (`:where(body)` would lose) and import tankster.css unlayered. A page with a bare <body> renders as
+ * before; a type utility or a consumer's own `body` type rule now loses to it, so set type on a
+ * wrapper inside <body> (as the page shell does). Only the precompiled tankster.css has this rule, not
+ * theme.css: an extension page built with Tailwind must use tankster.css or restate it.
  */
 body {
   font-family: var(--font-family-sans);
