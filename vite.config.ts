@@ -56,7 +56,7 @@ function storyProject(name: string, mode: Mode) {
 function recipeProject(name: string, mode: Mode) {
   return {
     extends: true,
-    test: { name: `recipes-${name}`, include: ["test/browser/recipes.browser.test.ts"], browser: browser(mode) },
+    test: { name: `recipes-${name}`, include: ["test/browser/recipes.browser.test.ts", "test/browser/extension-pages.browser.test.ts"], browser: browser(mode) },
   }
 }
 
