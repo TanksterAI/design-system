@@ -51,6 +51,7 @@ export function generate() {
     "8. **Motion stops under `prefers-reduced-motion`** (the stylesheet does it for CSS animations; JavaScript animation must check the media query).",
     "9. **Fonts are self-hosted.** Load `fonts.css` from the package; never Google Fonts or another CDN.",
     "10. **Every page shows its UI version:** the head recipes carry `<meta name=\"tankster-ui\" content=\"css@<version>\">`, and the stylesheet sets `--tankster-ui-version`.",
+    "11. **Set type on a wrapper inside `<body>`, never on `<body>`.** `tankster.css` sets the body's font family and size outside its layers (so Chrome's own extension-page sheet cannot override them), which also beats a utility or a product's own rule on `<body>`. Import it unlayered.",
     "",
     "## Using the components and recipes",
     "",
