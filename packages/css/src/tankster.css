@@ -10,3 +10,16 @@
 @source "../../react/src";
 @source "../../../stories";
 @source "./recipes";
+
+/*
+ * Chrome extension pages (browser-relay's popup and settings page). Chrome injects its own stylesheet
+ * into every extension page, `body { font-family: <its UI font>; font-size: 75% }`, as an unlayered
+ * author sheet, and an unlayered rule beats every layer whatever its specificity, so the base layer's
+ * Geist and 16 px base would lose there. Restated here, outside the layers. Elsewhere this changes
+ * nothing: it is what the base layer and the browser already give the body. Put type utilities on a
+ * wrapper inside <body> (as the page shell does), never on <body> itself.
+ */
+body {
+  font-family: var(--font-family-sans);
+  font-size: 100%;
+}
