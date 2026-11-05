@@ -1,5 +1,12 @@
 # @tanksterai/react
 
+## 1.0.2
+
+### Patch Changes
+
+- Updated dependencies [50dc9e8]
+  - @tanksterai/css@1.0.2
+
 ## 1.0.1
 
 ### Patch Changes
