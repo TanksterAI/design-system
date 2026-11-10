@@ -204,6 +204,44 @@
   ::selection {
     background-color: color-mix(in oklab, var(--primary) 35%, transparent);
   }
+
+  /*
+   * Anything clickable shows the pointer. Tailwind 4's preflight leaves buttons on the browser's
+   * default arrow and shadcn/ui's components do not add it back, so without this every button looked
+   * inert. touch-action: manipulation drops double-tap-to-zoom on the same controls, so a quick second
+   * tap is a tap. In the base layer, so a utility on the element (cursor-grab, cursor-not-allowed)
+   * still wins. test/browser/affordances.browser.test.ts checks every recipe and bare HTML.
+   */
+  :is(
+      button,
+      [role="button"],
+      [role="switch"],
+      [role="tab"],
+      [role="menuitem"],
+      [role="option"],
+      summary,
+      select,
+      input:is([type="button"], [type="submit"], [type="reset"], [type="checkbox"], [type="radio"], [type="file"], [type="color"])
+    ):not(:disabled, [aria-disabled="true"]) {
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  ::file-selector-button {
+    cursor: pointer;
+  }
+  /* A disabled control says so, whatever kind it is. */
+  :is(button, [role="button"], [role="switch"], select, input, textarea):is(:disabled, [aria-disabled="true"]) {
+    cursor: not-allowed;
+  }
+  /* A label that toggles its checkbox or radio is clickable too. Its own rules: a browser without
+     :has() drops a whole selector list that contains it, and must still get the rules above. */
+  label:has(input:is([type="checkbox"], [type="radio"]):not(:disabled)) {
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  label:has(input:is([type="checkbox"], [type="radio"]):disabled) {
+    cursor: not-allowed;
+  }
 }
 
 /*
