@@ -34,7 +34,7 @@ jobs:
       issues: write
       id-token: write
       actions: read
-    uses: TanksterAI/.github/.github/workflows/claude-address-feedback.yml@5fdaf0b86e2b50260de9b8497f658bd02f6a003a
+    uses: TanksterAI/.github/.github/workflows/claude-address-feedback.yml@ee68154bd8d6922e414802e09f7bc842a38df077
     secrets:
       anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
       claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -47,7 +47,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: TanksterAI/.github/.github/workflows/auto-merge-gate.yml@5fdaf0b86e2b50260de9b8497f658bd02f6a003a
+    uses: TanksterAI/.github/.github/workflows/auto-merge-gate.yml@ee68154bd8d6922e414802e09f7bc842a38df077
 
   conflict-sweep:
     if: github.event_name == 'push'
@@ -57,7 +57,7 @@ jobs:
       issues: write
       id-token: write
       actions: read
-    uses: TanksterAI/.github/.github/workflows/conflict-sweep.yml@5fdaf0b86e2b50260de9b8497f658bd02f6a003a
+    uses: TanksterAI/.github/.github/workflows/conflict-sweep.yml@ee68154bd8d6922e414802e09f7bc842a38df077
     secrets:
       anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
       claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
