@@ -1,15 +1,19 @@
 <!-- Tankster UI "private page" head (@tanksterai/css {{tankster-ui-version}}). For every page that is not
      meant to be found: sign-in, consent, approvals, checkout, account and app screens. No structured
      data. Also send the headers `X-Robots-Tag: noindex, nofollow` and `Referrer-Policy: no-referrer`.
-     Replace {{title}} and {{assets}} (where the package's dist/ files are served from). Under a
-     nonce-only CSP, inline dist/tankster.css in <style nonce="..."> instead of the <link>. -->
+     Replace {{title}} and {{assets}} (where the package's dist/ files are served from, favicon.svg
+     included). Under a nonce-only CSP, inline dist/tankster.css in <style nonce="..."> instead of the
+     <link>, and allow the favicon with img-src 'self'. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="{{theme-color-light}}" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="{{theme-color-dark}}">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="tankster-ui" content="css@{{tankster-ui-version}}">
 <title>{{title}}</title>
+<link rel="icon" href="{{assets}}/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="{{assets}}/fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{assets}}/fonts.css">
 <link rel="stylesheet" href="{{assets}}/tankster.css">

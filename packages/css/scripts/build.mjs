@@ -10,6 +10,9 @@
 //   recipes/        Static markup for every story, rendered with renderToString from the built
 //                   @tanksterai/react, plus the <head> recipes, JSON-LD templates, a page shell and
 //                   recipes.json (the index).
+//   favicon.svg     The Tankster mark as rendered by the Mark component, filled from the tokens and
+//                   following the system theme (scripts/brand-assets.mjs). Provisional until the
+//                   Tankster AI logo is final.
 //   jsonld.mjs      jsonLd() and jsonLdScript(): JSON-LD escaped for a <script> element, for the
 //                   public head recipe.
 //   SHA256SUMS      A hash of every file above.
@@ -22,6 +25,7 @@ import { createRequire } from "node:module"
 import path from "node:path"
 
 import { placeholders, renderAllStories } from "../../../scripts/stories.mjs"
+import { faviconSvg, markSvg, themeColors } from "./brand-assets.mjs"
 
 const root = path.resolve(import.meta.dirname, "..")
 const dist = path.join(root, "dist")
@@ -30,6 +34,7 @@ const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"))
 const VERSION = pkg.version
 const tokensDir = path.dirname(require.resolve("@tanksterai/tokens/package.json"))
 const tokensCss = readFileSync(path.join(tokensDir, "dist/tokens.css"), "utf8")
+const tokensJson = JSON.parse(readFileSync(path.join(tokensDir, "dist/tokens.json"), "utf8"))
 
 /** @param {string} what */
 const banner = (what) =>
@@ -108,6 +113,8 @@ for (const story of stories) {
     sha256: sha(story.html),
   })
 }
+// The browser toolbar's colour in each theme: the background role, as sRGB hex.
+const toolbar = themeColors(tokensJson)
 const templates = path.join(root, "src/recipes")
 for (const [file, kind, name, description] of [
   ["head-private.html", "head", "Private page head", "Every page that is not meant to be found: sign-in, consent, approvals, app screens. noindex, nofollow and no structured data."],
@@ -116,7 +123,10 @@ for (const [file, kind, name, description] of [
   ["jsonld-software-application.json", "jsonld", "SoftwareApplication JSON-LD", "schema.org SoftwareApplication with offers, for a public product page."],
   ["document.html", "document", "Page shell", 'A whole page: lang="en-GB", one of the head recipes, the stylesheets and the ambient backdrop.'],
 ]) {
-  const text = readFileSync(path.join(templates, file), "utf8").replaceAll("{{tankster-ui-version}}", VERSION)
+  const text = readFileSync(path.join(templates, file), "utf8")
+    .replaceAll("{{tankster-ui-version}}", VERSION)
+    .replaceAll("{{theme-color-dark}}", toolbar.dark)
+    .replaceAll("{{theme-color-light}}", toolbar.light)
   writeFileSync(path.join(dist, "recipes", file), text)
   index.push({ id: file.replace(/\.\w+$/, ""), kind, title: "Templates", name, file, description, preload, sha256: sha(text) })
 }
@@ -124,6 +134,9 @@ writeFileSync(
   path.join(dist, "recipes", "recipes.json"),
   `${JSON.stringify({ name: "@tanksterai/css", version: VERSION, recipes: index }, null, 2)}\n`,
 )
+
+// 4b. The favicon: the first Mark any story renders, filled from the tokens (scripts/brand-assets.mjs).
+writeFileSync(path.join(dist, "favicon.svg"), faviconSvg(markSvg(stories.map((s) => s.html).join("\n")), tokensJson))
 
 // 5. Checksums of everything in dist/.
 /**
