@@ -22,6 +22,7 @@
     "./tankster.css": "./dist/tankster.css",
     "./fonts.css": "./dist/fonts.css",
     "./theme.css": "./dist/theme.css",
+    "./favicon.svg": "./dist/favicon.svg",
     "./jsonld": {
       "types": "./dist/jsonld.d.mts",
       "default": "./dist/jsonld.mjs"

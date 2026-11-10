@@ -226,11 +226,29 @@
     cursor: pointer;
     touch-action: manipulation;
   }
-  ::file-selector-button {
+  /* A disabled control says so: every kind the rule above makes clickable, and any other input or
+     text area. A control that is pointer-events: none (a disabled shadcn/ui Button) never shows its
+     own cursor: the one underneath it shows instead. */
+  :is(
+      button,
+      [role="button"],
+      [role="switch"],
+      [role="tab"],
+      [role="menuitem"],
+      [role="option"],
+      summary,
+      select,
+      input,
+      textarea
+    ):is(:disabled, [aria-disabled="true"]) {
+    cursor: not-allowed;
+  }
+  /* A file input's button follows its input. Its own rules: an engine that does not know
+     ::file-selector-button drops the whole rule it is in. */
+  input:not(:disabled, [aria-disabled="true"])::file-selector-button {
     cursor: pointer;
   }
-  /* A disabled control says so, whatever kind it is. */
-  :is(button, [role="button"], [role="switch"], select, input, textarea):is(:disabled, [aria-disabled="true"]) {
+  input:is(:disabled, [aria-disabled="true"])::file-selector-button {
     cursor: not-allowed;
   }
   /* A label that toggles its checkbox or radio is clickable too. Its own rules: a browser without
@@ -244,13 +262,20 @@
   }
 
   /*
-   * A form that is submitting says so. The page's own script sets aria-busy="true" on the form at
-   * submit and ignores any further submit, so a double press cannot send it twice; the buttons show
-   * progress and fade meanwhile. Without JavaScript a press still submits, as before.
-   * test/browser/pending.browser.test.ts.
+   * A form that is submitting says so. At submit the page's own script sets aria-busy="true" on the
+   * form and aria-disabled="true" on its submit buttons (not `disabled`, which would drop the
+   * submitter's name and value from the request), ignores any further submit, and clears both on
+   * `pageshow` when event.persisted (the back button) and when the request fails. Its buttons show
+   * progress, never not-allowed (this rule outranks the disabled one), and the inactive ones fade.
+   * Only inactive controls fade: WCAG 1.4.3 exempts them from the contrast minimum, and the assistive
+   * technology hears that they are unavailable. A button the script has not made inactive keeps its
+   * full contrast. Without JavaScript a press still submits, as before.
+   * test/browser/pending.browser.test.ts and test/contrast.test.ts.
    */
   form[aria-busy="true"] :is(button, input:is([type="submit"], [type="button"])) {
     cursor: progress;
+  }
+  form[aria-busy="true"] :is(button, input:is([type="submit"], [type="button"])):is(:disabled, [aria-disabled="true"]) {
     opacity: 0.7;
   }
 }
