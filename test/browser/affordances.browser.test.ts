@@ -85,16 +85,62 @@ test("bare HTML gets the same cursors, and no double-tap zoom on a control", () 
   expect(cursor("remember")).toBe("pointer")
   expect(cursor("locked")).toBe("not-allowed")
   expect(cursor("send")).toBe("pointer")
-  // A text field keeps the browser's own cursor (the I-beam), not the pointer.
-  expect(cursor("name")).toBe("auto")
+  // A text field keeps the browser's own cursor (the I-beam: `auto`, or `text` where the engine's own
+  // sheet says so, as Chromium's now does), never the pointer.
+  expect(["auto", "text"]).toContain(cursor("name"))
   expect(getComputedStyle(document.getElementById("go")!).touchAction).toBe("manipulation")
   expect(wrongCursors(document.body)).toEqual([])
 })
 
+test("every kind of control the base layer makes clickable shows not-allowed when disabled or aria-disabled", () => {
+  const INPUTS = ["button", "submit", "reset", "checkbox", "radio", "file", "color", "text"]
+  document.body.innerHTML = [
+    '<button disabled>Off</button>',
+    '<button aria-disabled="true">Off</button>',
+    '<div role="button" aria-disabled="true" tabindex="0">Off</div>',
+    '<div role="switch" aria-checked="false" aria-disabled="true" tabindex="0">Off</div>',
+    '<div role="tablist"><div role="tab" aria-selected="false" aria-disabled="true" tabindex="0">Off</div></div>',
+    '<div role="menu"><div role="menuitem" aria-disabled="true" tabindex="-1">Off</div></div>',
+    '<div role="listbox" aria-label="Pick"><div role="option" aria-selected="false" aria-disabled="true">Off</div></div>',
+    '<details><summary aria-disabled="true">Off</summary></details>',
+    '<select disabled aria-label="Off"><option>A</option></select>',
+    '<select aria-disabled="true" aria-label="Off"><option>A</option></select>',
+    ...INPUTS.map((type) => `<input type="${type}" disabled aria-label="Off">`),
+    ...INPUTS.map((type) => `<input type="${type}" aria-disabled="true" aria-label="Off">`),
+    '<textarea disabled aria-label="Off"></textarea>',
+  ].join("")
+  // Not the <option> inside a disabled <select>, which Chromium also matches as :disabled.
+  const controls = document.body.querySelectorAll(':is(:disabled, [aria-disabled="true"]):not(option)')
+  expect(controls.length).toBe(27)
+  for (const el of controls) expect(getComputedStyle(el).cursor, el.outerHTML).toBe("not-allowed")
+  expect(wrongCursors(document.body)).toEqual([])
+})
+
+test("a file input's button follows its input: pointer when enabled, not-allowed when disabled", () => {
+  document.body.innerHTML =
+    '<input id="on" type="file" aria-label="On"><input id="off" type="file" disabled aria-label="Off"><input id="aria-off" type="file" aria-disabled="true" aria-label="Off">'
+  const button = (id: string) => getComputedStyle(document.getElementById(id)!, "::file-selector-button").cursor
+  expect(button("on")).toBe("pointer")
+  expect(button("off")).toBe("not-allowed")
+  expect(button("aria-off")).toBe("not-allowed")
+})
+
 test("a utility still beats the base layer", () => {
-  // The base layer says not-allowed for a disabled button; the cursor-pointer utility wins over it.
-  document.body.innerHTML = '<button id="b" class="cursor-pointer" disabled>Wait</button>'
+  // The compiled stylesheet's own cursor-pointer utility: it is there (a bare <span> gets it, and no base
+  // rule gives a span a cursor), and it beats the base layer's not-allowed on a disabled button.
+  document.body.innerHTML = '<span id="probe" class="cursor-pointer">Probe</span><button id="b" class="cursor-pointer" disabled>Wait</button>'
+  expect(getComputedStyle(document.getElementById("probe")!).cursor).toBe("pointer")
   expect(getComputedStyle(document.getElementById("b")!).cursor).toBe("pointer")
+  // Layer order, not specificity: a utility of this test's own, in the stylesheet's utilities layer,
+  // with a single class (less specific than the base rule's selector), beats the base layer's pointer.
+  const style = document.createElement("style")
+  style.dataset.test = ""
+  style.textContent = "@layer utilities{.test-cursor-grab{cursor:grab}}"
+  document.head.append(style)
+  document.body.innerHTML = '<button id="grab">Drag</button><button id="plain">Go</button>'
+  document.getElementById("grab")!.className = "test-cursor-grab"
+  expect(getComputedStyle(document.getElementById("grab")!).cursor).toBe("grab")
+  expect(getComputedStyle(document.getElementById("plain")!).cursor).toBe("pointer")
 })
 
 test("the check catches a clickable control left on the arrow", () => {
