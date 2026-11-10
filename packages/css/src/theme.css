@@ -242,6 +242,17 @@
   label:has(input:is([type="checkbox"], [type="radio"]):disabled) {
     cursor: not-allowed;
   }
+
+  /*
+   * A form that is submitting says so. The page's own script sets aria-busy="true" on the form at
+   * submit and ignores any further submit, so a double press cannot send it twice; the buttons show
+   * progress and fade meanwhile. Without JavaScript a press still submits, as before.
+   * test/browser/pending.browser.test.ts.
+   */
+  form[aria-busy="true"] :is(button, input:is([type="submit"], [type="button"])) {
+    cursor: progress;
+    opacity: 0.7;
+  }
 }
 
 /*
