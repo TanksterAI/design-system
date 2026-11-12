@@ -52,11 +52,19 @@ function storyProject(name: string, mode: Mode) {
   }
 }
 
-// Every HTML recipe in @tanksterai/css, styled only by the compiled stylesheet, through axe.
+// Every HTML recipe in @tanksterai/css, styled only by the compiled stylesheet, through axe; and what
+// the compiled stylesheet alone must do in every mode: Chrome's extension pages, the cursors on every
+// control, and a form that is submitting.
+const STYLESHEET_TESTS = [
+  "test/browser/recipes.browser.test.ts",
+  "test/browser/extension-pages.browser.test.ts",
+  "test/browser/affordances.browser.test.ts",
+  "test/browser/pending.browser.test.ts",
+]
 function recipeProject(name: string, mode: Mode) {
   return {
     extends: true,
-    test: { name: `recipes-${name}`, include: ["test/browser/recipes.browser.test.ts", "test/browser/extension-pages.browser.test.ts"], browser: browser(mode) },
+    test: { name: `recipes-${name}`, include: STYLESHEET_TESTS, browser: browser(mode) },
   }
 }
 

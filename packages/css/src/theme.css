@@ -204,6 +204,80 @@
   ::selection {
     background-color: color-mix(in oklab, var(--primary) 35%, transparent);
   }
+
+  /*
+   * Anything clickable shows the pointer. Tailwind 4's preflight leaves buttons on the browser's
+   * default arrow and shadcn/ui's components do not add it back, so without this every button looked
+   * inert. touch-action: manipulation drops double-tap-to-zoom on the same controls, so a quick second
+   * tap is a tap. In the base layer, so a utility on the element (cursor-grab, cursor-not-allowed)
+   * still wins. test/browser/affordances.browser.test.ts checks every recipe and bare HTML.
+   */
+  :is(
+      button,
+      [role="button"],
+      [role="switch"],
+      [role="tab"],
+      [role="menuitem"],
+      [role="option"],
+      summary,
+      select,
+      input:is([type="button"], [type="submit"], [type="reset"], [type="checkbox"], [type="radio"], [type="file"], [type="color"])
+    ):not(:disabled, [aria-disabled="true"]) {
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  /* A disabled control says so: every kind the rule above makes clickable, and any other input or
+     text area. A control that is pointer-events: none (a disabled shadcn/ui Button) never shows its
+     own cursor: the one underneath it shows instead. */
+  :is(
+      button,
+      [role="button"],
+      [role="switch"],
+      [role="tab"],
+      [role="menuitem"],
+      [role="option"],
+      summary,
+      select,
+      input,
+      textarea
+    ):is(:disabled, [aria-disabled="true"]) {
+    cursor: not-allowed;
+  }
+  /* A file input's button follows its input. Its own rules: an engine that does not know
+     ::file-selector-button drops the whole rule it is in. */
+  input:not(:disabled, [aria-disabled="true"])::file-selector-button {
+    cursor: pointer;
+  }
+  input:is(:disabled, [aria-disabled="true"])::file-selector-button {
+    cursor: not-allowed;
+  }
+  /* A label that toggles its checkbox or radio is clickable too. Its own rules: a browser without
+     :has() drops a whole selector list that contains it, and must still get the rules above. */
+  label:has(input:is([type="checkbox"], [type="radio"]):not(:disabled)) {
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  label:has(input:is([type="checkbox"], [type="radio"]):disabled) {
+    cursor: not-allowed;
+  }
+
+  /*
+   * A form that is submitting says so. At submit the page's own script sets aria-busy="true" on the
+   * form and aria-disabled="true" on its submit buttons (not `disabled`, which would drop the
+   * submitter's name and value from the request), ignores any further submit, and clears both on
+   * `pageshow` when event.persisted (the back button) and when the request fails. Its buttons show
+   * progress, never not-allowed (this rule outranks the disabled one), and the inactive ones fade.
+   * Only inactive controls fade: WCAG 1.4.3 exempts them from the contrast minimum, and the assistive
+   * technology hears that they are unavailable. A button the script has not made inactive keeps its
+   * full contrast. Without JavaScript a press still submits, as before.
+   * test/browser/pending.browser.test.ts and test/contrast.test.ts.
+   */
+  form[aria-busy="true"] :is(button, input:is([type="submit"], [type="button"])) {
+    cursor: progress;
+  }
+  form[aria-busy="true"] :is(button, input:is([type="submit"], [type="button"])):is(:disabled, [aria-disabled="true"]) {
+    opacity: 0.7;
+  }
 }
 
 /*

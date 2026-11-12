@@ -64,6 +64,18 @@ test("AGENTS.md is current, in both packages, and covers every token, component 
     "`jsonLd()`",
     "No `style` prop",
     "`surface-raised`",
+    "Clickable means the pointer",
+    "`cursor: not-allowed`",
+    "`pointer-events: none`",
+    "`{{assets}}/favicon.svg`",
+    "`dist/favicon.svg`",
+    "`img-src 'self'`",
+    "A submitting form says so",
+    '`aria-busy=\"true\"`',
+    '`aria-disabled=\"true\"`',
+    "`pageshow`",
+    "`event.persisted`",
+    '`role=\"status\"`',
   ]) {
     expect(fresh, rule).toContain(rule)
   }

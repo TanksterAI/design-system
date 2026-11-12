@@ -152,6 +152,34 @@ describe.each(Object.entries(THEMES))("%s theme", (_, t) => {
   })
 })
 
+// The one exemption from the contract, WCAG 1.4.3's own: an inactive control (disabled, or
+// aria-disabled="true", which assistive technology announces as unavailable) may fade below it. So the
+// stylesheet may fade a control only in an inactive state: a busy form's buttons fade only once the
+// page's script has made them aria-disabled. A fade on an active control is a failing test.
+test("the stylesheet's own rules fade a control only while it is inactive", () => {
+  const css = readFileSync(new URL("../packages/css/dist/tankster.css", import.meta.url), "utf8")
+  const start = css.indexOf("@layer base{")
+  expect(start, "@layer base").toBeGreaterThanOrEqual(0)
+  let depth = 0
+  let end = start
+  for (let i = css.indexOf("{", start); i < css.length; i++) {
+    depth += css[i] === "{" ? 1 : css[i] === "}" ? -1 : 0
+    if (depth === 0) {
+      end = i
+      break
+    }
+  }
+  const base = css.slice(css.indexOf("{", start) + 1, end)
+  const fades = Array.from(base.matchAll(/(?<=^|[{}])([^{}@]+)\{([^{}]*\bopacity:([\d.]+)[^{}]*)\}/g))
+    .filter(([, , , value]) => Number(value) < 1)
+    .map(([, selector]) => selector)
+  expect(fades.length, "the busy form's fade is in the base layer").toBeGreaterThan(0)
+  for (const selector of fades) {
+    expect(selector, "a faded control must be inactive").toMatch(/:is\(:disabled,\[aria-disabled=(?:"true"|true)\]\)$/)
+  }
+  expect(fades.some((s) => s.startsWith("form[aria-busy=")), fades.join("\n")).toBe(true)
+})
+
 test("both themes define the same roles", () => {
   expect(Object.keys(THEMES.light).sort()).toEqual(Object.keys(THEMES.dark).sort())
 })
