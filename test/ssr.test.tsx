@@ -191,6 +191,7 @@ describe("server rendering", () => {
 
   test("an outcome says itself in a heading at the level asked for, with its icon hidden", () => {
     expect(html).toMatch(/<h1 data-slot="outcome-title"[^>]*>Approved<\/h1>/)
+    expect(attributes(html, /<h1[^>]*data-slot="outcome-title"[^>]*>/)).toMatchObject({ tabindex: "-1" })
     expect(attributes(html, /<span[^>]*data-slot="outcome-icon"[^>]*>/)).toMatchObject({ "aria-hidden": "true" })
     expect(attributes(html, /<div[^>]*data-slot="outcome"[^>]*>/)).toMatchObject({ "data-tone": "success" })
   })

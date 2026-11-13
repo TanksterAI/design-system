@@ -128,24 +128,24 @@ test.each(["patterns-approval--waiting", "patterns-approval--in-progress", "patt
   // A real phone viewport: the pattern's layout switches at the sm breakpoint, which reads the viewport.
   await page.viewport(360, 780)
   try {
-  document.documentElement.lang = "en-GB"
-  document.body.innerHTML = `<div class="w-[360px] p-4">${html(recipe!.file)}</div>`
-  await document.fonts.ready
-  const shell = document.body.firstElementChild!
-  const panel = shell.querySelector('[data-slot="card"]')!.getBoundingClientRect()
-  const overflowing = [...shell.querySelectorAll("*")]
-    .filter((e) => !e.classList.contains("sr-only") && getComputedStyle(e).display !== "inline" && e.scrollWidth > e.clientWidth + 1)
-    .map((e) => e.getAttribute("data-slot") ?? e.tagName.toLowerCase())
-  expect(overflowing, `wider than their box: ${overflowing.join(", ")}`).toEqual([])
-  // Each button keeps its size's full height (lg 44 px, sm 32 px): a flex rule must not squash it.
-  const HEIGHT: Record<string, number> = { lg: 44, sm: 32 }
-  for (const control of shell.querySelectorAll("button")) {
-    const box = control.getBoundingClientRect()
-    expect(box.right, control.textContent ?? "").toBeLessThanOrEqual(panel.right + 0.5)
-    expect(box.left, control.textContent ?? "").toBeGreaterThanOrEqual(panel.left - 0.5)
-    const size = control.getAttribute("data-size") ?? ""
-    if (size in HEIGHT) expect(box.height, `${control.textContent} (${size})`).toBeGreaterThanOrEqual(HEIGHT[size] - 0.5)
-  }
+    document.documentElement.lang = "en-GB"
+    document.body.innerHTML = `<div class="w-[360px] p-4">${html(recipe!.file)}</div>`
+    await document.fonts.ready
+    const shell = document.body.firstElementChild!
+    const panel = shell.querySelector('[data-slot="card"]')!.getBoundingClientRect()
+    const overflowing = [...shell.querySelectorAll("*")]
+      .filter((e) => !e.classList.contains("sr-only") && getComputedStyle(e).display !== "inline" && e.scrollWidth > e.clientWidth + 1)
+      .map((e) => e.getAttribute("data-slot") ?? e.tagName.toLowerCase())
+    expect(overflowing, `wider than their box: ${overflowing.join(", ")}`).toEqual([])
+    // Each button keeps its size's full height (lg 44 px, sm 32 px): a flex rule must not squash it.
+    const HEIGHT: Record<string, number> = { lg: 44, sm: 32 }
+    for (const control of shell.querySelectorAll("button")) {
+      const box = control.getBoundingClientRect()
+      expect(box.right, control.textContent ?? "").toBeLessThanOrEqual(panel.right + 0.5)
+      expect(box.left, control.textContent ?? "").toBeGreaterThanOrEqual(panel.left - 0.5)
+      const size = control.getAttribute("data-size") ?? ""
+      if (size in HEIGHT) expect(box.height, `${control.textContent} (${size})`).toBeGreaterThanOrEqual(HEIGHT[size] - 0.5)
+    }
   } finally {
     await page.viewport(1024, 768)
   }

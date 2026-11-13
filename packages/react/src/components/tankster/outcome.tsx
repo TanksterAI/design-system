@@ -23,7 +23,10 @@ const outcomeIconVariants = cva(
  * happened (approved, declined, expired, failed, done). It replaces the controls that led to it, so a
  * finished action never looks like a disabled button. The heading says the outcome in words, so the
  * colour is never the only signal. Give it the page's main heading with `level={1}` when it is the
- * whole screen, and wrap it in role="status" when it appears after a press, so it is announced.
+ * whole screen. After a press, the page moves focus to the title (it has tabIndex -1 for that, so it
+ * is focusable by script and never in the tab order): a region that arrives already filled is often
+ * not read. Keep the role="status" region it sits in, and update the outcome in place, so later
+ * changes are announced and focus stays on the heading.
  * `success`: the outcome the person wanted. `danger`: it failed. `warning`: it did not happen (expired,
  * already used). `neutral`: the person stopped it (declined, cancelled).
  */
@@ -54,7 +57,7 @@ function Outcome({
         {icon}
       </span>
       {/* Focused only by script, as what a screen reader announces (rule 14): no focus ring, it is not a control. */}
-      <Heading data-slot="outcome-title" className="m-0 text-2xl font-semibold tracking-tight outline-none [overflow-wrap:anywhere]">
+      <Heading data-slot="outcome-title" tabIndex={-1} className="m-0 text-2xl font-semibold tracking-tight outline-none [overflow-wrap:anywhere]">
         {title}
       </Heading>
       {children ? (

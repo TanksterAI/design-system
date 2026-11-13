@@ -13,27 +13,28 @@ import { Step, Steps } from "@/components/tankster/steps"
 
 // A human approval, from the push on the phone to the end: what the MCP front door's approval page is
 // built from, and what any product that asks its owner to approve an action reuses (Browser Relay's
-// remote control, Keymaster's passkey per write). Three screens, one per moment:
+// remote control, Keymaster's passkey per write). Four screens, one per moment:
 //
 //   Waiting      what is asked, exactly, with the time left, and Approve / Decline in thumb reach
+//                (stacked on a phone)
 //   In progress  the decision is recorded: an outcome that cannot be missed, and what happens next
 //   Done         the action ran; the tab offers to close itself
-//
 //   Failed       the action ran and failed: the danger tone and a failed step
 //
 // A page swaps one screen for the next in place. After the press, it moves focus to the outcome's
-// heading (give the heading tabindex="-1" first): that is what a screen reader announces, because a
+// heading (Outcome's title has tabindex="-1"): that is what a screen reader announces, because a
 // live region that arrives already filled is often not read. The outcome and the steps sit in a
-// role="status" region that then stays put, so the later changes nobody pressed for (In progress to
-// Done or Failed) are announced. Declined and expired use the In progress layout with the Outcome's
-// neutral and warning tones and no steps still to come (see Tankster/Outcome).
+// role="status" region that then stays put, and the page updates the heading, the description and
+// the steps in place (replacing them would drop the focus), so the later changes nobody pressed for
+// (In progress to Done or Failed) are announced. Declined and expired use the In progress layout with
+// the Outcome's neutral and warning tones and no steps still to come (see Tankster/Outcome).
 //
 // A final screen may close its tab by itself, but never quickly: it counts down from 20 seconds
-// (WCAG 2.2.1, Timing Adjustable), says so in words once (the countdown is not a live region, so it
-// is not read out every second), offers "Keep open", and says the tab can be closed when the
-// browser refuses to close it. On a phone the two buttons stack. The buttons here are type="button": the product wires them (Approve
-// needs its script for the passkey anyway). The copy is an example: the product says what its own
-// action is.
+// (WCAG 2.2.1, Timing Adjustable). The warning is one fixed sentence inside the status region, so it
+// is announced with the outcome; the countdown on screen, outside it, ticks without being read out. It
+// offers "Keep open", and says the tab can be closed when the browser refuses to close it. The
+// buttons here are type="button": the product wires them (Approve needs its script for the passkey
+// anyway). The copy is an example: the product says what its own action is.
 const meta = {
   title: "Patterns/Approval",
   // Each screen brings its own glass.
@@ -152,6 +153,7 @@ export const Done: Story = {
               <Step state="done">Claude picked it up</Step>
               <Step state="done">The action ran</Step>
             </Steps>
+            <p className="sr-only">This tab closes by itself in 20 seconds unless you press Keep open.</p>
           </div>
           <div className="glass-inset flex items-center justify-between gap-3 rounded-xl px-4 py-3">
             <p className="m-0 text-sm">Closing this tab in 20 seconds.</p>
@@ -167,8 +169,11 @@ export const Done: Story = {
     const screen = within(canvasElement)
     await expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Done")
     await expect(screen.getByRole("button", { name: "Keep open" })).toBeEnabled()
-    // The countdown is said once, not read out every second.
-    await expect(screen.getByText("Closing this tab in 20 seconds.").closest("[aria-live]")).toBeNull()
+    // The countdown on screen is not read out every second; the warning is said once, with the outcome.
+    await expect(screen.getByText("Closing this tab in 20 seconds.").closest("[aria-live], [role='status']")).toBeNull()
+    await expect(screen.getByRole("status")).toHaveTextContent("This tab closes by itself in 20 seconds unless you press Keep open.")
+    // The heading can take focus from the page's script, and is never in the tab order.
+    await expect(screen.getByRole("heading", { level: 1 })).toHaveAttribute("tabindex", "-1")
   },
 }
 
@@ -187,6 +192,7 @@ export const Failed: Story = {
               <Step state="done">Claude picked it up</Step>
               <Step state="failed">The action ran</Step>
             </Steps>
+            <p className="sr-only">This tab closes by itself in 20 seconds unless you press Keep open.</p>
           </div>
           <div className="glass-inset flex items-center justify-between gap-3 rounded-xl px-4 py-3">
             <p className="m-0 text-sm">Closing this tab in 20 seconds.</p>
@@ -203,6 +209,7 @@ export const Failed: Story = {
     await expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("It failed")
     // The failure is said in words in the steps too, never only in colour.
     await expect(screen.getByRole("status")).toHaveTextContent("Failed: The action ran")
+    await expect(screen.getByRole("status")).toHaveTextContent("This tab closes by itself in 20 seconds unless you press Keep open.")
     await expect(screen.getByRole("button", { name: "Keep open" })).toBeEnabled()
   },
 }
