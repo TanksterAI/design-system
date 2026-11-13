@@ -21,6 +21,7 @@ const { CardFooter, CardHeader, CardTitle } = ui
 const { CodeDisplay, FactItem, FactList, Input, Kbd, Label, Mark, Separator, SettingGroup, SettingRow, Skeleton, Spinner } = ui
 const { StatusIndicator, Switch, Meter, Steps, Step, Field, FieldLabel, FieldDescription, FieldError } = ui
 const { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription, DialogClose } = ui
+const { Outcome } = ui
 
 const EVERY_COMPONENT = (
   <main>
@@ -51,6 +52,9 @@ const EVERY_COMPONENT = (
         <Input id="i" />
         <Kbd>K</Kbd>
         <Mark title="Tankster AI" />
+        <Outcome tone="success" level={1} icon={<svg />} title="Approved">
+          It runs once.
+        </Outcome>
         <Separator />
         <SettingGroup>
           <SettingRow label="Relay" description="Pauses reading" defaultChecked name="relay" />
@@ -66,6 +70,7 @@ const EVERY_COMPONENT = (
           <Step state="done">One</Step>
           <Step state="current">Two</Step>
           <Step>Three</Step>
+          <Step state="failed">Four</Step>
         </Steps>
         <Field invalid>
           <FieldLabel htmlFor="f">Field</FieldLabel>
@@ -180,7 +185,14 @@ describe("server rendering", () => {
     expect(attributes(html, /<meter[^>]*>/)).toMatchObject({ value: "40", min: "0", max: "100", "aria-label": "Time left" })
     expect(html).toMatch(/aria-current="step"/)
     expect(html).toMatch(/<span class="sr-only">Done: <\/span>One/)
+    expect(html).toMatch(/<span class="sr-only">Failed: <\/span>Four/)
     expect(attributes(html, /<div[^>]*data-slot="field-error"[^>]*>/)).toMatchObject({ role: "alert", id: "f-error" })
+  })
+
+  test("an outcome says itself in a heading at the level asked for, with its icon hidden", () => {
+    expect(html).toMatch(/<h1 data-slot="outcome-title"[^>]*>Approved<\/h1>/)
+    expect(attributes(html, /<span[^>]*data-slot="outcome-icon"[^>]*>/)).toMatchObject({ "aria-hidden": "true" })
+    expect(attributes(html, /<div[^>]*data-slot="outcome"[^>]*>/)).toMatchObject({ "data-tone": "success" })
   })
 })
 
