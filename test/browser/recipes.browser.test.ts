@@ -3,6 +3,7 @@
 // that already passed here.
 import axe from "axe-core"
 import { afterEach, expect, test } from "vitest"
+import { page } from "vitest/browser"
 
 import "@tanksterai/css/fonts.css"
 import "@tanksterai/css/tankster.css"
@@ -116,6 +117,38 @@ test("the checks axe does not make catch what they are meant to catch", () => {
   expect(unwritten(html(`<dialog id="d"><form method="post">${close.replace(" autofocus", "")}<button type="submit" data-variant="destructive-solid" autofocus>Unpair</button></form></dialog>`))).toHaveLength(1)
   expect(unwritten(html(`<dialog id="d"><form method="dialog">${close}<button type="submit" data-variant="destructive-solid">Unpair</button></form></dialog>`))).toHaveLength(1)
   expect(unwritten(html(`<dialog id="d"><form method="post">${close}<button type="submit" data-variant="destructive-solid">Unpair</button></form></dialog>`))).toEqual([])
+})
+
+// Every approval screen on a 360 px phone, inside the page shell's 16 px padding (document.html):
+// nothing wider than its box (screen-reader-only text clips by design) and no control outside the
+// panel. The visual baselines are 1024 px wide, so only this would see a phone-width overflow.
+test.each(["patterns-approval--waiting", "patterns-approval--in-progress", "patterns-approval--done", "patterns-approval--failed"])("%s fits a 360 px phone", async (id) => {
+  const recipe = index.recipes.find((r) => r.id === id)
+  expect(recipe, id).toBeDefined()
+  // A real phone viewport: the pattern's layout switches at the sm breakpoint, which reads the viewport.
+  await page.viewport(360, 780)
+  try {
+    document.documentElement.lang = "en-GB"
+    document.body.innerHTML = `<div class="w-[360px] p-4">${html(recipe!.file)}</div>`
+    await document.fonts.ready
+    const shell = document.body.firstElementChild!
+    const panel = shell.querySelector('[data-slot="card"]')!.getBoundingClientRect()
+    const overflowing = [...shell.querySelectorAll("*")]
+      .filter((e) => !e.classList.contains("sr-only") && getComputedStyle(e).display !== "inline" && e.scrollWidth > e.clientWidth + 1)
+      .map((e) => e.getAttribute("data-slot") ?? e.tagName.toLowerCase())
+    expect(overflowing, `wider than their box: ${overflowing.join(", ")}`).toEqual([])
+    // Each button keeps its size's full height (lg 44 px, sm 32 px): a flex rule must not squash it.
+    const HEIGHT: Record<string, number> = { lg: 44, sm: 32 }
+    for (const control of shell.querySelectorAll("button")) {
+      const box = control.getBoundingClientRect()
+      expect(box.right, control.textContent ?? "").toBeLessThanOrEqual(panel.right + 0.5)
+      expect(box.left, control.textContent ?? "").toBeGreaterThanOrEqual(panel.left - 0.5)
+      const size = control.getAttribute("data-size") ?? ""
+      if (size in HEIGHT) expect(box.height, `${control.textContent} (${size})`).toBeGreaterThanOrEqual(HEIGHT[size] - 0.5)
+    }
+  } finally {
+    await page.viewport(1024, 768)
+  }
 })
 
 // The extension popup is 360 px wide and Chrome caps it at 600 px tall (budgets.json). The recipe,

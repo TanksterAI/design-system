@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon } from "lucide-react"
+import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, RadioIcon } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "./alert"
 
@@ -20,8 +20,13 @@ export const Variants: Story = {
         <AlertTitle>Instant wake-up is on</AlertTitle>
         <AlertDescription>Claude reaches this browser in about a second.</AlertDescription>
       </Alert>
-      <Alert variant="signal" role="status">
+      <Alert variant="success" role="status">
         <CircleCheckIcon />
+        <AlertTitle>Approved</AlertTitle>
+        <AlertDescription>The action runs once, when Claude checks back.</AlertDescription>
+      </Alert>
+      <Alert variant="signal" role="status">
+        <RadioIcon />
         <AlertTitle>Paired</AlertTitle>
         <AlertDescription>This browser now syncs with Claude.</AlertDescription>
       </Alert>

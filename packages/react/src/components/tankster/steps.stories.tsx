@@ -32,3 +32,22 @@ export const Pairing: Story = {
     await expect(getComputedStyle(marker, "::before").content).toBe("counter(step)")
   },
 }
+
+// A flow that ended on a failure: the failed step says so in words, never only in colour.
+export const Failed: Story = {
+  render: () => (
+    <Steps className="w-[320px]" aria-label="Progress">
+      <Step state="done">You approved it</Step>
+      <Step state="done">Claude picked it up</Step>
+      <Step state="failed">The action ran: Coolify answered an error</Step>
+    </Steps>
+  ),
+  play: async ({ canvasElement }) => {
+    const items = within(canvasElement).getAllByRole("listitem")
+    await expect(items[2]).toHaveTextContent("Failed: The action ran: Coolify answered an error")
+    await expect(items[2]).toHaveAttribute("data-state", "failed")
+    // A failed step shows a cross, not its number.
+    const marker = items[2].querySelector('[data-slot="step-marker"]')!
+    await expect(getComputedStyle(marker, "::before").content).toBe("none")
+  },
+}

@@ -33,6 +33,7 @@ export const Status: Story = {
     <Card className="w-[340px]">
       <CardContent className="flex flex-col gap-5">
         <StatusIndicator tone="live" title="Online" detail="Instant wake-up on · syncing on in Claude" />
+        <StatusIndicator tone="success" title="Done" detail="The action ran at 18:36 UTC." />
         <StatusIndicator tone="idle" title="Paused in this browser" detail="Nothing is read or controlled here." />
         <StatusIndicator tone="warning" title="Google changed its page" detail="Reading is stuck until the relay is updated." />
         <StatusIndicator tone="danger" title="Signed out of Google" detail="Sign in again in this browser." />

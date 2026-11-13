@@ -1,0 +1,6 @@
+---
+"@tanksterai/css": minor
+"@tanksterai/react": minor
+---
+
+Outcomes, and a pattern for approvals. A flow that changes something now ends on an unmistakable result instead of a greyed-out button: the new `Outcome` component (a large icon in a tinted ring, a heading and what happened, in `success`, `danger`, `warning` and `neutral` tones; `level` sets the heading level; the title has `tabIndex={-1}` and no focus ring, so the page can focus it after a press, as what a screen reader announces). `Alert` gains a `success` variant and `StatusIndicator` a `success` tone, for an outcome the person wanted (`signal` stays the live mint). `Step` gains a `failed` state, with a cross and a "Failed:" label for screen readers (`failedLabel`). New recipes: `Patterns/Approval` (waiting, in progress, done, failed; on a phone the Approve and Decline buttons stack, each the full width), the screens the MCP front door's approval page and any other owner approval are built from, and `Tankster/Outcome`. The agent guide gains rule 13 (looks belong to the design system, behaviour to the product) and rule 14 (every flow ends on an outcome: the page moves focus to its heading and keeps the `role="status"` region in place, updating it in place); "An outcome is a heading" says a page that closes itself waits at least 20 seconds and says so once inside the status region.

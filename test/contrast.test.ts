@@ -89,10 +89,12 @@ describe.each(Object.entries(THEMES))("%s theme", (_, t) => {
     ["popover", [s.rgb("popover")]],
   ]
 
-  test("tinted badges, buttons, alerts, steps and the orbit chip keep their text readable", () => {
+  test("tinted badges, buttons, alerts, steps, outcomes and the orbit chip keep their text readable", () => {
     // Badges and the destructive button at rest: the role at 12% (color-mix … transparent 88%).
     // The destructive button on hover: 20% (transparent 80%). Steps: the current step's number in
-    // brand-text on 12% primary, a done step's check in success on 12% success.
+    // brand-text on 12% primary, a done step's check in success on 12% success, a failed step's cross
+    // in destructive on 12% destructive. Outcomes: the icon in its role on 12% of it (success,
+    // destructive, warning), or muted-foreground on muted (neutral, under "filled surfaces" above).
     const tints: [string, string, number][] = [
       ["signal", "signal", 12],
       ["warning", "warning", 12],
@@ -108,14 +110,14 @@ describe.each(Object.entries(THEMES))("%s theme", (_, t) => {
     }
     // Alerts: 8% of the role mixed into popover in OKLab, with foreground text. The orbit chip: the
     // same opaque fill, with the role as its text.
-    for (const role of ["signal", "warning", "destructive"]) {
+    for (const role of ["signal", "success", "warning", "destructive"]) {
       expect(contrast(s.rgb("foreground"), s.mixed(role, "popover", 92)), `foreground on the ${role} alert`).toBeGreaterThanOrEqual(TEXT)
       expect(contrast(s.rgb(role), s.mixed(role, "popover", 92)), `${role} on its orbit chip`).toBeGreaterThanOrEqual(TEXT)
     }
   })
 
-  test("control edges, the on track, focus rings, meters and status dots reach 3:1", () => {
-    const ui = ["input", "primary", "ring", "signal", "success", "destructive", "muted-foreground"]
+  test("control edges, the on track, focus rings, meters, status dots and outcome rings reach 3:1", () => {
+    const ui = ["input", "primary", "ring", "signal", "success", "warning", "destructive", "muted-foreground"]
     const uiSurfaces: [string, Rgb[]][] = [
       ["background", [s.bg]],
       ["glass", s.glass],
