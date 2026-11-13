@@ -7,6 +7,7 @@ const dotVariants = cva("relative inline-block size-2.5 shrink-0 rounded-full", 
     tone: {
       live: "bg-signal glow-signal animate-signal-pulse",
       idle: "bg-muted-foreground",
+      success: "bg-success",
       warning: "bg-warning",
       danger: "bg-destructive",
     },
@@ -17,6 +18,7 @@ const dotVariants = cva("relative inline-block size-2.5 shrink-0 rounded-full", 
 /**
  * A status headline: a coloured dot and a title, with optional detail underneath. The colour is never
  * the only signal: the title says the state in words. Wrap it in role="status" where it updates live.
+ * `live` is something running now (it pulses); `success` is something that finished as wanted.
  */
 function StatusIndicator({
   className,
