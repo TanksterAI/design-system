@@ -626,6 +626,7 @@
     "jsonld-organization",
     "jsonld-software-application",
     "patterns-approval--done",
+    "patterns-approval--failed",
     "patterns-approval--in-progress",
     "patterns-approval--waiting",
     "patterns-pages--accessibility-statement",

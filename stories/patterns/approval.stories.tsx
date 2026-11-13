@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import { CircleCheckIcon, KeyRoundIcon, TriangleAlertIcon } from "lucide-react"
+import { CircleCheckIcon, CircleXIcon, KeyRoundIcon, TriangleAlertIcon } from "lucide-react"
 import { expect, within } from "storybook/test"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -19,10 +19,21 @@ import { Step, Steps } from "@/components/tankster/steps"
 //   In progress  the decision is recorded: an outcome that cannot be missed, and what happens next
 //   Done         the action ran; the tab offers to close itself
 //
-// A page swaps one screen for the next in place; the outcome and the steps sit in a role="status"
-// region so the change is announced. Declined, expired and failed use the same In progress layout
-// with the Outcome's neutral, warning and danger tones, and a failed Step (see Tankster/Outcome and
-// Tankster/Steps). The copy here is an example: the product says what its own action is.
+//   Failed       the action ran and failed: the danger tone and a failed step
+//
+// A page swaps one screen for the next in place. After the press, it moves focus to the outcome's
+// heading (give the heading tabindex="-1" first): that is what a screen reader announces, because a
+// live region that arrives already filled is often not read. The outcome and the steps sit in a
+// role="status" region that then stays put, so the later changes nobody pressed for (In progress to
+// Done or Failed) are announced. Declined and expired use the In progress layout with the Outcome's
+// neutral and warning tones and no steps still to come (see Tankster/Outcome).
+//
+// A final screen may close its tab by itself, but never quickly: it counts down from 20 seconds
+// (WCAG 2.2.1, Timing Adjustable), says so in words once (the countdown is not a live region, so it
+// is not read out every second), offers "Keep open", and says the tab can be closed when the
+// browser refuses to close it. The buttons here are type="button": the product wires them (Approve
+// needs its script for the passkey anyway). The copy is an example: the product says what its own
+// action is.
 const meta = {
   title: "Patterns/Approval",
   // Each screen brings its own glass.
@@ -142,9 +153,7 @@ export const Done: Story = {
             </Steps>
           </div>
           <div className="glass-inset flex items-center justify-between gap-3 rounded-xl px-4 py-3">
-            <p className="m-0 text-sm" aria-live="polite">
-              Closing this tab in 3 seconds.
-            </p>
+            <p className="m-0 text-sm">Closing this tab in 20 seconds.</p>
             <Button type="button" size="sm" variant="outline">
               Keep open
             </Button>
@@ -156,6 +165,43 @@ export const Done: Story = {
   play: async ({ canvasElement }) => {
     const screen = within(canvasElement)
     await expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Done")
+    await expect(screen.getByRole("button", { name: "Keep open" })).toBeEnabled()
+    // The countdown is said once, not read out every second.
+    await expect(screen.getByText("Closing this tab in 20 seconds.").closest("[aria-live]")).toBeNull()
+  },
+}
+
+export const Failed: Story = {
+  render: () => (
+    <main className="w-full max-w-md">
+      <Card>
+        <CardContent className="flex flex-col gap-5">
+          <Header />
+          <div role="status" className="flex flex-col gap-5">
+            <Outcome tone="danger" level={1} icon={<CircleXIcon />} title="It failed">
+              coolify · application delete with volumes ran at 18:36 UTC, and Coolify answered an error. Claude has the details.
+            </Outcome>
+            <Steps aria-label="What happened" className="glass-inset rounded-xl px-4 py-3">
+              <Step state="done">You approved it</Step>
+              <Step state="done">Claude picked it up</Step>
+              <Step state="failed">The action ran</Step>
+            </Steps>
+          </div>
+          <div className="glass-inset flex items-center justify-between gap-3 rounded-xl px-4 py-3">
+            <p className="m-0 text-sm">Closing this tab in 20 seconds.</p>
+            <Button type="button" size="sm" variant="outline">
+              Keep open
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </main>
+  ),
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement)
+    await expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("It failed")
+    // The failure is said in words in the steps too, never only in colour.
+    await expect(screen.getByRole("status")).toHaveTextContent("Failed: The action ran")
     await expect(screen.getByRole("button", { name: "Keep open" })).toBeEnabled()
   },
 }

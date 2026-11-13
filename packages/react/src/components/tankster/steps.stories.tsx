@@ -33,7 +33,7 @@ export const Pairing: Story = {
   },
 }
 
-// A flow that stopped part-way: the failed step says so in words, and the steps after it stay upcoming.
+// A flow that ended on a failure: the failed step says so in words, never only in colour.
 export const Failed: Story = {
   render: () => (
     <Steps className="w-[320px]" aria-label="Progress">
