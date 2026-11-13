@@ -474,6 +474,7 @@
     "size-[55%]",
     "size-[65%]",
     "size-[70%]",
+    "sm:flex-1",
     "sm:flex-row",
     "sm:justify-end",
     "sm:p-10",

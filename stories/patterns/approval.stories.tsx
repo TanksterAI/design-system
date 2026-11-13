@@ -87,7 +87,7 @@ export const Waiting: Story = {
           {/* On a phone the choice stays in thumb reach while the arguments scroll past, stacked
               (Approve on top, each the full width) where the two do not fit side by side. */}
           <div className="glass sticky bottom-3 z-10 flex flex-col gap-2 rounded-xl p-2 sm:flex-row">
-            <Button type="button" size="lg" className="flex-1">
+            <Button type="button" size="lg" className="sm:flex-1">
               <KeyRoundIcon />
               Approve with passkey
             </Button>
