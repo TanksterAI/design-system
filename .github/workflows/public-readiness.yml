@@ -1,0 +1,164 @@
+# The secret scan this repository must pass before it is made public (issue #26). A public
+# repository exposes every commit on every branch, every pull request's head
+# (refs/pull/<n>/head) and every tag, for good, so this scans all of them. The organisation's
+# security workflow covers the history of the checked-out branch only.
+#
+#   gitleaks        every commit reachable from any branch, pull request head or tag
+#   detect-secrets  every version of every text file that ever existed (each unique blob once)
+#
+# It prints where a finding is and of what kind, never the value: no secret, no hash of one
+# (detect-secrets' hashed_secret is a plain SHA-1, which a short secret does not survive), and it
+# uploads nothing. On a public repository these logs are public too.
+#
+# Run it from the Actions tab (workflow_dispatch) on main, or push the branch that adds it.
+name: public-readiness
+
+on:
+  push:
+    branches: [chore/public-readiness]
+    paths: [.github/workflows/public-readiness.yml]
+  workflow_dispatch:
+
+concurrency:
+  group: public-readiness-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: Secrets in every ref and every blob
+    # Docker-free: the Cloud Run light lane when the organisation opens it, bound to this run
+    # (see "Light lane" in TanksterAI/.github's README), otherwise CI_RUNNER.
+    runs-on: ${{ (vars.CI_LIGHT_RUNNER == 'tankster-light' && format('tankster-light-{0}-{1}', github.run_id, github.run_attempt)) || vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # Every branch, every pull request head and every tag. Then the checkout's token is removed
+      # from .git/config before anything third-party is installed or run.
+      - name: Fetch every ref, then drop the token
+        id: refs
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --prune origin \
+            '+refs/heads/*:refs/remotes/origin/*' \
+            '+refs/pull/*/head:refs/remotes/pull/*' \
+            '+refs/tags/*:refs/tags/*'
+          git config --local --unset-all 'http.https://github.com/.extraheader' || true
+          if git config --local --get-regexp 'extraheader' >/dev/null; then
+            echo "::error::a token is still configured in .git/config"
+            exit 1
+          fi
+          branches=$(git for-each-ref --format='%(refname)' refs/remotes/origin | grep -vc '/HEAD$' || true)
+          pulls=$(git for-each-ref --format='%(refname)' refs/remotes/pull | wc -l)
+          tags=$(git for-each-ref --format='%(refname)' refs/tags | wc -l)
+          commits=$(git rev-list --all | wc -l)
+          {
+            echo "### What was scanned"
+            echo
+            echo "| Branches | Pull request heads | Tags | Commits |"
+            echo "|---|---|---|---|"
+            echo "| ${branches} | ${pulls} | ${tags} | ${commits} |"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      # The same release and checksum as TanksterAI/.github's security workflow.
+      - name: Install gitleaks
+        env:
+          VERSION: 8.30.1
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz" -o "${RUNNER_TEMP}/gitleaks.tar.gz"
+          echo "${SHA256}  ${RUNNER_TEMP}/gitleaks.tar.gz" | sha256sum -c -
+          mkdir -p "${RUNNER_TEMP}/bin"
+          tar -xzf "${RUNNER_TEMP}/gitleaks.tar.gz" -C "${RUNNER_TEMP}/bin" gitleaks
+
+      - name: gitleaks, every commit on every ref
+        id: gitleaks
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          "${RUNNER_TEMP}/bin/gitleaks" git . --log-opts="--all" --redact --no-banner \
+            --report-format json --report-path "${RUNNER_TEMP}/gitleaks.json" --exit-code 1
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+
+      - name: Install detect-secrets
+        run: |
+          python -m pip install --only-binary=:all: detect-secrets==1.5.0
+
+      # Each unique blob once, named by its object id, with the paths it appeared at kept aside.
+      # Binary files (the visual baselines, fonts) and blobs over 2 MB are left to gitleaks.
+      - name: detect-secrets, every version of every file
+        id: detect
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          dir="${RUNNER_TEMP}/blobs"
+          mkdir -p "${dir}"
+          git rev-list --objects --all \
+            | git cat-file --batch-check='%(objecttype) %(objectname) %(objectsize) %(rest)' \
+            | awk '$1 == "blob" && $3 < 2097152 { print $2 "\t" substr($0, length($1) + length($2) + length($3) + 4) }' \
+            | sort -u -k1,1 > "${RUNNER_TEMP}/blobs.tsv"
+          while IFS=$'\t' read -r oid path; do
+            case "${path}" in
+              *.png|*.woff2|*.woff|*.ttf|*.ico|*.jpg|*.gif|*.tgz) continue ;;
+            esac
+            git cat-file blob "${oid}" > "${dir}/${oid}"
+          done < "${RUNNER_TEMP}/blobs.tsv"
+          echo "Text blobs: $(find "${dir}" -type f | wc -l)" >> "${GITHUB_STEP_SUMMARY}"
+          ( cd "${dir}" && detect-secrets scan --all-files . ) > "${RUNNER_TEMP}/detect.json"
+          python - "${RUNNER_TEMP}/detect.json" "${RUNNER_TEMP}/blobs.tsv" >> "${GITHUB_STEP_SUMMARY}" <<'PY'
+          import json, sys
+          results = json.load(open(sys.argv[1]))["results"]
+          paths = {}
+          for line in open(sys.argv[2]):
+              oid, _, path = line.rstrip("\n").partition("\t")
+              paths[oid] = path
+          print("\n### detect-secrets\n")
+          if not results:
+              print("No findings.")
+              sys.exit(0)
+          print("| Kind | File (as committed) | Line | Blob |")
+          print("|---|---|---|---|")
+          for name, found in sorted(results.items()):
+              oid = name.removeprefix("./")
+              for f in found:
+                  print(f"| {f['type']} | {paths.get(oid, '?')} | {f['line_number']} | {oid[:12]} |")
+          sys.exit(1)
+          PY
+
+      - name: Verdict
+        if: always()
+        env:
+          GITLEAKS: ${{ steps.gitleaks.outcome }}
+          DETECT: ${{ steps.detect.outcome }}
+        run: |
+          set -euo pipefail
+          if [ -f "${RUNNER_TEMP}/gitleaks.json" ]; then
+            python - "${RUNNER_TEMP}/gitleaks.json" >> "${GITHUB_STEP_SUMMARY}" <<'PY'
+          import json, sys
+          found = json.load(open(sys.argv[1])) or []
+          print("\n### gitleaks\n")
+          if not found:
+              print("No findings.")
+          else:
+              print("| Rule | File | Line | Commit |")
+              print("|---|---|---|---|")
+              for f in found:
+                  print(f"| {f['RuleID']} | {f['File']} | {f['StartLine']} | {f['Commit'][:12]} |")
+          PY
+          fi
+          echo "gitleaks: ${GITLEAKS}, detect-secrets: ${DETECT}"
+          if [ "${GITLEAKS}" != "success" ] || [ "${DETECT}" != "success" ]; then
+            echo "::error::findings to review before this repository goes public: see the summary"
+            exit 1
+          fi
