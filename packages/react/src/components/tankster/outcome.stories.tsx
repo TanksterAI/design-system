@@ -8,6 +8,7 @@ const meta = {
   title: "Tankster/Outcome",
   component: Outcome,
   tags: ["autodocs"],
+  args: { tone: "success", icon: <CircleCheckIcon />, title: "Approved" },
 } satisfies Meta<typeof Outcome>
 
 export default meta
