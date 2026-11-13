@@ -36,23 +36,29 @@ jobs:
     permissions:
       contents: read
     steps:
+      # The checkout keeps no credential (actions/checkout v7 would otherwise leave one in an
+      # includeIf'd config file): third-party code is installed and run below.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
-      # Every branch, every pull request head and every tag. Then the checkout's token is removed
-      # from .git/config before anything third-party is installed or run.
-      - name: Fetch every ref, then drop the token
+      # Every branch, every pull request head and every tag. The token is passed to this one
+      # fetch on its command line's config and written nowhere.
+      - name: Fetch every ref
         id: refs
+        env:
+          TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          git fetch --no-tags --prune origin \
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "${TOKEN}" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=${auth}" fetch --no-tags --prune origin \
             '+refs/heads/*:refs/remotes/origin/*' \
             '+refs/pull/*/head:refs/remotes/pull/*' \
             '+refs/tags/*:refs/tags/*'
-          git config --local --unset-all 'http.https://github.com/.extraheader' || true
-          if git config --local --get-regexp 'extraheader' >/dev/null; then
-            echo "::error::a token is still configured in .git/config"
+          unset auth TOKEN
+          if git config --local --list | grep -qi 'extraheader\|includeif'; then
+            echo "::error::a credential is still configured in this repository's git config"
             exit 1
           fi
           branches=$(git for-each-ref --format='%(refname)' refs/remotes/origin | grep -vc '/HEAD$' || true)
@@ -115,7 +121,8 @@ jobs:
             git cat-file blob "${oid}" > "${dir}/${oid}"
           done < "${RUNNER_TEMP}/blobs.tsv"
           echo "Text blobs: $(find "${dir}" -type f | wc -l)" >> "${GITHUB_STEP_SUMMARY}"
-          ( cd "${dir}" && detect-secrets scan --all-files . ) > "${RUNNER_TEMP}/detect.json"
+          # Lockfiles' integrity fields are SHA hashes of public packages, high entropy by design.
+          ( cd "${dir}" && detect-secrets scan --all-files --exclude-lines '"integrity": ?"sha(1|256|384|512)-' . ) > "${RUNNER_TEMP}/detect.json"
           python - "${RUNNER_TEMP}/detect.json" "${RUNNER_TEMP}/blobs.tsv" >> "${GITHUB_STEP_SUMMARY}" <<'PY'
           import json, sys
           results = json.load(open(sys.argv[1]))["results"]
@@ -127,12 +134,22 @@ jobs:
           if not results:
               print("No findings.")
               sys.exit(0)
-          print("| Kind | File (as committed) | Line | Blob |")
-          print("|---|---|---|---|")
-          for name, found in sorted(results.items()):
+          # One row per file and kind: every version of a file is its own blob, so the same line
+          # recurs once per version that held it.
+          rows = {}
+          for name, found in results.items():
               oid = name.removeprefix("./")
               for f in found:
-                  print(f"| {f['type']} | {paths.get(oid, '?')} | {f['line_number']} | {oid[:12]} |")
+                  key = (paths.get(oid, "?"), f["type"])
+                  row = rows.setdefault(key, {"lines": set(), "blobs": set()})
+                  row["lines"].add(f["line_number"])
+                  row["blobs"].add(oid[:12])
+          print("| File (as committed) | Kind | Lines | Versions |")
+          print("|---|---|---|---|")
+          for (path, kind), row in sorted(rows.items()):
+              lines = sorted(row["lines"])
+              shown = ", ".join(map(str, lines[:8])) + (f" and {len(lines) - 8} more" if len(lines) > 8 else "")
+              print(f"| {path} | {kind} | {shown} | {len(row['blobs'])} |")
           sys.exit(1)
           PY
 
