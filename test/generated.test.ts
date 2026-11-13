@@ -26,7 +26,8 @@ describe("api/public-api.json", () => {
     expect(parsed.classes).toContain("glass")
     expect(parsed.classes).toContain("orbit")
     expect(parsed.recipes).toContain("components-dialog--confirm")
-    for (const name of ["Dialog", "DialogContent", "Meter", "Steps", "Step", "Field", "FieldError", "Button"]) {
+    expect(parsed.recipes).toContain("patterns-approval--waiting")
+    for (const name of ["Dialog", "DialogContent", "Meter", "Steps", "Step", "Field", "FieldError", "Button", "Outcome"]) {
       expect(parsed.components[name]?.kind, name).toBe("component")
     }
     expect(parsed.components.Button.props.variant.values).toContain("destructive-solid")
@@ -48,6 +49,10 @@ test("AGENTS.md is current, in both packages, and covers every token, component 
   for (const id of parsed.recipes) expect(fresh, id).toContain(`\`${id}\``)
   for (const rule of ["Glass always", "No raw colours", "No inline `style`", "Worker pages use the recipes", "private or public", 'lang="en-GB"']) {
     expect(fresh).toContain(rule)
+  }
+  // Where a look belongs, and how a flow ends: the rules that keep products from growing CSS of their own.
+  for (const rule of ["Looks belong to the design system, behaviour to the product", "Every flow ends on an outcome", "`Patterns/Approval`", "An outcome is a heading"]) {
+    expect(fresh, rule).toContain(rule)
   }
   // The usage rules that live in the components' contracts, not in their props.
   for (const rule of [
