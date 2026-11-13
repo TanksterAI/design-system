@@ -53,7 +53,8 @@ function Outcome({
       <span data-slot="outcome-icon" aria-hidden="true" className={outcomeIconVariants({ tone })}>
         {icon}
       </span>
-      <Heading data-slot="outcome-title" className="m-0 text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">
+      {/* Focused only by script, as what a screen reader announces (rule 14): no focus ring, it is not a control. */}
+      <Heading data-slot="outcome-title" className="m-0 text-2xl font-semibold tracking-tight outline-none [overflow-wrap:anywhere]">
         {title}
       </Heading>
       {children ? (

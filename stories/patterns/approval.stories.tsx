@@ -31,7 +31,7 @@ import { Step, Steps } from "@/components/tankster/steps"
 // A final screen may close its tab by itself, but never quickly: it counts down from 20 seconds
 // (WCAG 2.2.1, Timing Adjustable), says so in words once (the countdown is not a live region, so it
 // is not read out every second), offers "Keep open", and says the tab can be closed when the
-// browser refuses to close it. The buttons here are type="button": the product wires them (Approve
+// browser refuses to close it. On a phone the two buttons stack. The buttons here are type="button": the product wires them (Approve
 // needs its script for the passkey anyway). The copy is an example: the product says what its own
 // action is.
 const meta = {
@@ -84,8 +84,9 @@ export const Waiting: Story = {
             <Meter value={70} aria-label="Time left to decide" />
             <p className="m-0 text-xs text-muted-foreground">Expires at 18:42 UTC, in 7 minutes.</p>
           </div>
-          {/* On a phone the choice stays in thumb reach while the arguments scroll past. */}
-          <div className="glass sticky bottom-3 z-10 flex gap-2 rounded-xl p-2">
+          {/* On a phone the choice stays in thumb reach while the arguments scroll past, stacked
+              (Approve on top, each the full width) where the two do not fit side by side. */}
+          <div className="glass sticky bottom-3 z-10 flex flex-col gap-2 rounded-xl p-2 sm:flex-row">
             <Button type="button" size="lg" className="flex-1">
               <KeyRoundIcon />
               Approve with passkey
