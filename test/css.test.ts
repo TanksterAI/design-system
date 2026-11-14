@@ -14,6 +14,16 @@ const css = read("tankster.css")
 const version = JSON.parse(readFileSync(path.join(ROOT, "packages/css/package.json"), "utf8")).version
 
 describe("tankster.css", () => {
+  test("takes classes only from its declared sources, never from the package's prose", () => {
+    // Tailwind scans the stylesheet's own folder unless told not to, and makes utilities of words in
+    // README, AGENTS.md and CHANGELOG.md (the 1.1.0 CHANGELOG added cursor-grab this way).
+    const source = readFileSync(path.join(ROOT, "packages/css/src/tankster.css"), "utf8")
+    expect(source).toMatch(/^@import "tailwindcss" source\(none\);$/m)
+    const sources = [...source.matchAll(/^@source "([^"]+)";$/gm)].map((m) => m[1])
+    expect(sources).toEqual(["../../react/src", "../../../stories", "./recipes"])
+    for (const s of sources) expect(existsSync(path.join(ROOT, "packages/css/src", s)), s).toBe(true)
+  })
+
   test("declares its version", () => {
     expect(css).toContain(`--tankster-ui-version:"${version}"`)
     expect(css.startsWith(`/*! @tanksterai/css ${version} `)).toBe(true)
