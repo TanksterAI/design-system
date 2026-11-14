@@ -155,7 +155,14 @@ test("every workflow with a container job runs bash, which has pipefail (a conta
   for (const file of files) expect(read(file), file).toMatch(/\ndefaults:\n {2}run:\n(?: {4}#[^\n]*\n)* {4}shell: bash\n/)
 })
 
-describe("release.yml releases one commit, safely, and finishes a partial release", () => {
+// These tests run release.yml's own bash steps against fakes of git, gh, npm and the registry, so
+// each starts many short processes. How long that takes depends on the runner, not on what is
+// tested: on GitHub-hosted runners the slowest takes about 9 s, on the owner's Mac (amd64 through
+// Rosetta) several times that. So the whole block has one generous limit, RELEASE_TEST_TIMEOUT;
+// what each test asserts is unchanged.
+const RELEASE_TEST_TIMEOUT = 120_000
+
+describe("release.yml releases one commit, safely, and finishes a partial release", { timeout: RELEASE_TEST_TIMEOUT }, () => {
   const all = jobs(read("release.yml"))
   const VERSION = "1.0.0"
   const NAMES = ["tokens", "css", "react"]
@@ -521,7 +528,7 @@ esac`
       expect(plan({ statusError: true }).mode).toBe("exit 1")
       const notify = /\n {4}if: ([^\n]*)\n/.exec(all.notify)![1]
       expect(notify).not.toContain("blocked")
-    }, 30_000)
+    }, RELEASE_TEST_TIMEOUT)
 
     test("versions with pending changesets, does nothing at 0.0.0, and fails when GitHub cannot be asked", () => {
       expect(plan({ pending: true, published: ALL, tags: "version", release: "complete" }).mode).toBe("version")
@@ -1005,7 +1012,7 @@ esac`
       const again = run(decide, work, { ...base, GITHUB_OUTPUT: path.join(work, "out-again") })
       expect(again.code, again.out).toBe(0)
       expect(outputs(path.join(work, "out-again")).mode).toBe("none")
-    }, 30_000)
+    }, RELEASE_TEST_TIMEOUT)
 
     /**
      * Runs the chain on a version tagged on a commit whose workflow files are no longer main's.
@@ -1053,7 +1060,7 @@ esac`
 
     test("finishes a version tagged on a commit whose workflow files are no longer main's", () => {
       finishTagged()
-    }, 30_000)
+    }, RELEASE_TEST_TIMEOUT)
 
     test("finishes 1.0.0 as its first publish left it: tagged, a draft holding the tested SHA256SUMS, nothing published", () => {
       const { gh } = finishTagged({ draft: true })
@@ -1062,7 +1069,7 @@ esac`
       expect(calls.filter((l) => l.startsWith("gh release create"))).toEqual([])
       expect(calls.filter((l) => l.startsWith("gh release upload"))).toHaveLength(1)
       expect(readFileSync(path.join(gh, "assets"), "utf8")).toContain(`tankster-ui-${VERSION}.spdx.json`)
-    }, 30_000)
+    }, RELEASE_TEST_TIMEOUT)
 
     test("the first run's release commit (the version commit, before a workflow change) is refused, as GitHub refused it", () => {
       const { work, base, versionCommit, gh } = main()
@@ -1078,7 +1085,7 @@ esac`
       expect(draft.out).toContain("HTTP 403: Resource not accessible by integration")
       expect(existsSync(path.join(gh, "exists"))).toBe(false)
       expect(sums).toMatch(/^[0-9a-f]{64}$/)
-    }, 30_000)
+    }, RELEASE_TEST_TIMEOUT)
   })
 
   /** Removes the gates' tarballs, so the release job's step has to download them. */
