@@ -3,7 +3,13 @@
  * migration aliases and every class the components, stories and recipes use, compiled once at
  * build time so products need neither Tailwind nor React.
  */
-@import "tailwindcss";
+/*
+ * source(none): classes come from the three @source paths below and nowhere else. Without it,
+ * Tailwind also scans this package's own folder (README, AGENTS.md, CHANGELOG.md) and turns words
+ * in prose into utilities: the 1.1.0 CHANGELOG's mention of `cursor-grab` and `cursor-not-allowed`
+ * added both to the stylesheet and the public API.
+ */
+@import "tailwindcss" source(none);
 @import "./theme.css";
 @import "@tanksterai/tokens/tankster.css";
 
