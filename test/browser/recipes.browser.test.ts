@@ -161,6 +161,23 @@ test.each(PHONE_SCREENS)("%s fits a 360 px phone", async (id) => {
       const size = control.getAttribute("data-size") ?? ""
       if (size in HEIGHT) expect(box.height, `${control.textContent} (${size})`).toBeGreaterThanOrEqual(HEIGHT[size] - 0.5)
     }
+    // A dialog (Ask), opened: on the phone's screen, with every control inside it.
+    for (const dialog of shell.querySelectorAll("dialog")) {
+      dialog.showModal()
+      try {
+        const box = dialog.getBoundingClientRect()
+        expect(box.left, `#${dialog.id}`).toBeGreaterThanOrEqual(0)
+        expect(box.right, `#${dialog.id}`).toBeLessThanOrEqual(360.5)
+        expect(dialog.scrollWidth, `#${dialog.id} scrolls sideways`).toBeLessThanOrEqual(dialog.clientWidth + 1)
+        for (const control of dialog.querySelectorAll("button, input")) {
+          const c = control.getBoundingClientRect()
+          expect(c.left, control.textContent ?? "").toBeGreaterThanOrEqual(box.left - 0.5)
+          expect(c.right, control.textContent ?? "").toBeLessThanOrEqual(box.right + 0.5)
+        }
+      } finally {
+        dialog.close()
+      }
+    }
   } finally {
     await page.viewport(1024, 768)
   }

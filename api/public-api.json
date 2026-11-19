@@ -1287,6 +1287,9 @@
     "ShortId": {
       "kind": "component",
       "props": {
+        "copyLabel": {
+          "optional": true
+        },
         "short": {
           "optional": true
         },

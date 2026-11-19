@@ -228,14 +228,20 @@ async function leadsWithTheCard(canvasElement: HTMLElement, title: string) {
   const heading = screen.getByRole("heading", { level: 1 })
   await expect(heading).toHaveTextContent(title)
   const card = screen.getByRole("region", { name: title })
-  const first = canvasElement.querySelector("[data-slot=action-card], pre, [data-slot=claim-quote], [data-slot=ai-check]")
-  await expect(first).toBe(card)
-  // Raw requests and IDs only inside the collapsed details.
+  // Right after the brand line: nothing (no alert, no claim, no request) comes before it.
+  await expect(card.previousElementSibling?.querySelector("[data-slot=mark], svg")).toBeTruthy()
+  await expect(card.parentElement?.firstElementChild?.nextElementSibling).toBe(card)
+  // Raw requests and IDs only inside the collapsed details: no request element, OCID or digest outside it.
   const details = canvasElement.querySelector("details")!
   await expect(details.open).toBe(false)
   for (const raw of canvasElement.querySelectorAll("pre, [data-slot=short-id], [data-slot=key-value-table]")) await expect(details.contains(raw)).toBe(true)
-  // Claims say they are claims.
-  for (const claim of canvasElement.querySelectorAll("[data-slot=claim-quote], [data-slot=ai-check]")) await expect(claim.querySelector("figcaption")?.textContent).toBeTruthy()
+  const outside = canvasElement.cloneNode(true) as HTMLElement
+  outside.querySelector("details")!.remove()
+  await expect(outside.textContent).not.toMatch(/ocid1\.|[0-9a-f]{32}|\{\s*"/)
+  // Claims say whose claim they are.
+  for (const claim of canvasElement.querySelectorAll("[data-slot=claim-quote], [data-slot=ai-check]")) {
+    await expect(claim.querySelector(":scope > figcaption")?.textContent).toMatch(/^(Claude says why|You asked|Claude answers|AI check: verify against the facts above)$/)
+  }
   return screen
 }
 

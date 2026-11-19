@@ -24,7 +24,10 @@ export const Default: Story = {
   ),
   play: async ({ canvasElement }) => {
     const details = canvasElement.querySelector("details")!
-    const trigger = within(canvasElement).getByText("What happens to the data")
+    // The summary is the control, named by its text (testing-library gives <summary> no role to find it by).
+    const trigger = within(canvasElement).getByText("What happens to the data").closest("summary")!
+    await expect(trigger).toHaveAttribute("data-slot", "collapsible-trigger")
+    await expect(trigger).toHaveAccessibleName("What happens to the data")
     await expect(details.open).toBe(false)
     // The browser opens and closes it: no JavaScript of ours.
     await userEvent.click(trigger)
@@ -33,7 +36,7 @@ export const Default: Story = {
     await expect(details.open).toBe(false)
     // From the keyboard too, where real input is available.
     if (trustedUserEvent) {
-      trigger.closest("summary")!.focus()
+      trigger.focus()
       await trustedUserEvent.keyboard("{Enter}")
       await expect(details.open).toBe(true)
       await trustedUserEvent.keyboard(" ")

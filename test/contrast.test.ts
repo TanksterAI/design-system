@@ -148,10 +148,8 @@ describe.each(Object.entries(THEMES))("%s theme", (_, t) => {
     for (const role of ["success", "warning", "destructive", "muted-foreground"]) {
       expect(worst(s.rgb(role), s.glass), `the AI check's ${role} state on glass`).toBeGreaterThanOrEqual(TEXT)
     }
-    // The AI check's dot repeats its state: a status graphic, 3:1 against glass.
-    for (const role of ["success", "warning", "destructive", "muted-foreground"]) {
-      expect(worst(s.rgb(role), s.glass), `the AI check's ${role} dot on glass`).toBeGreaterThanOrEqual(UI)
-    }
+    // (The AI check's dot repeats its state in the same role on the same glass, so the 4.5:1 above covers
+    // its 3:1 as a status graphic.)
   })
 
   test("control edges, the on track, focus rings, meters, status dots and outcome rings reach 3:1", () => {

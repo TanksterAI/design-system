@@ -88,6 +88,13 @@ export const CostsMoney: Story = {
       </ActionFacts>
     </ActionCard>
   ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    // Anything that costs money says so in words, in the danger tone; a partial undo in the warning tone.
+    await expect(canvas.getByText(/^Costs money/).closest("[data-tone]")).toHaveAttribute("data-tone", "danger")
+    await expect(canvas.getByText(/^Partly/).closest("[data-tone]")).toHaveAttribute("data-tone", "warning")
+    await expect(canvas.getByText("High risk")).toBeInTheDocument()
+  },
 }
 
 export const Claims: Story = {
@@ -173,8 +180,18 @@ export const RequestDetails: Story = {
     await expect(json.textContent).toContain(shortenId(INSTANCE))
     await expect(shortenId(INSTANCE)).toBe("ocid1.instance…ek2q7a")
     await expect(within(json).getByText(INSTANCE)).toHaveClass("sr-only")
-    const copies = canvas.getAllByRole("button", { name: "Copy the full ID" })
+    // Each copy button says which ID it copies.
+    const copies = canvas.getAllByRole("button", { name: `Copy ${shortenId(INSTANCE)}` })
     await expect(copies[0]).toHaveAttribute("data-copy", INSTANCE)
+    await expect(canvas.getByRole("button", { name: `Copy ${shortenId(DIGEST)}` })).toHaveAttribute("data-copy", DIGEST)
+    // A selection copies the request as it is: the shortened form is not selectable.
+    const range = document.createRange()
+    range.selectNodeContents(canvasElement.querySelector("pre")!)
+    const selection = window.getSelection()!
+    selection.removeAllRanges()
+    selection.addRange(range)
+    await expect(selection.toString().replace(/\s+/g, "")).toBe(`POSThttps://iaas.uk-london-1.oraclecloud.com/20160918/instances/${INSTANCE}?action=STOP`)
+    selection.removeAllRanges()
     await expect(canvas.getByRole("table", { name: "Headers" })).toBeInTheDocument()
     // Nothing scrolls sideways: every block wraps within the panel.
     for (const block of canvasElement.querySelectorAll("pre, table")) await expect(block.scrollWidth).toBeLessThanOrEqual(block.clientWidth + 1)

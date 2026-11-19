@@ -255,11 +255,28 @@ describe("the approval card's parts", () => {
     expect(block).toContain('{\n  &quot;id&quot;: &quot;')
     expect(block).toContain(`<span class="sr-only">${OCID}</span>`)
     expect(block).toContain(`data-copy="${OCID}"`)
-    expect(block).toContain(`aria-hidden="true" title="${OCID}">${shortenId(OCID)}</span>`)
+    expect(block).toContain(`aria-hidden="true" title="${OCID}" class="select-none">${shortenId(OCID)}</span>`)
     expect(shortenId(OCID)).toBe("ocid1.instance\u2026ek2q7a")
     expect(shortenId("9c1f0b6d2e8a4f7c3b5d1e9a0f2c4b6d")).toBe("9c1f0b6d\u20262c4b6d")
     expect(shortenId("short-id-12345")).toBe("short-id-12345")
-    expect(attributes(html, /<button[^>]*data-copy=[^>]*>/)).toMatchObject({ type: "button", "aria-label": "Copy the full ID" })
+    expect(attributes(html, /<button[^>]*data-copy=[^>]*>/)).toMatchObject({ type: "button", "aria-label": `Copy ${shortenId(OCID)}` })
+    // The shortened form is decoration: a selection copies the whole ID, never both.
+    expect(block).toContain(`<span aria-hidden="true" title="${OCID}" class="select-none">`)
+  })
+
+  test("only ID-shaped strings are shortened, and an escaped string earlier on does not stop it", () => {
+    const shown = (json: unknown) => renderToString(<CodeBlock json={json} />)
+    const ids = (json: unknown) => (shown(json).match(/data-slot="short-id"/g) ?? []).length
+    expect(ids({ note: "line1\nline2", id: OCID })).toBe(1)
+    expect(ids({ path: "C:\\tmp", a: OCID, b: OCID })).toBe(2)
+    expect(ids({ digest: "9c1f0b6d2e8a4f7c3b5d1e9a0f2c4b6d8e1a3c5f7b9d0e2a4c6f8b1d3e5a7c9f", uuid: "123e4567-e89b-12d3-a456-426614174000" })).toBe(2)
+    // Hosts and names are what the owner checks: never shortened.
+    expect(ids({ host: "iaas.uk-london-1.oraclecloud.com.attacker.example", name: "production-database-primary-eu-west" })).toBe(0)
+    expect(shown({ host: "iaas.uk-london-1.oraclecloud.com.attacker.example" })).toContain("iaas.uk-london-1.oraclecloud.com.attacker.example")
+    // A value JSON cannot write is a sentence, not a failed render.
+    expect(shown({ n: 1n })).toContain("cannot be shown as JSON")
+    expect(shortenId(OCID, 0)).toBe("ocid1.instance\u2026a")
+    expect(shortenId("ocid1.averyveryverylongkindname.x1234")).toBe("ocid1.averyveryverylongkindname.x1234")
   })
 
   test("headers are a table with column and row headers", () => {
