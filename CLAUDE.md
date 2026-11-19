@@ -9,7 +9,7 @@ An npm workspace of three packages, released together by Changesets (a fixed gro
 - `packages/tokens`: the DTCG 2025.10 source in `tokens/` (raw OKLCH primitives in `color.tokens.json`; `themes/dark` and `themes/light` only alias them; `aliases/tk.tokens.json` maps the old `--tk-*` names), built by `scripts/build.mjs` with Style Dictionary into `dist/` (committed).
 - `packages/react`: the components in `src/`, with their stories beside them; built by TypeScript to `dist/`.
 - `packages/css`: `src/theme.css` (the Tailwind theme, glass utilities, forced-colours and reduced-motion rules), `src/tankster.css` (the compile entry) and `src/recipes/` (head, JSON-LD and page templates); `scripts/build.mjs` compiles one stylesheet with the Tailwind CLI, copies the fonts and renders every story to an HTML recipe.
-- `stories/`: the introduction, foundations and whole-screen patterns. `scripts/`: the API file, the agent guide, the gates and the drift report. `test/`: every gate.
+- `stories/`: the introduction, foundations and whole-screen patterns. `scripts/`: the API file, the agent guide, the gates, the drift report and the design-system page (`design-artifact.mjs`). `test/`: every gate.
 
 ## What belongs here, and what belongs in a product
 
@@ -49,3 +49,4 @@ Products (the MCP front door, Browser Relay, mcp-commerce, the website, Quarterd
 - `npm run storybook`, `npm run build-storybook`
 - Deploys: Cloudflare Workers Builds runs `npm run build-storybook` and `npx wrangler deploy` on pushes to `main` (settings in the README). Never deploy by hand with personal credentials. The hostname is public unless the Cloudflare Access application "Tankster Storybook" protects it: never delete or loosen that application, never rename the Worker without moving the Access app first, never turn on `preview_urls`, and keep preview builds off.
 - Releases: only `release.yml` publishes. Never `npm publish` by hand.
+- The design-system page on claude.ai ("Ember Glass", made from the Design System type) is code-owned: `npm run design-artifact` (after `npm run build`) writes all its files from the built packages into `build/design-artifact/`, and a daily scheduled Claude session republishes them when a new release tag appears (`npm run design-artifact -- --help` gives the procedure). Never edit the page by hand; change this repository.
