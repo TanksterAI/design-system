@@ -116,6 +116,44 @@ describe.each(Object.entries(THEMES))("%s theme", (_, t) => {
     }
   })
 
+  // An approval's card and claims (Patterns/Approval): the risk chip in its header (a badge on the
+  // card's glass-inset, or on glass in a history row), the cost and undo values in their tones, and the
+  // AI check's state words on the glass beside the card. Each is said in words; these keep the words
+  // readable on every surface the pattern puts them on.
+  test("the risk chip, the card's toned facts and the AI check's states keep their words readable", () => {
+    const approvalSurfaces: [string, Rgb[]][] = [
+      ["glass", s.glass],
+      ["glass-inset", s.inset],
+      ["popover", [s.rgb("popover")]],
+    ]
+    // RiskChip: low is the outline badge (muted-foreground, no fill); medium and high are the warning and
+    // destructive badges (the role at 12%).
+    const chips: [string, string, string | null][] = [
+      ["low", "muted-foreground", null],
+      ["medium", "warning", "warning"],
+      ["high", "destructive", "destructive"],
+    ]
+    for (const [risk, fg, fill] of chips) {
+      for (const [name, bases] of approvalSurfaces) {
+        const behind = fill ? s.tint(fill, 12, bases) : bases
+        expect(worst(s.rgb(fg), behind), `the ${risk} risk chip over ${name}`).toBeGreaterThanOrEqual(TEXT)
+      }
+    }
+    // ActionFact values (success "Free", danger "Costs money", warning "Not known") on the card's
+    // glass-inset; AiCheck's state words (success, warning, destructive, muted-foreground when
+    // unavailable) on glass.
+    for (const role of ["success", "destructive", "warning"]) {
+      expect(worst(s.rgb(role), s.inset), `${role} fact on the action card`).toBeGreaterThanOrEqual(TEXT)
+    }
+    for (const role of ["success", "warning", "destructive", "muted-foreground"]) {
+      expect(worst(s.rgb(role), s.glass), `the AI check's ${role} state on glass`).toBeGreaterThanOrEqual(TEXT)
+    }
+    // The AI check's dot repeats its state: a status graphic, 3:1 against glass.
+    for (const role of ["success", "warning", "destructive", "muted-foreground"]) {
+      expect(worst(s.rgb(role), s.glass), `the AI check's ${role} dot on glass`).toBeGreaterThanOrEqual(UI)
+    }
+  })
+
   test("control edges, the on track, focus rings, meters, status dots and outcome rings reach 3:1", () => {
     const ui = ["input", "primary", "ring", "signal", "success", "warning", "destructive", "muted-foreground"]
     const uiSurfaces: [string, Rgb[]][] = [

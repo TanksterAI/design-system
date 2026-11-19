@@ -121,8 +121,21 @@ test("the checks axe does not make catch what they are meant to catch", () => {
 
 // Every approval screen on a 360 px phone, inside the page shell's 16 px padding (document.html):
 // nothing wider than its box (screen-reader-only text clips by design) and no control outside the
-// panel. The visual baselines are 1024 px wide, so only this would see a phone-width overflow.
-test.each(["patterns-approval--waiting", "patterns-approval--in-progress", "patterns-approval--done", "patterns-approval--failed"])("%s fits a 360 px phone", async (id) => {
+// panel. The visual baselines are 1024 px wide, so only this would see a phone-width overflow. The
+// request details are opened first, so the exact request is measured too (it must wrap, never scroll
+// sideways); a closed dialog (Ask) has no box, so its controls are not measured.
+const PHONE_SCREENS = [
+  "patterns-approval--waiting",
+  "patterns-approval--card",
+  "patterns-approval--card-with-mismatch",
+  "patterns-approval--ask-thread",
+  "patterns-approval--unknown-operation",
+  "patterns-approval--history-row",
+  "patterns-approval--in-progress",
+  "patterns-approval--done",
+  "patterns-approval--failed",
+]
+test.each(PHONE_SCREENS)("%s fits a 360 px phone", async (id) => {
   const recipe = index.recipes.find((r) => r.id === id)
   expect(recipe, id).toBeDefined()
   // A real phone viewport: the pattern's layout switches at the sm breakpoint, which reads the viewport.
@@ -132,6 +145,7 @@ test.each(["patterns-approval--waiting", "patterns-approval--in-progress", "patt
     document.body.innerHTML = `<div class="w-[360px] p-4">${html(recipe!.file)}</div>`
     await document.fonts.ready
     const shell = document.body.firstElementChild!
+    for (const details of shell.querySelectorAll("details")) details.open = true
     const panel = shell.querySelector('[data-slot="card"]')!.getBoundingClientRect()
     const overflowing = [...shell.querySelectorAll("*")]
       .filter((e) => !e.classList.contains("sr-only") && getComputedStyle(e).display !== "inline" && e.scrollWidth > e.clientWidth + 1)
@@ -140,6 +154,7 @@ test.each(["patterns-approval--waiting", "patterns-approval--in-progress", "patt
     // Each button keeps its size's full height (lg 44 px, sm 32 px): a flex rule must not squash it.
     const HEIGHT: Record<string, number> = { lg: 44, sm: 32 }
     for (const control of shell.querySelectorAll("button")) {
+      if (control.closest("dialog:not([open])")) continue
       const box = control.getBoundingClientRect()
       expect(box.right, control.textContent ?? "").toBeLessThanOrEqual(panel.right + 0.5)
       expect(box.left, control.textContent ?? "").toBeGreaterThanOrEqual(panel.left - 0.5)

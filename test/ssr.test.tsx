@@ -21,7 +21,10 @@ const { CardFooter, CardHeader, CardTitle } = ui
 const { CodeDisplay, FactItem, FactList, Input, Kbd, Label, Mark, Separator, SettingGroup, SettingRow, Skeleton, Spinner } = ui
 const { StatusIndicator, Switch, Meter, Steps, Step, Field, FieldLabel, FieldDescription, FieldError } = ui
 const { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription, DialogClose } = ui
-const { Outcome } = ui
+const { Outcome, ActionCard, ActionCardHeader, ActionCardTitle, ActionFacts, ActionFact, AiCheck, ClaimQuote, RiskChip } = ui
+const { Collapsible, CollapsibleTrigger, CollapsibleContent, CodeBlock, KeyValueTable, ShortId, shortenId, AI_CHECK_LABEL } = ui
+
+const OCID = "ocid1.instance.oc1.uk-london-1.anwgiljrz6zkcfqc4bn3xvp5qmdr7wuyhlk2tqfxnj4y3o2ek2q7a"
 
 const EVERY_COMPONENT = (
   <main>
@@ -79,6 +82,31 @@ const EVERY_COMPONENT = (
           <FieldError id="f-error">Wrong</FieldError>
         </Field>
         <Button variant="destructive-solid">Delete</Button>
+        <ActionCard aria-labelledby="card-title">
+          <ActionCardHeader>
+            Oracle Cloud <RiskChip risk="high" />
+          </ActionCardHeader>
+          <ActionCardTitle id="card-title" level={1}>
+            Stop the server oci-runner-1
+          </ActionCardTitle>
+          <ActionFacts>
+            <ActionFact label="Cost" tone="success">
+              Free
+            </ActionFact>
+          </ActionFacts>
+        </ActionCard>
+        <ClaimQuote label="Claude says why" source="Claude Code">
+          It is stuck.
+        </ClaimQuote>
+        <AiCheck state="mismatch">Says restart, does terminate.</AiCheck>
+        <Collapsible>
+          <CollapsibleTrigger>Request details</CollapsibleTrigger>
+          <CollapsibleContent>
+            <CodeBlock json={{ id: OCID, n: 1 }} />
+            <KeyValueTable caption="Headers" rows={[["if-match", "abc"]]} />
+            <ShortId value={OCID} />
+          </CollapsibleContent>
+        </Collapsible>
         <Dialog id="confirm">
           <DialogTrigger>Open</DialogTrigger>
           <DialogContent>
@@ -194,6 +222,51 @@ describe("server rendering", () => {
     expect(attributes(html, /<h1[^>]*data-slot="outcome-title"[^>]*>/)).toMatchObject({ tabindex: "-1" })
     expect(attributes(html, /<span[^>]*data-slot="outcome-icon"[^>]*>/)).toMatchObject({ "aria-hidden": "true" })
     expect(attributes(html, /<div[^>]*data-slot="outcome"[^>]*>/)).toMatchObject({ "data-tone": "success" })
+  })
+})
+
+describe("the approval card's parts", () => {
+  const html = renderToString(EVERY_COMPONENT)
+
+  test("the risk chip says the risk in words, and the card's title is a heading at the level asked for", () => {
+    expect(html).toMatch(/<span data-slot="risk-chip" data-risk="high"[^>]*>High risk<\/span>/)
+    expect(html).toMatch(/<h1 data-slot="action-card-title"[^>]*id="card-title"[^>]*>Stop the server oci-runner-1<\/h1>/)
+    expect(attributes(html, /<section[^>]*data-slot="action-card"[^>]*>/)).toMatchObject({ "aria-labelledby": "card-title" })
+    expect(html).toMatch(/<div data-slot="action-fact" data-tone="success"[^>]*><dt[^>]*>Cost<\/dt><dd[^>]*>Free<\/dd><\/div>/)
+  })
+
+  test("a claim and an AI check are labelled figures, and the AI check's label is fixed", () => {
+    expect(html).toMatch(/<figure data-slot="claim-quote"[^>]*><figcaption[^>]*>Claude says why<\/figcaption><blockquote[^>]*>\u201cIt is stuck.\u201d<\/blockquote>/)
+    expect(AI_CHECK_LABEL).toBe("AI check: verify against the facts above")
+    expect(html).toMatch(new RegExp(`<figure data-slot="ai-check" data-state="mismatch"[^>]*><figcaption[^>]*>${AI_CHECK_LABEL}</figcaption>`))
+    expect(html).toContain("Does not match the facts")
+  })
+
+  test("the request details are a closed <details>, opened by the browser without JavaScript", () => {
+    expect(attributes(html, /<details[^>]*>/)).toMatchObject({ "data-slot": "collapsible" })
+    expect(attributes(html, /<details[^>]*>/)).not.toHaveProperty("open")
+    expect(html).toMatch(/<details[^>]*><summary data-slot="collapsible-trigger"/)
+    expect(renderToString(<Collapsible defaultOpen><CollapsibleTrigger>T</CollapsibleTrigger></Collapsible>)).toMatch(/<details[^>]*\sopen=""/)
+  })
+
+  test("JSON is pretty-printed, wraps, and keeps every long ID whole for screen readers and copying", () => {
+    const block = /<pre data-slot="code-block"[^>]*>[\s\S]*?<\/pre>/.exec(html)![0]
+    expect(attributes(block, /<pre[^>]*>/).class).toContain("whitespace-pre-wrap")
+    expect(block).toContain('{\n  &quot;id&quot;: &quot;')
+    expect(block).toContain(`<span class="sr-only">${OCID}</span>`)
+    expect(block).toContain(`data-copy="${OCID}"`)
+    expect(block).toContain(`aria-hidden="true" title="${OCID}">${shortenId(OCID)}</span>`)
+    expect(shortenId(OCID)).toBe("ocid1.instance\u2026ek2q7a")
+    expect(shortenId("9c1f0b6d2e8a4f7c3b5d1e9a0f2c4b6d")).toBe("9c1f0b6d\u20262c4b6d")
+    expect(shortenId("short-id-12345")).toBe("short-id-12345")
+    expect(attributes(html, /<button[^>]*data-copy=[^>]*>/)).toMatchObject({ type: "button", "aria-label": "Copy the full ID" })
+  })
+
+  test("headers are a table with column and row headers", () => {
+    const table = /<table data-slot="key-value-table"[\s\S]*?<\/table>/.exec(html)![0]
+    expect(table).toContain("<caption")
+    expect(table).toMatch(/<th scope="col"[^>]*>Name<\/th><th scope="col"[^>]*>Value<\/th>/)
+    expect(table).toMatch(/<th scope="row"[^>]*>if-match<\/th><td[^>]*>abc<\/td>/)
   })
 })
 
