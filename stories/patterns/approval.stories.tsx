@@ -7,7 +7,7 @@ import { submitInStory } from "../support/submit-in-story"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
+import { Card as Panel, CardContent } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
@@ -204,12 +204,12 @@ const WARNING = (
 function Screen({ children }: { children: React.ReactNode }) {
   return (
     <main className="w-full max-w-md" aria-labelledby="approval-title">
-      <Card>
+      <Panel>
         <CardContent className="flex flex-col gap-4">
           <Header />
           {children}
         </CardContent>
-      </Card>
+      </Panel>
     </main>
   )
 }
@@ -286,8 +286,7 @@ export const Waiting: Story = {
   },
 }
 
-export const Card_: Story = {
-  name: "Card",
+export const Card: Story = {
   render: () => (
     <Screen>
       <Action kind="stop" />
@@ -407,7 +406,7 @@ export const HistoryRow: Story = {
   name: "History row",
   render: () => (
     <main className="w-full max-w-md" aria-labelledby="history-title">
-      <Card>
+      <Panel>
         <CardContent className="flex flex-col gap-4">
           <Header />
           <h1 id="history-title" className="m-0 text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">
@@ -433,7 +432,7 @@ export const HistoryRow: Story = {
             ))}
           </FactList>
         </CardContent>
-      </Card>
+      </Panel>
     </main>
   ),
   play: async ({ canvasElement }) => {
@@ -450,7 +449,7 @@ export const HistoryRow: Story = {
 export const InProgress: Story = {
   render: () => (
     <main className="w-full max-w-md">
-      <Card>
+      <Panel>
         <CardContent className="flex flex-col gap-5">
           <Header />
           <div role="status" className="flex flex-col gap-5">
@@ -465,7 +464,7 @@ export const InProgress: Story = {
           </div>
           <p className="m-0 text-center text-xs text-muted-foreground">You can close this tab: the action runs either way.</p>
         </CardContent>
-      </Card>
+      </Panel>
     </main>
   ),
   play: async ({ canvasElement }) => {
@@ -479,7 +478,7 @@ export const InProgress: Story = {
 export const Done: Story = {
   render: () => (
     <main className="w-full max-w-md">
-      <Card>
+      <Panel>
         <CardContent className="flex flex-col gap-5">
           <Header />
           <div role="status" className="flex flex-col gap-5">
@@ -500,7 +499,7 @@ export const Done: Story = {
             </Button>
           </div>
         </CardContent>
-      </Card>
+      </Panel>
     </main>
   ),
   play: async ({ canvasElement }) => {
@@ -518,7 +517,7 @@ export const Done: Story = {
 export const Failed: Story = {
   render: () => (
     <main className="w-full max-w-md">
-      <Card>
+      <Panel>
         <CardContent className="flex flex-col gap-5">
           <Header />
           <div role="status" className="flex flex-col gap-5">
@@ -539,7 +538,7 @@ export const Failed: Story = {
             </Button>
           </div>
         </CardContent>
-      </Card>
+      </Panel>
     </main>
   ),
   play: async ({ canvasElement }) => {
