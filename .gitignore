@@ -1,5 +1,7 @@
 node_modules/
 storybook-static/
+# The design-system page's files, written by npm run design-artifact.
+build/
 .wrangler/
 *.log
 .DS_Store
