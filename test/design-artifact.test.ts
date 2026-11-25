@@ -2,12 +2,13 @@
 // shape claude.ai's Design System type reads: every token valid and in one namespace, every role an
 // alias of a primitive in both themes, and a card for every export. The bundles and previews are
 // built by the script itself (npm run design-artifact), which fails on any of the checks it carries.
-import { readFileSync } from "node:fs"
+import { execFileSync } from "node:child_process"
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 
 import { describe, expect, test } from "vitest"
 
-import { declarations, FAMILIES, sourceNotes, tokensJson } from "../scripts/design-artifact.mjs"
+import { declarations, declared, FAMILIES, propType, sourceNotes, tokensJson } from "../scripts/design-artifact.mjs"
 
 const ROOT = path.resolve(import.meta.dirname, "..")
 const api = JSON.parse(readFileSync(path.join(ROOT, "api/public-api.json"), "utf8"))
@@ -97,5 +98,35 @@ describe("component cards", () => {
     }
     // An unresolved prop type throws in declarations(); `unknown` appears only where the source says so.
     expect(dts).toContain("  json?: unknown\n")
+    // Types come from the part's own declaration, never from a comment or another part's signature.
+    expect(dts).toContain("  level?: 1 | 2 | 3\n")
+    expect(dts).toContain("  errors?: Array<{ message?: string } | undefined>\n")
+    expect(dts).not.toMatch(/^ {2}\w+\??: .*(?:\*\/|\/\*)/m)
+  })
+
+  test("index.d.ts is valid TypeScript", () => {
+    const dir = path.join(ROOT, "build/test-design-artifact")
+    rmSync(dir, { recursive: true, force: true })
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(path.join(dir, "index.d.ts"), declarations())
+    const tsc = path.join(ROOT, "node_modules/.bin/tsc")
+    const args = ["--ignoreConfig", "--noEmit", "--strict", "--moduleResolution", "bundler", "--module", "esnext", "--jsx", "react-jsx", "--types", "react", path.join(dir, "index.d.ts")]
+    try {
+      execFileSync(tsc, args, { cwd: ROOT, encoding: "utf8", stdio: "pipe" })
+    } catch (error) {
+      const { stdout, stderr } = error as { stdout?: string; stderr?: string }
+      throw new Error(`tsc rejected index.d.ts:\n${stdout ?? ""}${stderr ?? ""}`)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }, 60_000)
+
+  test("a prop or a part the declarations do not give is an error, not a guess", () => {
+    const dts = "declare function Thing({ a, ...props }: {\n    /** a: not a type */\n    a?: string;\n}): JSX.Element;\ndeclare function other(b: number): string;\n"
+    expect(propType(dts, "Thing", "a", {})).toBe("string")
+    expect(() => propType(dts, "Thing", "b", {})).toThrow(/Thing\.b: no type/)
+    expect(propType(dts, "Thing", "className", {})).toContain("string")
+    expect(declared(dts, "other")).toBe("declare function other(b: number): string;")
+    expect(() => declared(dts, "missing")).toThrow(/missing: no declaration/)
   })
 })

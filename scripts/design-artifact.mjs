@@ -352,6 +352,11 @@ export const FAMILIES = [
     rules: ["A card is its own glass surface: put it on the ambient backdrop or the background, never inside another glass panel.", "`size=\"sm\"` tightens the spacing and radius for a 360 px popup."],
   },
   {
+    name: "Collapsible", src: "ui/collapsible.tsx", parts: ["Collapsible", "CollapsibleTrigger", "CollapsibleContent"], group: "Components", height: 260,
+    stories: [{ file: "ui/collapsible.stories.tsx", name: "Default" }, { file: "ui/collapsible.stories.tsx", name: "Open" }],
+    summary: "A disclosure on the native <details> and <summary>: the browser opens and closes it, with no JavaScript.",
+    rules: ["Closed unless `defaultOpen`. The trigger's text is its name: say what opens (“Request details”)."],
+  },  {
     name: "Dialog", src: "ui/dialog.tsx", parts: ["Dialog", "DialogTrigger", "DialogContent", "DialogHeader", "DialogFooter", "DialogTitle", "DialogDescription", "DialogClose"], group: "Components", height: 460,
     stories: [{ file: "ui/dialog.stories.tsx", name: "Confirm" }],
     summary: "A modal on the native <dialog>, opened and closed without JavaScript; press the trigger to open it.",
@@ -389,12 +394,7 @@ export const FAMILIES = [
     summary: "A value in a known range (time left on a code, storage used), on the native <meter>.",
     rules: ["Name every meter: `aria-label=\"Time left on the code\"`, or a `<label for>` pointing at it.", "Update it by setting its `value` attribute: it needs no style attribute and no JavaScript."],
   },
-  {
-    name: "Collapsible", src: "ui/collapsible.tsx", parts: ["Collapsible", "CollapsibleTrigger", "CollapsibleContent"], group: "Components", height: 260,
-    stories: [{ file: "ui/collapsible.stories.tsx", name: "Default" }, { file: "ui/collapsible.stories.tsx", name: "Open" }],
-    summary: "A disclosure on the native <details> and <summary>: the browser opens and closes it, with no JavaScript.",
-    rules: ["Closed unless `defaultOpen`. The trigger's text is its name: say what opens (“Request details”)."],
-  },
+
   {
     name: "Separator", src: "ui/separator.tsx", parts: ["Separator"], group: "Components", height: 260,
     stories: [{ file: "ui/form.stories.tsx", name: "Primitives" }],
@@ -418,43 +418,26 @@ export const FAMILIES = [
     summary: "An on/off setting that takes effect at once: a native checkbox with role=\"switch\".",
     rules: ["Name it with a `<label>` like any input. It submits with its form and works without JavaScript. For a labelled row with a description, use `SettingRow`."],
   },
+
+
+
+
+
   {
     name: "ActionCard", src: "tankster/action-card.tsx", parts: ["ActionCard", "ActionCardHeader", "ActionCardTitle", "ActionFacts", "ActionFact"], group: "Tankster", height: 420,
     stories: [{ file: "tankster/approval-card.stories.tsx", name: "Card" }, { file: "tankster/approval-card.stories.tsx", name: "CostsMoney" }],
     summary: "What an approval will do, in words: the server, the risk, the time left, a verb-first title, then Effect, Undo, Cost and Asked by.",
     rules: [
       "Every approval screen leads with it (rule 15). Its content comes from the product, built from the request; its look is here.",
-      "Label the card by its title (`aria-labelledby`). Anything that costs money says so, in the `danger` tone; `success` is only for Free.",
+      "Label the card by its title (`aria-labelledby`). Anything that costs money or cannot be undone says so, in the `danger` tone; `success` is only for Free.",
+      "An operation the product does not know gets a generic card: `high` risk, with “Not known” (in the `warning` tone) wherever it cannot know.",
     ],
-  },
-  {
-    name: "RiskChip", src: "tankster/risk-chip.tsx", parts: ["RiskChip"], group: "Tankster", height: 200,
-    stories: [{ file: "tankster/approval-card.stories.tsx", name: "RiskChips" }],
-    summary: "An approval's risk, said in words: low, medium or high.",
-    rules: ["Low is the outline badge, never green: low is not safe. An unknown operation is high."],
-  },
-  {
-    name: "ClaimQuote", src: "tankster/claim-quote.tsx", parts: ["ClaimQuote"], group: "Tankster", height: 300,
-    stories: [{ file: "tankster/approval-card.stories.tsx", name: "Claims" }],
-    summary: "Someone's words (the agent's reason, its answer), labelled as a claim and set apart from the card's facts.",
-    rules: ["Always under a label that says whose words they are (“Claude says why”). With `empty`, it says that no reason was given."],
-  },
-  {
+  },  {
     name: "AiCheck", src: "tankster/ai-check.tsx", parts: ["AiCheck", "AI_CHECK_LABEL"], group: "Tankster", height: 460,
     stories: [{ file: "tankster/approval-card.stories.tsx", name: "AiCheckStates" }],
     summary: "An AI's reading of a request against the card's facts: match, partial, mismatch or unavailable.",
     rules: ["Its label is fixed (`AI_CHECK_LABEL`): an AI's words are a claim to check, never a fact. A mismatch also gets a destructive `Alert` above the actions."],
-  },
-  {
-    name: "RequestDetails", src: "tankster/request-details.tsx", parts: ["CodeBlock", "KeyValueTable", "ShortId", "shortenId"], group: "Tankster", height: 460,
-    stories: [{ file: "tankster/approval-card.stories.tsx", name: "RequestDetails" }],
-    summary: "The exact request, for the collapsed details: pretty JSON that wraps, headers as a table, and long IDs shortened in the middle.",
-    rules: [
-      "Raw requests, JSON and IDs only ever appear inside a closed `Collapsible`.",
-      "`ShortId` keeps the whole ID for screen readers, `title` and its copy button's `data-copy`; the product's script wires the copy.",
-    ],
-  },
-  {
+  },  {
     name: "AmbientBackdrop", src: "tankster/ambient-backdrop.tsx", parts: ["AmbientBackdrop"], group: "Tankster", height: 260,
     stories: [],
     custom: "AmbientBackdrop",
@@ -462,6 +445,11 @@ export const FAMILIES = [
     rules: ["Put it first inside a `relative isolate` container. Text and controls never sit on the glow: put them on glass."],
   },
   {
+    name: "ClaimQuote", src: "tankster/claim-quote.tsx", parts: ["ClaimQuote"], group: "Tankster", height: 300,
+    stories: [{ file: "tankster/approval-card.stories.tsx", name: "Claims" }],
+    summary: "Someone's words (the agent's reason, its answer), labelled as a claim and set apart from the card's facts.",
+    rules: ["Always under a label that says whose words they are (“Claude says why”). With `empty`, the children say that nothing was said (“Claude gave no reason”), shown without quotation marks."],
+  },  {
     name: "CodeDisplay", src: "tankster/code-display.tsx", parts: ["CodeDisplay"], group: "Tankster", height: 200,
     stories: [{ file: "tankster/tankster.stories.tsx", name: "PairingCode" }],
     summary: "A one-time code shown to be typed elsewhere, spaced into groups.",
@@ -484,6 +472,19 @@ export const FAMILIES = [
     rules: ["Every flow ends on an outcome, in a `role=\"status\"` region, with focus moved to its heading. Use `level={1}` when it is the whole screen."],
   },
   {
+    name: "RequestDetails", src: "tankster/request-details.tsx", parts: ["CodeBlock", "KeyValueTable", "ShortId", "shortenId"], group: "Tankster", height: 460,
+    stories: [{ file: "tankster/approval-card.stories.tsx", name: "RequestDetails" }],
+    summary: "The exact request, for the collapsed details: pretty JSON that wraps, headers as a table, and long IDs shortened in the middle.",
+    rules: [
+      "Raw requests, JSON and IDs only ever appear inside a closed `Collapsible`.",
+      "`ShortId` keeps the whole ID for screen readers, `title` and its copy button's `data-copy`; the product's script wires the copy.",
+    ],
+  },  {
+    name: "RiskChip", src: "tankster/risk-chip.tsx", parts: ["RiskChip"], group: "Tankster", height: 200,
+    stories: [{ file: "tankster/approval-card.stories.tsx", name: "RiskChips" }],
+    summary: "An approval's risk, said in words: low, medium or high.",
+    rules: ["Low is the outline badge, never green: low is not safe. An unknown operation is high."],
+  },  {
     name: "SettingRow", src: "tankster/setting-row.tsx", parts: ["SettingGroup", "SettingRow"], group: "Tankster", height: 300,
     stories: [{ file: "tankster/tankster.stories.tsx", name: "Settings" }],
     summary: "A labelled switch with a description, in a recessed group of settings.",
@@ -540,12 +541,39 @@ export function sourceNotes(file, parts) {
   return notes
 }
 
-/** The type of a prop as the built declarations write it, where they do. */
-function propType(/** @type {string} */ dts, /** @type {string} */ prop, /** @type {{ values?: string[] }} */ info) {
+const escape = (/** @type {string} */ s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+const uncommented = (/** @type {string} */ code) => code.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "")
+
+/** From `from`, the text up to the first `;` outside brackets (an arrow's `>` is not a bracket). */
+function untilSemicolon(/** @type {string} */ code, /** @type {number} */ from) {
+  let depth = 0
+  for (let i = from; i < code.length; i++) {
+    const c = code[i]
+    if (c === "(" || c === "[" || c === "{") depth++
+    else if (c === ")" || c === "]" || c === "}") depth--
+    else if (c === ";" && depth === 0) return code.slice(from, i)
+    if (depth < 0) return code.slice(from, i)
+  }
+  return code.slice(from)
+}
+
+/** One part's own declaration in a .d.ts, without comments: so a prop is never read from a comment or from another part. */
+function declarationOf(/** @type {string} */ dts, /** @type {string} */ part) {
+  const code = uncommented(dts)
+  const start = new RegExp(`^declare (?:function|const) ${escape(part)}\\b`, "m").exec(code)
+  if (!start) return null
+  return `${untilSemicolon(code, start.index)};`
+}
+
+/**
+ * The type of a prop as the built declarations write it, in the part's own declaration; Base UI's props,
+ * which the declarations import rather than spell out, from BASE_UI. Anything else throws.
+ */
+export function propType(/** @type {string} */ dts, /** @type {string} */ part, /** @type {string} */ prop, /** @type {{ values?: string[] }} */ info) {
   if (info.values) return info.values.map((v) => JSON.stringify(v)).join(" | ")
-  const m = new RegExp(`\\b${prop}\\??:\\s*([^;\\n]+?);?\\n`).exec(dts)
-  if (m) return m[1].trim()
-  // Base UI's own props, which the declarations import rather than spell out.
+  const code = declarationOf(dts, part) ?? ""
+  const m = new RegExp(`^\\s+${escape(prop)}\\??:\\s*`, "m").exec(code)
+  if (m) return untilSemicolon(code, m.index + m[0].length).replace(/\s+/g, " ").replace(/\{ (.*?);? \}/g, "{ $1 }").trim()
   const BASE_UI = {
     className: "string | ((state: object) => string)",
     render: "React.ReactElement | ((props: object, state: object) => React.ReactElement)",
@@ -554,7 +582,7 @@ function propType(/** @type {string} */ dts, /** @type {string} */ prop, /** @ty
     orientation: "\"horizontal\" | \"vertical\"",
   }
   const base = BASE_UI[/** @type {keyof typeof BASE_UI} */ (prop)]
-  if (!base) throw new Error(`${prop}: no type in the package's .d.ts (add it to BASE_UI if Base UI declares it)`)
+  if (!base) throw new Error(`${part}.${prop}: no type in the package's .d.ts (add it to BASE_UI if Base UI declares it)`)
   return base
 }
 
@@ -562,10 +590,10 @@ function propType(/** @type {string} */ dts, /** @type {string} */ prop, /** @ty
  * A function's or a constant's declaration, from the package's .d.ts: `declare function shortenId(id: string,
  * tail?: number): string;`, or a literal constant as `declare const AI_CHECK_LABEL: "…";`.
  */
-function declared(/** @type {string} */ dts, /** @type {string} */ part) {
-  const fn = new RegExp(`^declare function ${part}\\([^;]*;`, "m").exec(dts)?.[0]
-  if (fn) return fn
-  const value = new RegExp(`^declare const ${part}(?:: ([^;=]+)| = ([^;]+));`, "m").exec(dts)
+export function declared(/** @type {string} */ dts, /** @type {string} */ part) {
+  const own = declarationOf(dts, part)
+  if (own?.startsWith(`declare function ${part}(`)) return own.replace(/\s+/g, " ")
+  const value = own && new RegExp(`^declare const ${escape(part)}(?:: ([\\s\\S]+)| = ([\\s\\S]+));$`).exec(own)
   if (value) return `declare const ${part}: ${(value[1] ?? value[2]).trim()};`
   throw new Error(`${part}: no declaration in the package's .d.ts`)
 }
@@ -598,8 +626,9 @@ export function declarations() {
       }
       const props = Object.entries(entry.props)
       lines.push(`export interface ${part}Props {`)
-      for (const [prop, info] of props) lines.push(`  ${prop}${info.optional ? "?" : ""}: ${propType(dts, prop, info)}`)
-      lines.push("  children?: React.ReactNode", "}", `export declare function ${part}(props: ${part}Props): React.ReactElement`, "")
+      for (const [prop, info] of props) lines.push(`  ${prop}${info.optional ? "?" : ""}: ${propType(dts, part, prop, info)}`)
+      if (!entry.props.children) lines.push("  children?: React.ReactNode")
+      lines.push("}", `export declare function ${part}(props: ${part}Props): React.ReactElement`, "")
     }
   }
   lines.push(`declare global { interface Window { ${NAMESPACE}: { ${members.join("; ")} } } }`, "")
@@ -623,7 +652,7 @@ function familyReadme(/** @type {Family} */ family) {
       continue
     }
     if (entry.kind === "function" || entry.kind === "value") {
-      out.push(`- \`${declared(dts, part).replace(/^declare /, "").replace(/;$/, "")}\``, "")
+      out.push(`**${part}**: \`${declared(dts, part).replace(/^declare /, "").replace(/;$/, "")}\``, "")
       continue
     }
     const props = Object.entries(entry.props)
@@ -631,12 +660,12 @@ function familyReadme(/** @type {Family} */ family) {
     if (props.length) {
       out.push("| Prop | Type |", "| --- | --- |")
       for (const [prop, info] of props) {
-        out.push(`| \`${prop}${info.optional ? "?" : ""}\` | \`${propType(dts, prop, info).replace(/\|/g, "\\|")}\` |`)
+        out.push(`| \`${prop}${info.optional ? "?" : ""}\` | \`${propType(dts, part, prop, info).replace(/\|/g, "\\|")}\` |`)
       }
       out.push("")
     }
   }
-  out.push("Every part also takes its element's normal attributes, except `style`.", "")
+  if (family.parts.some((p) => api.components[p].kind === "component")) out.push("Every component also takes its element's normal attributes, except `style`.", "")
   if (slots.length) out.push(`Data slots: ${slots.map((/** @type {string} */ s) => `\`${s}\``).join(", ")}.`, "")
   const stories = family.stories.map((s) => s.name)
   out.push(
