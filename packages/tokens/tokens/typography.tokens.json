@@ -8,6 +8,10 @@
     "mono": {
       "$value": ["Geist Mono Variable", "ui-monospace", "SF Mono", "Menlo", "monospace"],
       "$description": "Geist Mono (SIL OFL 1.1), self-hosted by @tanksterai/css"
+    },
+    "voice": {
+      "$value": "{font-family.sans}",
+      "$description": "Words someone said, quoted as a claim (an agent's reason, an AI's words): Geist, set in italic by the components that quote. One token, so the voice can change in one place"
     }
   }
 }

@@ -25,6 +25,7 @@
       "--easing-standard",
       "--font-family-mono",
       "--font-family-sans",
+      "--font-family-voice",
       "--foreground",
       "--glass",
       "--glass-blur",
@@ -131,6 +132,7 @@
     "[&::-moz-meter-bar]:bg-(--meter-fill)",
     "[&::-moz-meter-bar]:bg-none",
     "[&::-moz-meter-bar]:rounded-full",
+    "[&::-webkit-details-marker]:hidden",
     "[&::-webkit-meter-bar]:bg-muted",
     "[&::-webkit-meter-bar]:bg-none",
     "[&::-webkit-meter-bar]:border-0",
@@ -171,6 +173,7 @@
     "[overflow-wrap:anywhere]",
     "absolute",
     "active:not-aria-[haspopup]:scale-[0.97]",
+    "align-middle",
     "animate-pulse",
     "animate-rise",
     "animate-signal-pulse",
@@ -225,9 +228,14 @@
     "border-[color-mix(in_oklab,var(--success),transparent_45%)]",
     "border-[color-mix(in_oklab,var(--warning),transparent_45%)]",
     "border-[color-mix(in_oklab,var(--warning),transparent_60%)]",
+    "border-border",
+    "border-dashed",
     "border-destructive",
     "border-glass-border",
     "border-input",
+    "border-s-2",
+    "border-separate",
+    "border-spacing-0",
     "border-success",
     "border-t",
     "border-transparent",
@@ -255,6 +263,7 @@
     "data-[size=sm]:h-5",
     "data-[size=sm]:rounded-xl",
     "data-[size=sm]:w-8.5",
+    "data-[state=mismatch]:border-destructive",
     "data-[tone=destructive]:[--meter-fill:var(--destructive)]",
     "data-[tone=signal]:[--meter-fill:var(--signal)]",
     "data-[tone=warning]:[--meter-fill:var(--warning)]",
@@ -293,7 +302,10 @@
     "focus-visible:ring-ring",
     "font-medium",
     "font-mono",
+    "font-normal",
+    "font-sans",
     "font-semibold",
+    "font-voice",
     "forced-colors:hidden",
     "gap-(--card-spacing)",
     "gap-0.5",
@@ -315,6 +327,7 @@
     "grid",
     "grid-cols-2",
     "grid-cols-[1.25rem_1fr]",
+    "grid-cols-[5.5rem_1fr]",
     "grid-cols-[auto_1fr]",
     "group",
     "group-data-[disabled=true]:opacity-50",
@@ -338,11 +351,18 @@
     "group-data-[state=failed]/step:bg-[color-mix(in_oklab,var(--destructive),transparent_88%)]",
     "group-data-[state=failed]/step:border-destructive",
     "group-data-[state=failed]/step:text-destructive",
+    "group-data-[tone=danger]/fact:font-semibold",
+    "group-data-[tone=danger]/fact:text-destructive",
+    "group-data-[tone=success]/fact:font-semibold",
+    "group-data-[tone=success]/fact:text-success",
+    "group-data-[tone=warning]/fact:font-semibold",
     "group-data-[tone=warning]/fact:text-foreground",
     "group-data-[tone=warning]/fact:text-warning",
     "group-has-[>svg]/alert:col-start-2",
+    "group-open/collapsible:rotate-90",
     "group/alert",
     "group/card",
+    "group/collapsible",
     "group/fact",
     "group/field",
     "group/step",
@@ -373,6 +393,8 @@
     "inline-flex",
     "inset-0",
     "isolate",
+    "italic",
+    "items-baseline",
     "items-center",
     "items-start",
     "justify-between",
@@ -398,6 +420,8 @@
     "min-h-dvh",
     "min-w-0",
     "min-w-5",
+    "ms-1",
+    "ms-auto",
     "mt-0.5",
     "mx-auto",
     "opacity-0",
@@ -415,6 +439,7 @@
     "p-4",
     "p-5",
     "p-6",
+    "pb-1.5",
     "pe-8",
     "peer",
     "peer-checked:bg-primary",
@@ -430,6 +455,7 @@
     "placeholder:text-muted-foreground",
     "pointer-events-none",
     "ps-4",
+    "pt-3",
     "px-(--card-spacing)",
     "px-1",
     "px-2.5",
@@ -443,6 +469,7 @@
     "py-4",
     "reduce-transparency:hidden",
     "relative",
+    "resize",
     "right-[-15%]",
     "ring",
     "rounded-2xl",
@@ -474,8 +501,10 @@
     "size-[55%]",
     "size-[65%]",
     "size-[70%]",
+    "sm:basis-full",
     "sm:flex-1",
     "sm:flex-row",
+    "sm:flex-wrap",
     "sm:justify-end",
     "sm:p-10",
     "sr-only",
@@ -484,6 +513,8 @@
     "starting:open:translate-y-2",
     "static",
     "sticky",
+    "table",
+    "table-fixed",
     "tabular-nums",
     "text-2xl",
     "text-3xl",
@@ -524,12 +555,15 @@
     "transition-[translate,background-color]",
     "transition-colors",
     "transition-discrete",
+    "transition-transform",
     "translate-y-2",
     "underline",
     "underline-offset-3",
     "underline-offset-4",
     "uppercase",
+    "visible",
     "w-1/2",
+    "w-2/5",
     "w-3/4",
     "w-[300px]",
     "w-[320px]",
@@ -547,6 +581,12 @@
     "z-10"
   ],
   "slots": [
+    "action-card",
+    "action-card-header",
+    "action-card-title",
+    "action-fact",
+    "action-facts",
+    "ai-check",
     "alert",
     "alert-description",
     "alert-title",
@@ -560,7 +600,12 @@
     "card-footer",
     "card-header",
     "card-title",
+    "claim-quote",
+    "code-block",
     "code-display",
+    "collapsible",
+    "collapsible-content",
+    "collapsible-trigger",
     "dialog-close",
     "dialog-content",
     "dialog-description",
@@ -576,6 +621,7 @@
     "field-label",
     "input",
     "kbd",
+    "key-value-table",
     "label",
     "mark",
     "meter",
@@ -583,9 +629,11 @@
     "outcome-description",
     "outcome-icon",
     "outcome-title",
+    "risk-chip",
     "separator",
     "setting-group",
     "setting-row",
+    "short-id",
     "skeleton",
     "spinner",
     "status-indicator",
@@ -609,6 +657,8 @@
     "components-button--with-icon",
     "components-card--glass",
     "components-card--small",
+    "components-collapsible--default",
+    "components-collapsible--open",
     "components-dialog--confirm",
     "components-dialog--open",
     "components-form-and-primitives--field-states",
@@ -626,14 +676,25 @@
     "head-public",
     "jsonld-organization",
     "jsonld-software-application",
+    "patterns-approval--ask-thread",
+    "patterns-approval--card",
+    "patterns-approval--card-with-mismatch",
     "patterns-approval--done",
     "patterns-approval--failed",
+    "patterns-approval--history-row",
     "patterns-approval--in-progress",
+    "patterns-approval--unknown-operation",
     "patterns-approval--waiting",
     "patterns-pages--accessibility-statement",
     "patterns-screens--consent-page",
     "patterns-screens--relay-popup-online",
     "patterns-screens--relay-popup-pairing",
+    "tankster-approval-card--ai-check-states",
+    "tankster-approval-card--card",
+    "tankster-approval-card--claims",
+    "tankster-approval-card--costs-money",
+    "tankster-approval-card--request-details",
+    "tankster-approval-card--risk-chips",
     "tankster-building-blocks--facts",
     "tankster-building-blocks--marks",
     "tankster-building-blocks--pairing-code",
@@ -645,6 +706,63 @@
     "tankster-steps--pairing"
   ],
   "components": {
+    "ActionCard": {
+      "kind": "component",
+      "props": {}
+    },
+    "ActionCardHeader": {
+      "kind": "component",
+      "props": {}
+    },
+    "ActionCardTitle": {
+      "kind": "component",
+      "props": {
+        "level": {
+          "optional": true
+        }
+      }
+    },
+    "ActionFact": {
+      "kind": "component",
+      "props": {
+        "label": {
+          "optional": false
+        },
+        "tone": {
+          "optional": true,
+          "values": [
+            "danger",
+            "default",
+            "success",
+            "warning"
+          ]
+        }
+      }
+    },
+    "ActionFacts": {
+      "kind": "component",
+      "props": {}
+    },
+    "AI_CHECK_LABEL": {
+      "kind": "value"
+    },
+    "AiCheck": {
+      "kind": "component",
+      "props": {
+        "state": {
+          "optional": false,
+          "values": [
+            "match",
+            "mismatch",
+            "partial",
+            "unavailable"
+          ]
+        },
+        "stateLabel": {
+          "optional": true
+        }
+      }
+    },
     "Alert": {
       "kind": "component",
       "props": {
@@ -780,8 +898,30 @@
       "kind": "component",
       "props": {}
     },
+    "ClaimQuote": {
+      "kind": "component",
+      "props": {
+        "empty": {
+          "optional": true
+        },
+        "label": {
+          "optional": false
+        },
+        "source": {
+          "optional": true
+        }
+      }
+    },
     "cn": {
       "kind": "function"
+    },
+    "CodeBlock": {
+      "kind": "component",
+      "props": {
+        "json": {
+          "optional": true
+        }
+      }
     },
     "CodeDisplay": {
       "kind": "component",
@@ -796,6 +936,22 @@
           "optional": true
         }
       }
+    },
+    "Collapsible": {
+      "kind": "component",
+      "props": {
+        "defaultOpen": {
+          "optional": true
+        }
+      }
+    },
+    "CollapsibleContent": {
+      "kind": "component",
+      "props": {}
+    },
+    "CollapsibleTrigger": {
+      "kind": "component",
+      "props": {}
     },
     "Dialog": {
       "kind": "component",
@@ -986,6 +1142,23 @@
       "kind": "component",
       "props": {}
     },
+    "KeyValueTable": {
+      "kind": "component",
+      "props": {
+        "caption": {
+          "optional": true
+        },
+        "nameLabel": {
+          "optional": true
+        },
+        "rows": {
+          "optional": false
+        },
+        "valueLabel": {
+          "optional": true
+        }
+      }
+    },
     "Label": {
       "kind": "component",
       "props": {}
@@ -1041,6 +1214,19 @@
     "outcomeIconVariants": {
       "kind": "function"
     },
+    "RiskChip": {
+      "kind": "component",
+      "props": {
+        "risk": {
+          "optional": false,
+          "values": [
+            "high",
+            "low",
+            "medium"
+          ]
+        }
+      }
+    },
     "Separator": {
       "kind": "component",
       "props": {
@@ -1092,6 +1278,23 @@
         },
         "value": {
           "optional": true
+        }
+      }
+    },
+    "shortenId": {
+      "kind": "function"
+    },
+    "ShortId": {
+      "kind": "component",
+      "props": {
+        "copyLabel": {
+          "optional": true
+        },
+        "short": {
+          "optional": true
+        },
+        "value": {
+          "optional": false
         }
       }
     },
