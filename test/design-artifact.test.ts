@@ -92,8 +92,10 @@ describe("component cards", () => {
     const dts = declarations()
     for (const [name, entry] of Object.entries(api.components as Record<string, { kind: string }>)) {
       if (name === "cn") continue
-      expect(dts).toContain(entry.kind === "function" ? `export declare function ${name}(` : `export interface ${name}Props {`)
+      const declaration = { function: `export declare function ${name}(`, value: `export declare const ${name}: ` }[entry.kind] ?? `export interface ${name}Props {`
+      expect(dts).toContain(declaration)
     }
-    expect(dts).not.toContain(": unknown")
+    // An unresolved prop type throws in declarations(); `unknown` appears only where the source says so.
+    expect(dts).toContain("  json?: unknown\n")
   })
 })

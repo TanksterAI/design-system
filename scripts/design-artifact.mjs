@@ -390,6 +390,12 @@ export const FAMILIES = [
     rules: ["Name every meter: `aria-label=\"Time left on the code\"`, or a `<label for>` pointing at it.", "Update it by setting its `value` attribute: it needs no style attribute and no JavaScript."],
   },
   {
+    name: "Collapsible", src: "ui/collapsible.tsx", parts: ["Collapsible", "CollapsibleTrigger", "CollapsibleContent"], group: "Components", height: 260,
+    stories: [{ file: "ui/collapsible.stories.tsx", name: "Default" }, { file: "ui/collapsible.stories.tsx", name: "Open" }],
+    summary: "A disclosure on the native <details> and <summary>: the browser opens and closes it, with no JavaScript.",
+    rules: ["Closed unless `defaultOpen`. The trigger's text is its name: say what opens (“Request details”)."],
+  },
+  {
     name: "Separator", src: "ui/separator.tsx", parts: ["Separator"], group: "Components", height: 260,
     stories: [{ file: "ui/form.stories.tsx", name: "Primitives" }],
     summary: "A hairline between groups of content, horizontal or vertical.",
@@ -411,6 +417,42 @@ export const FAMILIES = [
     stories: [{ file: "ui/switch.stories.tsx", name: "Labelled" }, { file: "ui/switch.stories.tsx", name: "States" }, { file: "ui/switch.stories.tsx", name: "RightToLeft" }],
     summary: "An on/off setting that takes effect at once: a native checkbox with role=\"switch\".",
     rules: ["Name it with a `<label>` like any input. It submits with its form and works without JavaScript. For a labelled row with a description, use `SettingRow`."],
+  },
+  {
+    name: "ActionCard", src: "tankster/action-card.tsx", parts: ["ActionCard", "ActionCardHeader", "ActionCardTitle", "ActionFacts", "ActionFact"], group: "Tankster", height: 420,
+    stories: [{ file: "tankster/approval-card.stories.tsx", name: "Card" }, { file: "tankster/approval-card.stories.tsx", name: "CostsMoney" }],
+    summary: "What an approval will do, in words: the server, the risk, the time left, a verb-first title, then Effect, Undo, Cost and Asked by.",
+    rules: [
+      "Every approval screen leads with it (rule 15). Its content comes from the product, built from the request; its look is here.",
+      "Label the card by its title (`aria-labelledby`). Anything that costs money says so, in the `danger` tone; `success` is only for Free.",
+    ],
+  },
+  {
+    name: "RiskChip", src: "tankster/risk-chip.tsx", parts: ["RiskChip"], group: "Tankster", height: 200,
+    stories: [{ file: "tankster/approval-card.stories.tsx", name: "RiskChips" }],
+    summary: "An approval's risk, said in words: low, medium or high.",
+    rules: ["Low is the outline badge, never green: low is not safe. An unknown operation is high."],
+  },
+  {
+    name: "ClaimQuote", src: "tankster/claim-quote.tsx", parts: ["ClaimQuote"], group: "Tankster", height: 300,
+    stories: [{ file: "tankster/approval-card.stories.tsx", name: "Claims" }],
+    summary: "Someone's words (the agent's reason, its answer), labelled as a claim and set apart from the card's facts.",
+    rules: ["Always under a label that says whose words they are (“Claude says why”). With `empty`, it says that no reason was given."],
+  },
+  {
+    name: "AiCheck", src: "tankster/ai-check.tsx", parts: ["AiCheck", "AI_CHECK_LABEL"], group: "Tankster", height: 460,
+    stories: [{ file: "tankster/approval-card.stories.tsx", name: "AiCheckStates" }],
+    summary: "An AI's reading of a request against the card's facts: match, partial, mismatch or unavailable.",
+    rules: ["Its label is fixed (`AI_CHECK_LABEL`): an AI's words are a claim to check, never a fact. A mismatch also gets a destructive `Alert` above the actions."],
+  },
+  {
+    name: "RequestDetails", src: "tankster/request-details.tsx", parts: ["CodeBlock", "KeyValueTable", "ShortId", "shortenId"], group: "Tankster", height: 460,
+    stories: [{ file: "tankster/approval-card.stories.tsx", name: "RequestDetails" }],
+    summary: "The exact request, for the collapsed details: pretty JSON that wraps, headers as a table, and long IDs shortened in the middle.",
+    rules: [
+      "Raw requests, JSON and IDs only ever appear inside a closed `Collapsible`.",
+      "`ShortId` keeps the whole ID for screen readers, `title` and its copy button's `data-copy`; the product's script wires the copy.",
+    ],
   },
   {
     name: "AmbientBackdrop", src: "tankster/ambient-backdrop.tsx", parts: ["AmbientBackdrop"], group: "Tankster", height: 260,
@@ -511,7 +553,21 @@ function propType(/** @type {string} */ dts, /** @type {string} */ prop, /** @ty
     focusableWhenDisabled: "boolean",
     orientation: "\"horizontal\" | \"vertical\"",
   }
-  return BASE_UI[/** @type {keyof typeof BASE_UI} */ (prop)] ?? "unknown"
+  const base = BASE_UI[/** @type {keyof typeof BASE_UI} */ (prop)]
+  if (!base) throw new Error(`${prop}: no type in the package's .d.ts (add it to BASE_UI if Base UI declares it)`)
+  return base
+}
+
+/**
+ * A function's or a constant's declaration, from the package's .d.ts: `declare function shortenId(id: string,
+ * tail?: number): string;`, or a literal constant as `declare const AI_CHECK_LABEL: "…";`.
+ */
+function declared(/** @type {string} */ dts, /** @type {string} */ part) {
+  const fn = new RegExp(`^declare function ${part}\\([^;]*;`, "m").exec(dts)?.[0]
+  if (fn) return fn
+  const value = new RegExp(`^declare const ${part}(?:: ([^;=]+)| = ([^;]+));`, "m").exec(dts)
+  if (value) return `declare const ${part}: ${(value[1] ?? value[2]).trim()};`
+  throw new Error(`${part}: no declaration in the package's .d.ts`)
 }
 
 /** components/index.d.ts: one <Part>Props interface and declaration per export, for the page's cards. */
@@ -532,8 +588,12 @@ export function declarations() {
       const entry = api[part]
       if (!entry) throw new Error(`${part} is not in api/public-api.json`)
       members.push(`${part}: typeof ${part}`)
-      if (entry.kind === "function") {
+      if (entry.kind === "function" && /Variants$/.test(part)) {
         lines.push(`/** Returns the class names of a ${family.name} variant. */`, `export declare function ${part}(props?: Record<string, string | null | undefined>): string`, "")
+        continue
+      }
+      if (entry.kind === "function" || entry.kind === "value") {
+        lines.push(`export ${declared(dts, part)}`, "")
         continue
       }
       const props = Object.entries(entry.props)
@@ -558,8 +618,12 @@ function familyReadme(/** @type {Family} */ family) {
   out.push("## Props", "")
   for (const part of family.parts) {
     const entry = api.components[part]
-    if (entry.kind === "function") {
+    if (entry.kind === "function" && /Variants$/.test(part)) {
       out.push(`- \`${part}(props)\`: the class names of a variant, for styling another element the same way.`)
+      continue
+    }
+    if (entry.kind === "function" || entry.kind === "value") {
+      out.push(`- \`${declared(dts, part).replace(/^declare /, "").replace(/;$/, "")}\``, "")
       continue
     }
     const props = Object.entries(entry.props)
