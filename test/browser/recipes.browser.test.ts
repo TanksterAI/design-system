@@ -281,6 +281,15 @@ test("the layout invariants catch what they are meant to catch", () => {
   // A control in a region that scrolls sideways is reachable, so it is not "outside the viewport".
   mount(`<div class="overflow-auto" role="region" aria-label="Wide" tabindex="0"><div class="flex"><div class="w-[640px] shrink-0"></div><div class="w-[640px] shrink-0"><button data-slot="button" class="h-10 w-full">Delete</button></div></div></div>`)
   expect(layoutProblems({ minGap: 8 })).toEqual([])
+  // An app shell that scrolls (overflow: auto, not focusable) is no exemption: off-screen is still off-screen.
+  mount(`<div class="overflow-auto"><div class="flex"><div class="w-[640px] shrink-0"></div><div class="w-[640px] shrink-0"><button data-slot="button" class="h-10 w-full">Delete</button></div></div></div>`)
+  expect(layoutProblems({ minGap: 8 }).some((p) => /outside the viewport/.test(p))).toBe(true)
+  expect(layoutProblems({ minGap: 8 }).some((p) => /runs past the edge/.test(p))).toBe(true)
+  // Text cut off by a clipping card is lost content; a clipped glow with no text is decoration.
+  mount(`<div class="overflow-hidden rounded-2xl"><div class="flex"><p class="w-[640px] shrink-0">One</p><p class="w-[640px] shrink-0">Two</p></div></div>`)
+  expect(layoutProblems({ minGap: 8 }).some((p) => /^p runs past the edge/.test(p))).toBe(true)
+  mount(`<div class="relative overflow-hidden"><div class="absolute -left-1/4 h-10 w-1/2"></div>Card</div>`)
+  expect(layoutProblems({ minGap: 8 })).toEqual([])
   // Decoration (aria-hidden, as the ambient backdrop is) and fixed elements are not spill.
   mount(`<div aria-hidden="true" class="absolute -left-1/4 h-10 w-1/2"></div><div class="fixed -left-1/4 h-10 w-1/2"><span class="block">Drawer</span></div>`)
   expect(layoutProblems({ minGap: 8 })).toEqual([])

@@ -25,9 +25,11 @@ export const AXE_TAGS = Object.freeze(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa
  *   - Every control is a target of at least `minTarget` px each way (24, WCAG 2.5.8).
  *   - No two controls are closer than `minGap` px or overlap. The default is the --space-2 token
  *     (8 px), this system's own rule.
- *   - No control is outside the viewport, unless a container that scrolls holds it.
- *   - The page does not scroll sideways, and nothing in `root` runs past either edge unless a
- *     container that scrolls or clips holds it (a table in an `overflow-x: auto` region).
+ *   - No control is outside the viewport, unless a deliberate sideways scroll region holds it: one
+ *     that scrolls sideways, sits on the screen and is focusable or a named region (a wide table in
+ *     `<div role="region" aria-label="…" tabindex="0">`).
+ *   - The page does not scroll sideways, and nothing in `root` runs past either edge unless such a
+ *     region holds it. Clipping (`overflow: hidden`) exempts only decoration with no text.
  *
  * What a control is: buttons, fields, `<summary>`, `role="button"`, `role="switch"`, and links that
  * are not inline in running text (a link in a sentence is WCAG 2.5.8's inline exception; a link in
@@ -79,12 +81,27 @@ export function layoutProblems(options = {}) {
     const line = label ? [...label.getClientRects()].find(fits) : undefined
     return label && line ? { el: label, box: line } : { el, box: own }
   }
-  /** Whether a container between `el` and `stop` scrolls (or, with `clips`, also clips) sideways.
-   * @param {Element} el @param {Element} stop @param {boolean} clips */
-  const held = (el, stop, clips) => {
-    const pattern = clips ? /(auto|scroll|hidden|clip)/ : /(auto|scroll)/
+  /** Whether a deliberate sideways scroll region between `el` and `stop` holds it: one that scrolls
+   * sideways now, sits on the screen, and can be reached by keyboard (focusable or a named region, as
+   * WCAG 2.1.1 and axe's scrollable-region-focusable ask of it). An app shell that only scrolls
+   * vertically computes overflow-x as auto too; it is not one, so it exempts nothing.
+   * @param {Element} el @param {Element} stop */
+  const held = (el, stop) => {
     for (let p = el.parentElement; p && p !== stop && p !== document.documentElement; p = p.parentElement) {
-      if (pattern.test(getComputedStyle(p).overflowX)) return true
+      if (!/(auto|scroll)/.test(getComputedStyle(p).overflowX) || p.scrollWidth <= p.clientWidth + 1) continue
+      const box = p.getBoundingClientRect()
+      const reachable = /** @type {HTMLElement} */ (p).tabIndex >= 0 || p.getAttribute("role") === "region"
+      if (reachable && box.left >= -1 && box.right <= width + 1) return true
+    }
+    return false
+  }
+  /** Whether a clipping ancestor below `stop` cuts `el` off, and `el` is decoration: no text, no
+   * image, no control. Clipped text is lost content (WCAG 1.4.10), so it is never exempt.
+   * @param {Element} el @param {Element} stop */
+  const clippedDecoration = (el, stop) => {
+    if ((el.textContent ?? "").trim() || el.querySelector(`img, svg, video, canvas, ${CONTROLS}`) || el.matches(`img, svg, video, canvas, ${CONTROLS}`)) return false
+    for (let p = el.parentElement; p && p !== stop && p !== document.documentElement; p = p.parentElement) {
+      if (/(hidden|clip)/.test(getComputedStyle(p).overflowX)) return true
     }
     return false
   }
@@ -108,7 +125,7 @@ export function layoutProblems(options = {}) {
     for (const [i, el] of measured.entries()) {
       const r = el.getBoundingClientRect()
       if (!fits(targets[i].box)) out.push(`${name(el)} is ${r.width.toFixed(0)}×${r.height.toFixed(0)} px, under the ${minTarget} px target`)
-      if ((r.left < -1 || r.right > width + 1) && !held(el, scope, false)) out.push(`${name(el)} is outside the viewport (${r.left.toFixed(0)} to ${r.right.toFixed(0)} px of ${width})`)
+      if ((r.left < -1 || r.right > width + 1) && !held(el, scope)) out.push(`${name(el)} is outside the viewport (${r.left.toFixed(0)} to ${r.right.toFixed(0)} px of ${width})`)
     }
     for (let i = 0; i < measured.length; i++) {
       for (let j = i + 1; j < measured.length; j++) {
@@ -158,7 +175,7 @@ export function layoutProblems(options = {}) {
         if (r.width === 0 || (r.right <= width + 1 && r.left >= -1)) continue
         if (el.closest("[inert], [aria-hidden=true], .sr-only, dialog")) continue
         if (typeof el.checkVisibility === "function" && !el.checkVisibility({ visibilityProperty: true })) continue
-        if (inFixed(el) || held(el, root, true)) continue
+        if (inFixed(el) || held(el, root) || clippedDecoration(el, root)) continue
         const slot = el.getAttribute("data-slot")
         problems.push(`${el.tagName.toLowerCase()}${slot ? `[${slot}]` : ""} runs past the edge (${Math.round(r.left)} to ${Math.round(r.right)} px of ${width})`)
         if (problems.length > 40) break
@@ -207,7 +224,8 @@ export async function checkLayout(page, options = {}) {
 
 /**
  * The WCAG 2.2 AA violations axe finds, one line each: on the page with every <details> open, then
- * inside each closed dialog, opened with showModal() in turn. Needs `@axe-core/playwright` in the
+ * inside each closed dialog, opened with showModal() in turn, each once its animations have finished
+ * (exclusive groups get their names back afterwards). Needs `@axe-core/playwright` in the
  * product (installed so that it resolves from this package: npm's hoisting does).
  * @param {UiPage} page
  * @param {{ tags?: readonly string[], disable?: string[] }} [options]
@@ -231,26 +249,44 @@ export async function checkAccessibility(page, options = {}) {
     const results = await builder.analyze()
     return results.violations.map((/** @type {{ id: string, help: string, nodes: { target: string[] }[] }} */ v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(" ")).join(", ")})`)
   }
-  const closed = await page.evaluate(() => {
+  // Open every <details> (lifting exclusive groups' names, given back at the end), and wait for any
+  // opening animation: axe skips what it sees as hidden, and a dialog fades in from opacity 0.
+  const closed = await page.evaluate(async () => {
     for (const details of document.querySelectorAll("details")) {
-      details.removeAttribute("name")
+      const group = details.getAttribute("name")
+      if (group !== null) {
+        details.removeAttribute("name")
+        details.setAttribute("data-ui-checks-name", group)
+      }
       details.open = true
     }
+    await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)))
     return [...document.querySelectorAll("dialog")].flatMap((d, i) => (d.open ? [] : [i]))
   })
-  const out = await run()
-  for (const index of closed) {
-    const id = await page.evaluate((/** @type {number} */ i) => {
-      const dialog = document.querySelectorAll("dialog")[i]
-      dialog.showModal()
-      for (const details of dialog.querySelectorAll("details")) details.open = true
-      return dialog.id || "(no id)"
-    }, index)
-    try {
-      out.push(...(await run("dialog[open]")).map((/** @type {string} */ v) => `in dialog #${id}: ${v}`))
-    } finally {
-      await page.evaluate((/** @type {number} */ i) => document.querySelectorAll("dialog")[i].close(), index)
+  const out = []
+  try {
+    out.push(...(await run()))
+    for (const index of closed) {
+      const id = await page.evaluate(async (/** @type {number} */ i) => {
+        const dialog = document.querySelectorAll("dialog")[i]
+        dialog.showModal()
+        for (const details of dialog.querySelectorAll("details")) details.open = true
+        await Promise.all(dialog.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined)))
+        return dialog.id || "(no id)"
+      }, index)
+      try {
+        out.push(...(await run("dialog:modal")).map((/** @type {string} */ v) => `in dialog #${id}: ${v}`))
+      } finally {
+        await page.evaluate((/** @type {number} */ i) => document.querySelectorAll("dialog")[i].close(), index)
+      }
     }
+  } finally {
+    await page.evaluate(() => {
+      for (const details of document.querySelectorAll("details[data-ui-checks-name]")) {
+        details.setAttribute("name", details.getAttribute("data-ui-checks-name") ?? "")
+        details.removeAttribute("data-ui-checks-name")
+      }
+    })
   }
   return [...new Set(out)]
 }
