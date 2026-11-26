@@ -54,9 +54,9 @@ export const ActionRow: Story = {
           Read the rules
         </Button>
       </Actions>
-      <Actions align="end">
-        <Button variant="outline">Cancel</Button>
+      <Actions justify="end">
         <Button>Save</Button>
+        <Button variant="outline">Cancel</Button>
       </Actions>
     </div>
   ),
@@ -68,7 +68,9 @@ export const ActionRow: Story = {
     await expect(second.top).toBeGreaterThanOrEqual(first.bottom + 8)
     const cancel = canvas.getByRole("button", { name: "Cancel" }).getBoundingClientRect()
     const save = canvas.getByRole("button", { name: "Save" }).getBoundingClientRect()
-    await expect(save.left).toBeGreaterThanOrEqual(cancel.right + 8)
+    await expect(cancel.left).toBeGreaterThanOrEqual(save.right + 8)
+    // The primary comes first in the source, so it is first in the focus order.
+    await expect([...canvasElement.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Use the free calculators", "Read the rules", "Save", "Cancel"])
   },
 }
 

@@ -7,6 +7,8 @@ import path from "node:path"
 
 import { describe, expect, test } from "vitest"
 
+import ts from "typescript-api"
+
 import { declarations, FAMILIES, sourceNotes, tokensJson } from "../scripts/design-artifact.mjs"
 
 const ROOT = path.resolve(import.meta.dirname, "..")
@@ -96,5 +98,20 @@ describe("component cards", () => {
       expect(dts).toContain(expected)
     }
     expect(dts).not.toContain(": unknown")
+  })
+
+  // Substrings cannot tell a broken type from a good one (a JSDoc line read as a type, a type cut off
+  // at its first line): the TypeScript compiler can. The page ships this file to agents and editors.
+  test("index.d.ts compiles", () => {
+    const file = path.join(ROOT, "build/design-artifact-index.check.d.ts")
+    const source = declarations()
+    const options = { strict: true, noEmit: true, skipLibCheck: false, types: [], typeRoots: [path.join(ROOT, "node_modules/@types")], jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, target: ts.ScriptTarget.ES2022 }
+    const host = ts.createCompilerHost(options)
+    const read = host.readFile.bind(host)
+    host.readFile = (name) => (path.resolve(name) === file ? source : read(name))
+    host.fileExists = ((exists) => (name: string) => path.resolve(name) === file || exists(name))(host.fileExists.bind(host))
+    const program = ts.createProgram([file], options, host)
+    const errors = ts.getPreEmitDiagnostics(program).filter((d) => d.file && path.resolve(d.file.fileName) === file)
+    expect(errors.map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n"))).toEqual([])
   })
 })

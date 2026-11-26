@@ -461,7 +461,7 @@ export const FAMILIES = [
     name: "Actions", src: "tankster/actions.tsx", parts: ["Actions", "actionsVariants"], group: "Tankster", height: 260,
     stories: [{ file: "tankster/tankster.stories.tsx", name: "ActionRow" }],
     summary: "A row of buttons, spaced the same on one line and when it wraps on a phone.",
-    rules: ["Two controls side by side always go in an `Actions`, never loose in a paragraph: a wrapped second button would land touching the first.", "The primary action comes first in the source; `align=\"end\"` puts the row at the end of a form or card."],
+    rules: ["Two controls side by side always go in an `Actions`, never loose in text or in a row with no gap: a wrapped second button would land touching the first.", "The primary action comes first in the source (focus and reading order); `justify=\"end\"` puts the row at the end of a form or card."],
   },
   {
     name: "ActionCard", src: "tankster/action-card.tsx", parts: ["ActionCard", "ActionCardHeader", "ActionCardTitle", "ActionFacts", "ActionFact"], group: "Tankster", height: 420,
@@ -537,13 +537,38 @@ export function sourceNotes(file, parts) {
   return notes
 }
 
-/** The type of a prop as the built declarations write it, where they do. */
-function propType(/** @type {string} */ dts, /** @type {string} */ prop, /** @type {{ values?: string[] }} */ info) {
+/**
+ * The type of a prop as the built declarations write it, where they do. It looks only inside the
+ * part's own declaration (`declare function Part(...)` up to the next declaration), only at a line
+ * that starts with the prop (never a JSDoc line that mentions it), and reads a type that spans
+ * several lines (`errors?: Array<{ ... }>`) to its end by counting brackets.
+ */
+export function propType(/** @type {string} */ dts, /** @type {string} */ prop, /** @type {{ values?: string[] }} */ info, /** @type {string} */ part = "") {
   if (info.values) return info.values.map((v) => JSON.stringify(v)).join(" | ")
-  const m = new RegExp(`\\b${prop}\\??:\\s*([^;\\n]+?);?\\n`).exec(dts)
-  // A prop the source declares `unknown` (CodeBlock's `json`) takes any JSON value: say so, so a bare
-  // `unknown` in the output only ever means a type this script failed to find.
-  if (m) return m[1].trim() === "unknown" ? "string | number | boolean | null | object" : m[1].trim()
+  let scope = dts
+  const at = part ? dts.search(new RegExp(`declare (?:function|const) ${part}\\b`)) : -1
+  if (at >= 0) {
+    const next = dts.slice(at + 1).search(/\ndeclare (?:function|const) /)
+    scope = next >= 0 ? dts.slice(at, at + 1 + next) : dts.slice(at)
+  }
+  const m = new RegExp(`^[ \\t]*${prop}\\??:[ \\t]*`, "m").exec(scope)
+  if (m) {
+    let depth = 0
+    let i = m.index + m[0].length
+    const start = i
+    for (; i < scope.length; i++) {
+      const c = scope[i]
+      if (c === "=" && scope[i + 1] === ">") { i++; continue }
+      if ("{[(<".includes(c)) depth++
+      else if ("}])>".includes(c)) depth--
+      else if (depth === 0 && (c === ";" || c === "\n")) break
+    }
+    const type = scope.slice(start, i).replace(/\s+/g, " ").trim()
+    // CodeBlock's `json` is declared `unknown` in the source because it takes any JSON value: say so,
+    // so a bare `unknown` in the output only ever means a type this script failed to find.
+    if (type === "unknown" && prop === "json") return "string | number | boolean | null | object | unknown[]"
+    return type
+  }
   // Base UI's own props, which the declarations import rather than spell out.
   const BASE_UI = {
     className: "string | ((state: object) => string)",
@@ -574,8 +599,9 @@ export function declarations() {
       if (!entry) throw new Error(`${part} is not in api/public-api.json`)
       members.push(`${part}: typeof ${part}`)
       if (entry.kind === "value") {
-        const declared = new RegExp(`declare const ${part}: ([^;\\n]+)`).exec(dts)?.[1]?.trim() ?? "string"
-        lines.push(`export declare const ${part}: ${declared}`, "")
+        const declared = new RegExp(`declare const ${part}(?:: ([^;\\n=]+)| = ("[^"\\n]*"|[\\d.]+|true|false))`).exec(dts)
+        if (!declared) throw new Error(`no declaration for ${part} in ${family.src}`)
+        lines.push(`export declare const ${part}: ${(declared[1] ?? declared[2]).trim()}`, "")
         continue
       }
       if (entry.kind === "function" && !/Variants$/.test(part)) {
@@ -586,13 +612,14 @@ export function declarations() {
         continue
       }
       if (entry.kind === "function") {
-        lines.push(`/** Returns the class names of a ${family.name} variant. */`, `export declare function ${part}(props?: Record<string, string | null | undefined>): string`, "")
+        lines.push(`/** Returns the class names of ${/^[AEIOU]/.test(family.name) ? "an" : "a"} ${family.name} variant. */`, `export declare function ${part}(props?: Record<string, string | null | undefined>): string`, "")
         continue
       }
       const props = Object.entries(entry.props)
       lines.push(`export interface ${part}Props {`)
-      for (const [prop, info] of props) lines.push(`  ${prop}${info.optional ? "?" : ""}: ${propType(dts, prop, info)}`)
-      lines.push("  children?: React.ReactNode", "}", `export declare function ${part}(props: ${part}Props): React.ReactElement`, "")
+      for (const [prop, info] of props) lines.push(`  ${prop}${info.optional ? "?" : ""}: ${propType(dts, prop, info, part)}`)
+      if (!props.some(([prop]) => prop === "children")) lines.push("  children?: React.ReactNode")
+      lines.push("}", `export declare function ${part}(props: ${part}Props): React.ReactElement`, "")
     }
   }
   lines.push(`declare global { interface Window { ${NAMESPACE}: { ${members.join("; ")} } } }`, "")
@@ -620,7 +647,7 @@ function familyReadme(/** @type {Family} */ family) {
     if (props.length) {
       out.push("| Prop | Type |", "| --- | --- |")
       for (const [prop, info] of props) {
-        out.push(`| \`${prop}${info.optional ? "?" : ""}\` | \`${propType(dts, prop, info).replace(/\|/g, "\\|")}\` |`)
+        out.push(`| \`${prop}${info.optional ? "?" : ""}\` | \`${propType(dts, prop, info, part).replace(/\|/g, "\\|")}\` |`)
       }
       out.push("")
     }

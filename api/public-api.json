@@ -752,7 +752,7 @@
     "Actions": {
       "kind": "component",
       "props": {
-        "align": {
+        "justify": {
           "optional": true,
           "values": [
             "between",

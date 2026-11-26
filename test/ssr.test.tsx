@@ -83,9 +83,9 @@ const EVERY_COMPONENT = (
           <FieldError id="f-error">Wrong</FieldError>
         </Field>
         <Button variant="destructive-solid">Delete</Button>
-        <Actions align="end">
-          <Button variant="outline">Cancel</Button>
+        <Actions justify="end">
           <Button>Save</Button>
+          <Button variant="outline">Cancel</Button>
         </Actions>
         <ActionCard aria-labelledby="card-title">
           <ActionCardHeader>
