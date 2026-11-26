@@ -27,6 +27,10 @@
       "types": "./dist/jsonld.d.mts",
       "default": "./dist/jsonld.mjs"
     },
+    "./ui-checks": {
+      "types": "./dist/ui-checks.d.mts",
+      "default": "./dist/ui-checks.mjs"
+    },
     "./fonts/*": "./dist/fonts/*",
     "./recipes/*": "./dist/recipes/*",
     "./AGENTS.md": "./AGENTS.md",

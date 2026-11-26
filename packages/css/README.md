@@ -9,6 +9,7 @@ Tankster UI · Ember Glass as one pre-compiled stylesheet. Products need neither
 | `dist/theme.css` | The Tailwind 4 theme, for apps that use Tailwind (tokens inlined) |
 | `dist/favicon.svg` (`@tanksterai/css/favicon.svg`) | The Tankster mark as the `Mark` component draws it, filled from the tokens and following the system theme. Serve it with the rest of `dist/` (the head recipes link `{{assets}}/favicon.svg`); under a nonce-only CSP allow it with `img-src 'self'` |
 | `dist/recipes/` | Static markup for every component and pattern (rendered from the React components), the private and public `<head>` recipes, JSON-LD templates, a page shell, and `recipes.json` |
+| `dist/ui-checks.mjs` (`@tanksterai/css/ui-checks`) | The layout and accessibility checks the recipe gate runs, for a product's own Playwright tests: `defineUiChecks(test, expect, { routes })` checks every route at 320, 412 and 1280 px; `checkLayout(page)` and `checkAccessibility(page)` (needs `@axe-core/playwright`) for one page; `layoutProblems(options)` runs in the page. No dependencies |
 | `dist/jsonld.mjs` (`@tanksterai/css/jsonld`) | `jsonLd(value)` and `jsonLdScript(value, nonce)`: JSON-LD escaped so it can sit inside a `<script>` element, for the public head recipe. No dependencies |
 | `AGENTS.md` | The agent guide for this version: which package each kind of product installs, every token, class, component and recipe, and the rules |
 | `dist/SHA256SUMS` | Hashes of everything in `dist/` |

@@ -10,6 +10,7 @@ import "@tanksterai/css/tankster.css"
 
 import budgets from "../../budgets.json"
 import index from "../../packages/css/dist/recipes/recipes.json"
+import { layoutProblems } from "../../packages/css/dist/ui-checks.mjs"
 
 const files = import.meta.glob("../../packages/css/dist/recipes/*.html", { query: "?raw", import: "default", eager: true }) as Record<string, string>
 const html = (file: string) => {
@@ -198,62 +199,11 @@ test.each(popup.recipes)("%s fits the extension popup", async (id) => {
   expect(box.height).toBeLessThanOrEqual(popup.maxHeightPx)
 })
 
-/**
- * Layout invariants every recipe keeps (geometry, not pixels, so a mistake that was there from the
- * first day still fails): no two controls closer than --space-2 or overlapping, none outside the
- * viewport, and every control a target of at least 24 by 24 px (WCAG 2.5.8). The 24 px target is
- * WCAG's; the 8 px gap is this system's own rule. A control is measured where a press lands: a
- * transparent control still takes the click (the Switch's input is opacity 0 over its track), so
- * opacity does not hide one. Controls inside a closed dialog, a closed <details>, an inert or
- * aria-hidden subtree, or visually hidden (under 2 px) are not measured; open dialogs are measured
- * on their own by `dialogsCrowding`.
- */
-export function crowding(root: Element, min: number): string[] {
-  const CONTROLS = 'button, a[data-slot="button"], input:not([type=hidden]), select, textarea, summary, [role="button"], [role="switch"]'
-  const measured = [...root.querySelectorAll<HTMLElement>(CONTROLS)].filter((el) => {
-    if (el.closest("[inert], [aria-hidden=true], dialog:not([open])")) return false
-    if (root.tagName !== "DIALOG" && el.closest("dialog")) return false
-    if (!el.checkVisibility({ visibilityProperty: true })) return false
-    const r = el.getBoundingClientRect()
-    return r.width >= 2 && r.height >= 2
-  })
-  const name = (el: HTMLElement) => `${el.getAttribute("data-slot") ?? el.tagName.toLowerCase()} "${(nameOf(el) || el.textContent || el.getAttribute("name") || "").trim().slice(0, 28)}"`
-  const problems: string[] = []
-  const width = document.documentElement.clientWidth
-  for (const el of measured) {
-    const r = el.getBoundingClientRect()
-    if (r.width < 24 - 0.5 || r.height < 24 - 0.5) problems.push(`${name(el)} is ${r.width.toFixed(0)}×${r.height.toFixed(0)} px, under the 24 px target`)
-    if (r.left < -1 || r.right > width + 1) problems.push(`${name(el)} is outside the viewport (${r.left.toFixed(0)} to ${r.right.toFixed(0)} px of ${width})`)
-  }
-  for (let i = 0; i < measured.length; i++) {
-    for (let j = i + 1; j < measured.length; j++) {
-      const a = measured[i]!, b = measured[j]!
-      if (a.contains(b) || b.contains(a)) continue
-      const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect()
-      const dx = Math.max(0, rb.left - ra.right, ra.left - rb.right)
-      const dy = Math.max(0, rb.top - ra.bottom, ra.top - rb.bottom)
-      const gap = dx > 0 && dy > 0 ? Math.hypot(dx, dy) : Math.max(dx, dy)
-      if (gap < min - 0.5) problems.push(`${name(a)} and ${name(b)} are ${gap.toFixed(1)} px apart (at least ${min})`)
-    }
-  }
-  return problems
-}
-
-/** Opens every <details>, then each dialog in turn as a modal, measuring its controls on their own. */
-export function dialogsCrowding(root: Element, min: number): string[] {
-  for (const details of root.querySelectorAll("details")) details.open = true
-  const problems: string[] = []
-  for (const dialog of root.querySelectorAll("dialog")) {
-    dialog.showModal()
-    try {
-      for (const details of dialog.querySelectorAll("details")) details.open = true
-      problems.push(...crowding(dialog, min).map((p) => `in dialog #${dialog.id}: ${p}`))
-    } finally {
-      dialog.close()
-    }
-  }
-  return problems
-}
+// The layout invariants are the ones every product runs: @tanksterai/css/ui-checks ships this exact
+// function, so a recipe that passes here passes in a product, and a fix to the rule reaches both.
+// Every call measures the whole page (document.body); dialogs are measured one at a time, open.
+const crowding = (_root: Element, minGap: number) => layoutProblems({ minGap, spill: false, dialogs: false })
+const dialogsCrowding = (_root: Element, minGap: number) => layoutProblems({ minGap, spill: false }).filter((p) => p.startsWith("in dialog #"))
 
 const SPACE_2 = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--space-2"))
 
@@ -290,8 +240,8 @@ test.each(SCREENS.map((r) => [r.id, r] as const))("%s reflows to 320 px", async 
     await document.fonts.ready
     for (const details of document.body.querySelectorAll("details")) details.open = true
     expect(document.documentElement.scrollWidth, `${recipe.file} scrolls sideways`).toBeLessThanOrEqual(document.documentElement.clientWidth + 1)
-    expect(crowding(document.body, SPACE_2()), recipe.file).toEqual([])
-    expect(dialogsCrowding(document.body, SPACE_2()), recipe.file).toEqual([])
+    // The whole product check: spacing, targets, the viewport, nothing past either edge, and dialogs.
+    expect(layoutProblems({ minGap: SPACE_2() }), recipe.file).toEqual([])
   } finally {
     await page.viewport(1024, 768)
   }
@@ -304,15 +254,49 @@ test("the layout invariants catch what they are meant to catch", () => {
   }
   const btn = (t: string) => `<button data-slot="button" class="inline-flex h-10 items-center px-4">${t}</button>`
   // Night Ledger's bug: two buttons loose in a paragraph, wrapped onto two lines in a narrow column.
-  expect(crowding(mount(`<p class="w-[300px]">${btn("Use the free calculators")} ${btn("Read the rules")}</p>`), 8).length).toBeGreaterThan(0)
+  expect(crowding(mount(`<p class="w-[300px]">${btn("Use the free calculators")} ${btn("Read the rules")}</p>`), 8).some((p) => /apart/.test(p))).toBe(true)
+  // Playwright sends the function by its source text: rebuilt from it, it must give the same answer.
+  const rebuilt = new Function(`return (${layoutProblems.toString()})`)() as typeof layoutProblems
+  expect(rebuilt({ minGap: 8 })).toEqual(layoutProblems({ minGap: 8 }))
+  expect(rebuilt({ minGap: 8 }).length).toBeGreaterThan(0)
   expect(crowding(mount(`<div data-slot="actions" class="flex w-[300px] flex-wrap gap-3">${btn("Use the free calculators")}${btn("Read the rules")}</div>`), 8)).toEqual([])
   expect(crowding(mount(`<button class="size-4"></button>`), 8)[0]).toMatch(/under the 24 px target/)
+  // A native checkbox is 13 px; inside a <label> the whole label is what a press reaches.
+  expect(crowding(mount(`<input type="checkbox" aria-label="Bare">`), 8).some((p) => /under the 24 px target/.test(p))).toBe(true)
+  expect(crowding(mount(`<label class="flex min-h-6 items-center gap-2"><input type="checkbox"> Wrapped</label>`), 8)).toEqual([])
+  expect(crowding(mount(`<label class="text-xs leading-none"><input type="checkbox" class="size-2.5"> Too short</label>`), 8).some((p) => /under the 24 px target/.test(p))).toBe(true)
+  // An inline label wrapped onto two short lines is not one 24 px target, however tall its box.
+  expect(crowding(mount(`<div class="w-[300px] text-xs leading-none"><label><input type="checkbox" class="size-2.5"> I am liable for council tax on the home and planning permission has been granted</label></div>`), 8).some((p) => /under the 24 px target/.test(p))).toBe(true)
+  // The label is the target, so it is what keeps its distance: two label rows touching fail.
+  expect(crowding(mount(`<label class="flex min-h-6 items-center gap-2"><input type="checkbox"> One</label><label class="flex min-h-6 items-center gap-2"><input type="checkbox"> Two</label>`), 8).some((p) => /apart/.test(p))).toBe(true)
+  // Links in a row are targets; a link in a sentence is WCAG 2.5.8's inline exception.
+  expect(crowding(mount(`<nav class="flex"><a href="#a" class="text-sm">One</a><a href="#b" class="text-sm">Two</a></nav>`), 8).some((p) => /apart/.test(p))).toBe(true)
+  expect(crowding(mount(`<p>Read <a href="#a">the rules</a> and <a href="#b">the guide</a>.</p>`), 8)).toEqual([])
   expect(crowding(mount(`<dialog>${btn("A")}${btn("B")}</dialog>`), 8)).toEqual([])
   // Overlap, and a control off the screen. (Only classes the compiled stylesheet has work here.)
   expect(crowding(mount(`<div class="relative w-fit">${btn("A")}<button data-slot="button" class="absolute inset-0">B</button></div>`), 8).some((p) => /0\.0 px apart/.test(p))).toBe(true)
   expect(crowding(mount(`<button data-slot="button" class="absolute -left-1/4 h-10 w-1/2">Off</button>`), 8).some((p) => /outside the viewport/.test(p))).toBe(true)
   // A switch is measured where it is pressed: its transparent input. Touching a button, it fails.
   expect(crowding(mount(`<div class="flex"><span data-slot="switch" class="relative inline-flex size-10"><input type="checkbox" role="switch" aria-label="Relay" class="absolute inset-0 opacity-0"></span>${btn("Save")}</div>`), 8).some((p) => /switch|input/.test(p) && /apart/.test(p))).toBe(true)
+  // A control in a region that scrolls sideways is reachable, so it is not "outside the viewport".
+  mount(`<div class="overflow-auto" role="region" aria-label="Wide" tabindex="0"><div class="flex"><div class="w-[640px] shrink-0"></div><div class="w-[640px] shrink-0"><button data-slot="button" class="h-10 w-full">Delete</button></div></div></div>`)
+  expect(layoutProblems({ minGap: 8 })).toEqual([])
+  // Decoration (aria-hidden, as the ambient backdrop is) and fixed elements are not spill.
+  mount(`<div aria-hidden="true" class="absolute -left-1/4 h-10 w-1/2"></div><div class="fixed -left-1/4 h-10 w-1/2"><span class="block">Drawer</span></div>`)
+  expect(layoutProblems({ minGap: 8 })).toEqual([])
+  mount(`<div class="absolute -left-1/4 h-10 w-1/2">Off the page</div>`)
+  expect(layoutProblems({ minGap: 8 }).some((p) => /runs past the edge/.test(p))).toBe(true)
+  // Every member of an exclusive accordion is measured, and the group keeps its name.
+  mount(`<details name="g"><summary>One</summary>${btn("A")}${btn("B")}</details><details name="g"><summary>Two</summary></details>`)
+  expect(layoutProblems({ minGap: 8, spill: false }).some((p) => /"A" and button "B"/.test(p))).toBe(true)
+  expect([...document.querySelectorAll("details")].map((d) => d.getAttribute("name"))).toEqual(["g", "g"])
+  // A dialog already open is measured as it is; a closed one named as the root is opened.
+  document.body.innerHTML = `<dialog open id="o">${btn("Keep")}${btn("Unpair")}</dialog>`
+  expect(layoutProblems({ minGap: 8, spill: false }).some((p) => p.startsWith("in dialog #o:"))).toBe(true)
+  expect((document.getElementById("o") as HTMLDialogElement).open).toBe(true)
+  document.body.innerHTML = `<dialog id="c">${btn("Keep")}${btn("Unpair")}</dialog>`
+  expect(layoutProblems({ minGap: 8, root: "#c" }).some((p) => p.startsWith("in dialog #c:"))).toBe(true)
+  expect((document.getElementById("c") as HTMLDialogElement).open).toBe(false)
   // An open dialog's own controls are measured.
   document.body.innerHTML = `<dialog id="d">${btn("Keep")}${btn("Unpair")}</dialog>`
   expect(dialogsCrowding(document.body, 8).some((p) => p.startsWith("in dialog #d:"))).toBe(true)
