@@ -126,7 +126,7 @@ export const RelayPopupPairing: Story = {
 
 export const ConsentPage: Story = {
   render: () => (
-    <main className="w-[420px]" aria-labelledby="consent-title">
+    <main className="w-full max-w-[420px]" aria-labelledby="consent-title">
       <Card>
         <CardContent className="flex flex-col gap-4">
           <div className="flex items-center gap-2">

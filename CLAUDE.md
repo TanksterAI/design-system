@@ -26,7 +26,8 @@ Products (the MCP front door, Browser Relay, mcp-commerce, the website, Quarterd
 - **A pattern earns its place by reuse.** A screen layout one product shows once stays in that product, composed from components. Promote it to `stories/patterns/` when a second product needs it, or when it encodes a rule every product must follow (approvals: every owner approval in Tankster AI uses `Patterns/Approval`).
 - **Behaviour that several products share is not a design-system concern.** A shared state machine or client (an approval lifecycle, a push contract) is a separate package in its own repository, never a component here.
 - **An approval leads with what will happen, in words** (rule 15). Every approval screen puts the `ActionCard` first (the server, the risk, the time left, the verb-first title as the heading, then Effect, Undo, Cost and Asked by). Raw requests, JSON and IDs only ever appear inside the collapsed request details (`Collapsible` with `CodeBlock`, `KeyValueTable`, `ShortId`). Claims (the agent's reason, an AI's words) are always labelled as claims (`ClaimQuote`, `AiCheck`, whose label is fixed). The card's content is the product's (deterministic, from the request); its look is here.
-- **The agent guide carries these rules to the products** (rules 13, 14 and 15 in `scripts/agents.mjs`); keep the two in step.
+- **The agent guide carries these rules to the products** (rules 13, 14 and 15 in `scripts/agents.mjs`, and its `Actions` and layout bullet); keep the two in step.
+- **Layout is a gate, not a review.** `test/browser/recipes.browser.test.ts` fails any recipe whose controls are under 24 px or closer than `--space-2`, overlap, leave the viewport, or (patterns and pages) do not reflow to 320 px. A new component or pattern that needs an exception changes the component, not the gate.
 
 ## Rules
 

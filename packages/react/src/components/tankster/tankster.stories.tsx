@@ -2,7 +2,9 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { ArrowRightIcon, KeyRoundIcon, ShieldCheckIcon, TriangleAlertIcon } from "lucide-react"
 import { expect, userEvent, within } from "storybook/test"
 
+import { Button } from "../ui/button"
 import { Card, CardContent } from "../ui/card"
+import { Actions } from "./actions"
 import { CodeDisplay } from "./code-display"
 import { FactItem, FactList } from "./fact-list"
 import { Mark } from "./mark"
@@ -40,6 +42,36 @@ export const Status: Story = {
       </CardContent>
     </Card>
   ),
+}
+
+export const ActionRow: Story = {
+  name: "Actions",
+  render: () => (
+    <div className="flex w-[300px] flex-col gap-6">
+      <Actions>
+        <Button size="lg">Use the free calculators</Button>
+        <Button size="lg" variant="secondary">
+          Read the rules
+        </Button>
+      </Actions>
+      <Actions justify="end">
+        <Button>Save</Button>
+        <Button variant="outline">Cancel</Button>
+      </Actions>
+    </div>
+  ),
+  // In a 300 px column the first row wraps: the two buttons are on separate lines and still apart.
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const first = canvas.getByRole("button", { name: "Use the free calculators" }).getBoundingClientRect()
+    const second = canvas.getByRole("button", { name: "Read the rules" }).getBoundingClientRect()
+    await expect(second.top).toBeGreaterThanOrEqual(first.bottom + 8)
+    const cancel = canvas.getByRole("button", { name: "Cancel" }).getBoundingClientRect()
+    const save = canvas.getByRole("button", { name: "Save" }).getBoundingClientRect()
+    await expect(cancel.left).toBeGreaterThanOrEqual(save.right + 8)
+    // The primary comes first in the source, so it is first in the focus order.
+    await expect([...canvasElement.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Use the free calculators", "Read the rules", "Save", "Cancel"])
+  },
 }
 
 export const Facts: Story = {

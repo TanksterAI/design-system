@@ -23,6 +23,7 @@ const { StatusIndicator, Switch, Meter, Steps, Step, Field, FieldLabel, FieldDes
 const { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription, DialogClose } = ui
 const { Outcome, ActionCard, ActionCardHeader, ActionCardTitle, ActionFacts, ActionFact, AiCheck, ClaimQuote, RiskChip } = ui
 const { Collapsible, CollapsibleTrigger, CollapsibleContent, CodeBlock, KeyValueTable, ShortId, shortenId, AI_CHECK_LABEL } = ui
+const { Actions } = ui
 
 const OCID = "ocid1.instance.oc1.uk-london-1.anwgiljrz6zkcfqc4bn3xvp5qmdr7wuyhlk2tqfxnj4y3o2ek2q7a"
 
@@ -82,6 +83,10 @@ const EVERY_COMPONENT = (
           <FieldError id="f-error">Wrong</FieldError>
         </Field>
         <Button variant="destructive-solid">Delete</Button>
+        <Actions justify="end">
+          <Button>Save</Button>
+          <Button variant="outline">Cancel</Button>
+        </Actions>
         <ActionCard aria-labelledby="card-title">
           <ActionCardHeader>
             Oracle Cloud <RiskChip risk="high" />
