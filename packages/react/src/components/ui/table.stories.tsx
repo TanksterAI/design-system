@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import { expect, userEvent, within } from "storybook/test"
+import { expect, waitFor, within } from "storybook/test"
+
+import { trustedUserEvent } from "#trusted-events"
 
 import { Table, TableBody, TableCaption, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "./table"
 
@@ -28,8 +30,8 @@ export const Campaigns: Story = {
           <TableRow>
             <TableHead scope="col">Marketplace</TableHead>
             <TableHead scope="col">Campaign</TableHead>
-            <TableHead scope="col" aria-sort="descending">
-              <a href="#rate">Per 1,000 views</a>
+            <TableHead scope="col" sort="descending" sortHref="#rate">
+              Per 1,000 views
             </TableHead>
             <TableHead scope="col">Budget left</TableHead>
             <TableHead scope="col">State</TableHead>
@@ -60,7 +62,10 @@ export const Campaigns: Story = {
     await expect(region).toHaveAttribute("tabindex", "0")
     const table = c.getByRole("table", { name: "Open campaigns, best rate first" })
     await expect(within(table).getAllByRole("columnheader")).toHaveLength(5)
-    await expect(c.getByRole("columnheader", { name: "Per 1,000 views" })).toHaveAttribute("aria-sort", "descending")
+    const sorted = c.getByRole("columnheader", { name: "Per 1,000 views" })
+    await expect(sorted).toHaveAttribute("aria-sort", "descending")
+    await expect(within(sorted).getByRole("link", { name: "Per 1,000 views" })).toHaveAttribute("href", "#rate")
+    await expect(c.getByRole("columnheader", { name: "Marketplace" })).not.toHaveAttribute("aria-sort")
     await expect(within(table).getAllByRole("row")).toHaveLength(5)
   },
 }
@@ -96,6 +101,10 @@ export const Wide: Story = {
     await expect(region.scrollWidth).toBeGreaterThan(region.clientWidth)
     region.focus()
     await expect(region).toHaveFocus()
-    await userEvent.keyboard("{ArrowRight}")
+    // Only trusted input scrolls (Playwright's, under the Vitest browser projects).
+    if (trustedUserEvent) {
+      await trustedUserEvent.keyboard("{ArrowRight}")
+      await waitFor(() => expect(region.scrollLeft).toBeGreaterThan(0))
+    }
   },
 }

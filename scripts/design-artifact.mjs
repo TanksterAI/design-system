@@ -418,7 +418,7 @@ export const FAMILIES = [
     summary: "Rows of records (a queue, campaigns, posts) inside a named region that scrolls sideways from the keyboard.",
     rules: [
       "Give it a `label` (it names the scroll region) and a `TableCaption`; headers are `TableHead` with `scope=\"col\"`.",
-      "A sortable column holds a link in its header and sets `aria-sort` on it; the page does the sorting.",
+      "A sortable column gets `sortHref` and `sort` on its `TableHead`: a link with a direction glyph, and `aria-sort`. The page does the sorting.",
     ],
   },
   {
@@ -534,11 +534,11 @@ export const FAMILIES = [
     rules: ["`label` says in words what the line shows, with the numbers that matter. Exact figures go in a `Table`."],
   },
   {
-    name: "Nav", src: "tankster/nav.tsx", parts: ["Nav", "NavList", "NavItem", "NavLink"], group: "Tankster", height: 260,
+    name: "Nav", src: "tankster/nav.tsx", parts: ["Nav", "NavList", "NavItem", "NavLink", "NavInset"], group: "Tankster", height: 260,
     stories: [{ file: "tankster/console.stories.tsx", name: "Navigation" }],
     summary: "An app's main navigation: bottom tabs on a phone, a rail from `md` up.",
     rules: [
-      "`placement=\"app\"` fixes it to the bottom on a phone and makes it a sticky rail on wider screens; leave room for it.",
+      "`placement=\"app\"` fixes it to the bottom on a phone (clear of the home indicator) and makes it a sticky rail on wider screens; end the page's content with a `NavInset` so nothing sits under the bar.",
       "The current page's link is `current` (it gets `aria-current=\"page\"` and an indicator). A `badge` is read with `badgeLabel`.",
     ],
   },

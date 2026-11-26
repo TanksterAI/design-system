@@ -21,7 +21,7 @@ function Nav({
       data-placement={placement}
       className={cn(
         "glass rounded-2xl p-1.5",
-        "data-[placement=app]:fixed data-[placement=app]:inset-x-2 data-[placement=app]:bottom-2 data-[placement=app]:z-10",
+        "data-[placement=app]:fixed data-[placement=app]:inset-x-2 data-[placement=app]:bottom-[max(0.5rem,env(safe-area-inset-bottom))] data-[placement=app]:z-10",
         "md:data-[placement=app]:sticky md:data-[placement=app]:inset-x-auto md:data-[placement=app]:top-4 md:data-[placement=app]:bottom-auto md:data-[placement=app]:w-56 md:data-[placement=app]:self-start",
         className,
       )}
@@ -49,20 +49,21 @@ function NavItem({ className, ...props }: React.ComponentProps<"li">) {
 /**
  * One destination. `icon` is decoration (hidden from assistive technology); the label names the
  * link. `badge` is a count that needs attention ("3"), read after the label (`badgeLabel` says what
- * it counts: "waiting").
+ * it counts, in the product's words).
  */
 function NavLink({
   className,
   current = false,
   icon,
   badge,
-  badgeLabel = "waiting",
+  badgeLabel,
   children,
   ...props
 }: React.ComponentProps<"a"> & {
   current?: boolean
   icon?: React.ReactNode
   badge?: React.ReactNode
+  /** What the badge counts ("waiting"), read after it: the product's words. */
   badgeLabel?: string
 }) {
   return (
@@ -86,17 +87,32 @@ function NavLink({
     >
       {icon ? <span aria-hidden="true" className="inline-flex">{icon}</span> : null}
       <span className="max-w-full truncate">{children}</span>
-      {badge ? (
+      {badge != null && badge !== false && badge !== "" ? (
         <span
           data-slot="nav-badge"
           className="absolute end-1 top-0.5 inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[0.6875rem] leading-5 font-semibold text-primary-foreground tabular-nums md:static md:ms-auto"
         >
           {badge}
-          <span className="sr-only">{` ${badgeLabel}`}</span>
+          {badgeLabel ? <span className="sr-only">{` ${badgeLabel}`}</span> : null}
         </span>
       ) : null}
     </a>
   )
 }
 
-export { Nav, NavList, NavItem, NavLink }
+/**
+ * Room for the app bar: put it last in the page's content when the nav is `placement="app"`, so
+ * nothing ends up under the bar on a phone. It takes no room from `md` up, where the nav is a rail.
+ */
+function NavInset({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="nav-inset"
+      aria-hidden="true"
+      className={cn("h-[calc(4.75rem+env(safe-area-inset-bottom))] shrink-0 md:hidden", className)}
+      {...props}
+    />
+  )
+}
+
+export { Nav, NavList, NavItem, NavLink, NavInset }

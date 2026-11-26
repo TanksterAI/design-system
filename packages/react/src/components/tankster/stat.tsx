@@ -32,7 +32,7 @@ function Stat({
   label,
   value,
   change,
-  trend = "flat",
+  trend,
   tone = "neutral",
   upLabel = "Up:",
   downLabel = "Down:",
@@ -43,14 +43,15 @@ function Stat({
   value: React.ReactNode
   /** The change, in words and numbers ("18% on last month"). */
   change?: React.ReactNode
+  /** The direction, said in words before the change. Without it, the change carries its own words. */
   trend?: "up" | "down" | "flat"
   tone?: "positive" | "negative" | "neutral"
   upLabel?: string
   downLabel?: string
   flatLabel?: string
 }) {
-  const Icon = TREND_ICON[trend]
-  const said = trend === "up" ? upLabel : trend === "down" ? downLabel : flatLabel
+  const Icon = trend ? TREND_ICON[trend] : null
+  const said = trend === "up" ? upLabel : trend === "down" ? downLabel : trend === "flat" ? flatLabel : null
   return (
     <div
       data-slot="stat"
@@ -66,7 +67,7 @@ function Stat({
       >
         {value}
       </dd>
-      {change ? (
+      {change != null && change !== false && change !== "" ? (
         <dd
           data-slot="stat-change"
           data-trend={trend}
@@ -77,9 +78,9 @@ function Stat({
             "data-[tone=positive]:text-success data-[tone=negative]:text-destructive",
           )}
         >
-          <Icon aria-hidden="true" className="size-4 shrink-0" />
+          {Icon ? <Icon aria-hidden="true" className="size-4 shrink-0" /> : null}
           <span>
-            <span className="sr-only">{`${said} `}</span>
+            {said ? <span className="sr-only">{`${said} `}</span> : null}
             {change}
           </span>
         </dd>

@@ -1,4 +1,5 @@
 import * as React from "react"
+import { ArrowDownIcon, ArrowUpIcon, ChevronsUpDownIcon } from "lucide-react"
 
 import { cn } from "../../lib/utils.ts"
 
@@ -7,7 +8,7 @@ import { cn } from "../../lib/utils.ts"
  * container is a named region that takes focus, so a table wider than the screen can be scrolled
  * sideways from the keyboard (axe's scrollable-region-focusable) and the layout gate lets its cells
  * run past the edge inside it. `label` names that region; give the table a `TableCaption` too.
- * A sortable column puts a link in its `TableHead` and sets `aria-sort` on it: sorting is the page's.
+ * A sortable column gives its `TableHead` a `sortHref` and its `sort` state; sorting is the page's.
  */
 function Table({ className, label, ...props }: React.ComponentProps<"table"> & { label: string }) {
   return (
@@ -50,7 +51,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "border-b border-border transition-colors duration-150 hover:bg-[color-mix(in_oklab,var(--foreground),transparent_96%)] aria-selected:bg-[color-mix(in_oklab,var(--primary),transparent_90%)]",
+        "border-b border-border transition-colors duration-150 hover:bg-[color-mix(in_oklab,var(--foreground),transparent_96%)] data-[state=selected]:bg-[color-mix(in_oklab,var(--primary),transparent_90%)]",
         className,
       )}
       {...props}
@@ -58,16 +59,41 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
   )
 }
 
-function TableHead({ className, ...props }: React.ComponentProps<"th">) {
+const SORT_ICON = { ascending: ArrowUpIcon, descending: ArrowDownIcon, none: ChevronsUpDownIcon } as const
+
+/**
+ * A column header. Give `sortHref` to make it sortable: the header becomes a link to that sort
+ * (underlined at rest, with a direction glyph hidden from assistive technology), and `sort` sets
+ * its `aria-sort`, which is what a screen reader announces. The page does the sorting.
+ */
+function TableHead({
+  className,
+  sort,
+  sortHref,
+  children,
+  ...props
+}: React.ComponentProps<"th"> & { sort?: "ascending" | "descending" | "none"; sortHref?: string }) {
+  const Icon = sortHref ? SORT_ICON[sort ?? "none"] : null
   return (
     <th
       data-slot="table-head"
-      className={cn(
-        "h-10 px-3 text-start align-middle text-xs font-medium tracking-widest whitespace-nowrap text-muted-foreground uppercase [&_a]:inline-flex [&_a]:min-h-6 [&_a]:items-center [&_a]:gap-1 [&_a]:underline-offset-4 [&_a:hover]:underline",
-        className,
-      )}
+      aria-sort={sortHref ? (sort ?? "none") : undefined}
+      className={cn("h-10 px-3 text-start align-middle text-xs font-medium tracking-widest whitespace-nowrap text-muted-foreground uppercase", className)}
       {...props}
-    />
+    >
+      {sortHref ? (
+        <a
+          data-slot="table-sort"
+          href={sortHref}
+          className="inline-flex min-h-6 items-center gap-1 rounded-sm underline decoration-dotted underline-offset-4 outline-none hover:text-foreground hover:decoration-solid focus-visible:ring-3 focus-visible:ring-[color-mix(in_oklab,var(--ring),transparent_60%)]"
+        >
+          {children}
+          {Icon ? <Icon aria-hidden="true" className="size-3.5 shrink-0" /> : null}
+        </a>
+      ) : (
+        children
+      )}
+    </th>
   )
 }
 

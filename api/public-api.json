@@ -154,14 +154,8 @@
     "[&>svg]:pointer-events-none",
     "[&>svg]:size-3!",
     "[&>tr]:last:border-b-0",
-    "[&_a:hover]:underline",
-    "[&_a]:gap-1",
-    "[&_a]:inline-flex",
-    "[&_a]:items-center",
-    "[&_a]:min-h-6",
     "[&_a]:underline",
     "[&_a]:underline-offset-3",
-    "[&_a]:underline-offset-4",
     "[&_p:not(:last-child)]:mb-3",
     "[&_svg:not([class*='size-'])]:size-3",
     "[&_svg:not([class*='size-'])]:size-4",
@@ -186,7 +180,6 @@
     "[counter-increment:step]",
     "[counter-reset:step]",
     "[overflow-wrap:anywhere]",
-    "[stroke-dasharray:1]",
     "absolute",
     "active:not-aria-[haspopup]:scale-[0.97]",
     "after:absolute",
@@ -207,7 +200,6 @@
     "aria-invalid:border-destructive",
     "aria-invalid:ring-3",
     "aria-invalid:ring-[color-mix(in_oklab,var(--destructive),transparent_70%)]",
-    "aria-selected:bg-[color-mix(in_oklab,var(--primary),transparent_90%)]",
     "auto-cols-fr",
     "auto-rows-min",
     "backdrop:backdrop-blur-[3px]",
@@ -216,7 +208,7 @@
     "before:bg-border",
     "before:bottom-0",
     "before:content-[counter(step)]",
-    "before:start-[0.5625rem]",
+    "before:start-[calc(0.625rem-0.5px)]",
     "before:top-5",
     "before:w-px",
     "bg-[color-mix(in_oklab,var(--destructive),transparent_88%)]",
@@ -296,7 +288,7 @@
     "data-[orientation=vertical]:flex-col",
     "data-[orientation=vertical]:self-stretch",
     "data-[orientation=vertical]:w-px",
-    "data-[placement=app]:bottom-2",
+    "data-[placement=app]:bottom-[max(0.5rem,env(safe-area-inset-bottom))]",
     "data-[placement=app]:fixed",
     "data-[placement=app]:inset-x-2",
     "data-[placement=app]:z-10",
@@ -307,6 +299,7 @@
     "data-[size=sm]:rounded-xl",
     "data-[size=sm]:w-8.5",
     "data-[state=mismatch]:border-destructive",
+    "data-[state=selected]:bg-[color-mix(in_oklab,var(--primary),transparent_90%)]",
     "data-[tone=destructive]:[--meter-fill:var(--destructive)]",
     "data-[tone=destructive]:stroke-destructive",
     "data-[tone=negative]:text-destructive",
@@ -316,6 +309,7 @@
     "data-[tone=success]:stroke-success",
     "data-[tone=warning]:[--meter-fill:var(--warning)]",
     "data-[tone=warning]:stroke-warning",
+    "decoration-dotted",
     "disabled:cursor-not-allowed",
     "disabled:opacity-50",
     "disabled:pointer-events-none",
@@ -438,6 +432,7 @@
     "h-6",
     "h-7",
     "h-8",
+    "h-[calc(4.75rem+env(safe-area-inset-bottom))]",
     "h-fit",
     "has-[>svg]:gap-x-3",
     "has-[>svg]:grid-cols-[auto_1fr]",
@@ -451,6 +446,7 @@
     "hover:bg-destructive-hover",
     "hover:bg-primary-hover",
     "hover:border-destructive-hover",
+    "hover:decoration-solid",
     "hover:text-foreground",
     "hover:underline",
     "inline",
@@ -506,6 +502,7 @@
     "md:flex-row",
     "md:gap-2.5",
     "md:grid-flow-row",
+    "md:hidden",
     "md:justify-start",
     "md:ms-auto",
     "md:px-3",
@@ -745,6 +742,7 @@
     "meter",
     "nav",
     "nav-badge",
+    "nav-inset",
     "nav-item",
     "nav-link",
     "nav-list",
@@ -783,6 +781,7 @@
     "table-head",
     "table-header",
     "table-row",
+    "table-sort",
     "timeline",
     "timeline-detail",
     "timeline-item",
@@ -852,6 +851,7 @@
     "tankster-building-blocks--status",
     "tankster-building-blocks--verified-publisher",
     "tankster-console--activity",
+    "tankster-console--app-shell",
     "tankster-console--money-strip",
     "tankster-console--navigation",
     "tankster-console--trend",
@@ -1405,6 +1405,10 @@
         }
       }
     },
+    "NavInset": {
+      "kind": "component",
+      "props": {}
+    },
     "NavItem": {
       "kind": "component",
       "props": {}
@@ -1703,7 +1707,19 @@
     },
     "TableHead": {
       "kind": "component",
-      "props": {}
+      "props": {
+        "sort": {
+          "optional": true,
+          "values": [
+            "ascending",
+            "descending",
+            "none"
+          ]
+        },
+        "sortHref": {
+          "optional": true
+        }
+      }
     },
     "TableHeader": {
       "kind": "component",
@@ -1741,6 +1757,9 @@
             "success",
             "warning"
           ]
+        },
+        "toneLabel": {
+          "optional": true
         }
       }
     }

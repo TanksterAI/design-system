@@ -25,7 +25,7 @@ const { Outcome, ActionCard, ActionCardHeader, ActionCardTitle, ActionFacts, Act
 const { Collapsible, CollapsibleTrigger, CollapsibleContent, CodeBlock, KeyValueTable, ShortId, shortenId, AI_CHECK_LABEL } = ui
 const { Actions, Stat, StatGroup, Table, TableHeader, TableBody, TableFooter, TableHead, TableRow, TableCell, TableCaption } = ui
 const { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent, EmptyMedia, Timeline, TimelineItem, Sparkline, sparklinePoints } = ui
-const { Nav, NavList, NavItem, NavLink } = ui
+const { Nav, NavList, NavItem, NavLink, NavInset } = ui
 
 const OCID = "ocid1.instance.oc1.uk-london-1.anwgiljrz6zkcfqc4bn3xvp5qmdr7wuyhlk2tqfxnj4y3o2ek2q7a"
 
@@ -128,15 +128,17 @@ const EVERY_COMPONENT = (
         </Dialog>
         <StatGroup>
           <Stat label="Earned this month" value="$412.50" change="18% on last month" trend="up" tone="positive" />
-          <Stat label="Spent" value="£0" />
+          <Stat label="Spent" value="£0" change="the same as last month" />
+          <Stat label="Clips" value={0} />
         </StatGroup>
         <Table label="Queue">
           <TableCaption>The queue</TableCaption>
           <TableHeader>
             <TableRow>
-              <TableHead scope="col" aria-sort="descending">
-                <a href="?sort=age">Age</a>
+              <TableHead scope="col" sort="descending" sortHref="?sort=age">
+                Age
               </TableHead>
+              <TableHead scope="col">Name</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -166,17 +168,19 @@ const EVERY_COMPONENT = (
           <TimelineItem tone="success" status="Joined" time="18:04" dateTime="2026-11-26T18:04:00Z" title="Vyro campaign">
             Inside the standing grant.
           </TimelineItem>
+          <TimelineItem tone="danger" time="17:00" dateTime="2026-11-26T17:00:00Z" title="A clip with unshielded music" />
         </Timeline>
         <Sparkline values={[1, 3, 2, 5]} label="Views a day: 1 rising to 5" />
         <Nav aria-label="Main" placement="app">
           <NavList>
             <NavItem>
-              <NavLink href="/" current icon={<svg />} badge="3">
+              <NavLink href="/" current icon={<svg />} badge="3" badgeLabel="waiting">
                 Home
               </NavLink>
             </NavItem>
           </NavList>
         </Nav>
+        <NavInset />
       </CardContent>
       <CardFooter>Footer</CardFooter>
     </Card>
@@ -210,11 +214,19 @@ describe("server rendering", () => {
   test("a stat is a term and its details, and a change says its direction in words", () => {
     expect(html).toMatch(/<dl data-slot="stat-group"[^>]*><div data-slot="stat"[^>]*><dt/)
     expect(html).toContain('<span class="sr-only">Up: </span>18% on last month')
+    // Without a trend, no direction is claimed: the change says itself.
+    expect(html).toMatch(/data-slot="stat-change"[^>]*><span>the same as last month<\/span>/)
+    // A value of 0 is shown.
+    expect(html).toMatch(/data-slot="stat-value"[^>]*>0<\/dd>/)
   })
 
   test("a table scrolls inside a named region that takes focus, and keeps its sort state", () => {
     expect(attributes(html, /<div data-slot="table-container"[^>]*>/)).toMatchObject({ role: "region", "aria-label": "Queue", tabindex: "0" })
-    expect(html).toMatch(/<th[^>]*aria-sort="descending"/)
+    expect(html).toMatch(/<th[^>]*aria-sort="descending"[^>]*><a data-slot="table-sort" href="\?sort=age"[^>]*>Age<svg[^>]*aria-hidden="true"/)
+    // A column that cannot be sorted claims no sort state.
+    const nameHead = /<th data-slot="table-head"[^>]*>Name<\/th>/.exec(html)?.[0] ?? ""
+    expect(nameHead).not.toBe("")
+    expect(nameHead).not.toContain("aria-sort")
   })
 
   test("the empty state's icon is decoration", () => {
@@ -225,13 +237,15 @@ describe("server rendering", () => {
     expect(html).toMatch(/<ol data-slot="timeline" role="list"/)
     expect(html).toMatch(/<time data-slot="timeline-time" datetime="2026-11-26T18:04:00Z"/i)
     expect(html).toMatch(/data-slot="timeline-status"[^>]*>Joined</)
+    // A toned entry with no status word still says its state.
+    expect(html).toContain('<span class="sr-only">Failed: </span>A clip with unshielded music')
   })
 
   test("a sparkline is a named image drawn from attributes alone", () => {
     expect(attributes(html, /<svg data-slot="sparkline"[^>]*>/)).toMatchObject({ role: "img", "aria-label": "Views a day: 1 rising to 5" })
     expect(sparklinePoints([1, 3, 2, 5])).toBe("0,30 33.33,16 66.67,23 100,2")
     expect(sparklinePoints([4, 4])).toBe("0,16 100,16")
-    expect(sparklinePoints([7])).toBe("50,16")
+    expect(sparklinePoints([7])).toBe("0,16 100,16")
     expect(sparklinePoints([])).toBe("")
     expect(sparklinePoints([1, Number.NaN, 2])).toBe("0,30 100,2")
     expect(renderToString(<Sparkline values={[]} label="No data yet" />)).not.toContain("<polyline")
@@ -241,6 +255,9 @@ describe("server rendering", () => {
     expect(attributes(html, /<a data-slot="nav-link"[^>]*>/)).toMatchObject({ "aria-current": "page", "data-current": "true", href: "/" })
     expect(html).toMatch(/data-slot="nav-badge"[^>]*>3<span class="sr-only"> waiting<\/span>/)
     expect(html).toMatch(/<ul data-slot="nav-list" role="list"/)
+    expect(attributes(html, /<div data-slot="nav-inset"[^>]*>/)).toMatchObject({ "aria-hidden": "true" })
+    // No product words by default: without badgeLabel the count is read alone.
+    expect(renderToString(<NavLink href="/" badge={0}>Home</NavLink>)).toMatch(/data-slot="nav-badge"[^>]*>0<\/span>/)
   })
 
   test("emits no inline styles", () => {

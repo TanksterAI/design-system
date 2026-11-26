@@ -19,6 +19,8 @@ function Timeline({ className, ...props }: React.ComponentProps<"ol">) {
   )
 }
 
+const TONE_WORD = { success: "Done:", warning: "Needs attention:", danger: "Failed:", live: "Running:", neutral: "" } as const
+
 function TimelineItem({
   className,
   tone = "neutral",
@@ -26,12 +28,18 @@ function TimelineItem({
   time,
   dateTime,
   title,
+  toneLabel,
   children,
   ...props
 }: Omit<React.ComponentProps<"li">, "title"> & {
   tone?: "neutral" | "success" | "warning" | "danger" | "live"
-  /** The outcome in a word or two ("Joined", "Refused", "Waiting for you"), shown before the title. */
+  /**
+   * The outcome in a word or two ("Joined", "Refused", "Waiting for you"), shown before the title.
+   * Without it, a toned entry is still said in words: a default (`toneLabel`) is read out.
+   */
   status?: React.ReactNode
+  /** Read before the title when a toned entry has no `status`. Defaults by tone. */
+  toneLabel?: string
   /** As people read it ("18:04", "Yesterday"). */
   time: React.ReactNode
   /** Machine-readable, for the `<time>` element (ISO 8601). */
@@ -45,7 +53,7 @@ function TimelineItem({
       className={cn(
         "group/timeline relative grid grid-cols-[1.25rem_1fr] gap-x-3 pb-4 last:pb-0",
         // The rail between markers: decoration, drawn from the marker down to the next item.
-        "before:absolute before:start-[0.5625rem] before:top-5 before:bottom-0 before:w-px before:bg-border last:before:hidden",
+        "before:absolute before:start-[calc(0.625rem-0.5px)] before:top-5 before:bottom-0 before:w-px before:bg-border last:before:hidden",
         className,
       )}
       {...props}
@@ -77,6 +85,7 @@ function TimelineItem({
           ) : null}
         </p>
         <p data-slot="timeline-title" className="m-0 text-sm font-medium [overflow-wrap:anywhere]">
+          {status == null && tone !== "neutral" ? <span className="sr-only">{`${toneLabel ?? TONE_WORD[tone]} `}</span> : null}
           {title}
         </p>
         {children ? (

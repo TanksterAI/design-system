@@ -6,17 +6,26 @@ const WIDTH = 100
 const HEIGHT = 32
 const PAD = 2
 
-/** The polyline's points for `values`, scaled into the box (exported for its tests). */
+/**
+ * The polyline's points for `values`, scaled into the box (exported for its tests). Values that are
+ * not finite are left out and the line closes up over them: mark a missing day in the label. One
+ * value draws a level line.
+ */
 function sparklinePoints(values: readonly number[]): string {
   const finite = values.filter((v) => Number.isFinite(v))
   if (finite.length === 0) return ""
-  const min = Math.min(...finite)
-  const max = Math.max(...finite)
+  if (finite.length === 1) return `0,${HEIGHT / 2} ${WIDTH},${HEIGHT / 2}`
+  let min = finite[0]!
+  let max = finite[0]!
+  for (const v of finite) {
+    if (v < min) min = v
+    if (v > max) max = v
+  }
   const span = max - min || 1
-  const step = finite.length > 1 ? WIDTH / (finite.length - 1) : 0
+  const step = WIDTH / (finite.length - 1)
   return finite
     .map((v, i) => {
-      const x = finite.length > 1 ? i * step : WIDTH / 2
+      const x = i * step
       const y = max === min ? HEIGHT / 2 : PAD + (1 - (v - min) / span) * (HEIGHT - 2 * PAD)
       return `${Math.round(x * 100) / 100},${Math.round(y * 100) / 100}`
     })
@@ -51,7 +60,9 @@ function Sparkline({
       preserveAspectRatio="none"
       focusable="false"
       className={cn(
-        "group/sparkline block h-8 w-full overflow-visible",
+        // Revealed left to right once, by a clip on the whole image: a dashed stroke would break
+        // under non-scaling-stroke in Chromium.
+        "group/sparkline block h-8 w-full animate-draw overflow-visible",
         "data-[tone=primary]:stroke-primary data-[tone=success]:stroke-success data-[tone=warning]:stroke-warning data-[tone=destructive]:stroke-destructive",
         className,
       )}
@@ -66,9 +77,7 @@ function Sparkline({
             strokeLinecap="round"
             strokeLinejoin="round"
             vectorEffect="non-scaling-stroke"
-            pathLength={1}
-          className="animate-draw [stroke-dasharray:1]"
-        />
+          />
       ) : null}
     </svg>
   )
