@@ -23,7 +23,9 @@ const { StatusIndicator, Switch, Meter, Steps, Step, Field, FieldLabel, FieldDes
 const { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription, DialogClose } = ui
 const { Outcome, ActionCard, ActionCardHeader, ActionCardTitle, ActionFacts, ActionFact, AiCheck, ClaimQuote, RiskChip } = ui
 const { Collapsible, CollapsibleTrigger, CollapsibleContent, CodeBlock, KeyValueTable, ShortId, shortenId, AI_CHECK_LABEL } = ui
-const { Actions } = ui
+const { Actions, Stat, StatGroup, Table, TableHeader, TableBody, TableFooter, TableHead, TableRow, TableCell, TableCaption } = ui
+const { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent, EmptyMedia, Timeline, TimelineItem, Sparkline, sparklinePoints } = ui
+const { Nav, NavList, NavItem, NavLink } = ui
 
 const OCID = "ocid1.instance.oc1.uk-london-1.anwgiljrz6zkcfqc4bn3xvp5qmdr7wuyhlk2tqfxnj4y3o2ek2q7a"
 
@@ -124,6 +126,57 @@ const EVERY_COMPONENT = (
             </DialogFooter>
           </DialogContent>
         </Dialog>
+        <StatGroup>
+          <Stat label="Earned this month" value="$412.50" change="18% on last month" trend="up" tone="positive" />
+          <Stat label="Spent" value="£0" />
+        </StatGroup>
+        <Table label="Queue">
+          <TableCaption>The queue</TableCaption>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col" aria-sort="descending">
+                <a href="?sort=age">Age</a>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <TableRow>
+              <TableCell>4 min</TableCell>
+            </TableRow>
+          </TableBody>
+          <TableFooter>
+            <TableRow>
+              <TableCell>1 item</TableCell>
+            </TableRow>
+          </TableFooter>
+        </Table>
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <svg />
+            </EmptyMedia>
+            <EmptyTitle>No campaigns yet</EmptyTitle>
+            <EmptyDescription>The factory joins one when it fits your criteria.</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button>Change the criteria</Button>
+          </EmptyContent>
+        </Empty>
+        <Timeline>
+          <TimelineItem tone="success" status="Joined" time="18:04" dateTime="2026-11-26T18:04:00Z" title="Vyro campaign">
+            Inside the standing grant.
+          </TimelineItem>
+        </Timeline>
+        <Sparkline values={[1, 3, 2, 5]} label="Views a day: 1 rising to 5" />
+        <Nav aria-label="Main" placement="app">
+          <NavList>
+            <NavItem>
+              <NavLink href="/" current icon={<svg />} badge="3">
+                Home
+              </NavLink>
+            </NavItem>
+          </NavList>
+        </Nav>
       </CardContent>
       <CardFooter>Footer</CardFooter>
     </Card>
@@ -152,6 +205,42 @@ describe("server rendering", () => {
     )
     const used = new Set(Array.from(EVERY_COMPONENT_SOURCE.matchAll(/<([A-Z]\w+)/g), (m) => m[1]))
     for (const name of rendered) expect(used.has(name), `${name} is exported but not rendered here`).toBe(true)
+  })
+
+  test("a stat is a term and its details, and a change says its direction in words", () => {
+    expect(html).toMatch(/<dl data-slot="stat-group"[^>]*><div data-slot="stat"[^>]*><dt/)
+    expect(html).toContain('<span class="sr-only">Up: </span>18% on last month')
+  })
+
+  test("a table scrolls inside a named region that takes focus, and keeps its sort state", () => {
+    expect(attributes(html, /<div data-slot="table-container"[^>]*>/)).toMatchObject({ role: "region", "aria-label": "Queue", tabindex: "0" })
+    expect(html).toMatch(/<th[^>]*aria-sort="descending"/)
+  })
+
+  test("the empty state's icon is decoration", () => {
+    expect(attributes(html, /<div data-slot="empty-icon"[^>]*>/)).toMatchObject({ "aria-hidden": "true" })
+  })
+
+  test("a timeline is a list whose entries say their time machine-readably and their state in words", () => {
+    expect(html).toMatch(/<ol data-slot="timeline" role="list"/)
+    expect(html).toMatch(/<time data-slot="timeline-time" datetime="2026-11-26T18:04:00Z"/i)
+    expect(html).toMatch(/data-slot="timeline-status"[^>]*>Joined</)
+  })
+
+  test("a sparkline is a named image drawn from attributes alone", () => {
+    expect(attributes(html, /<svg data-slot="sparkline"[^>]*>/)).toMatchObject({ role: "img", "aria-label": "Views a day: 1 rising to 5" })
+    expect(sparklinePoints([1, 3, 2, 5])).toBe("0,30 33.33,16 66.67,23 100,2")
+    expect(sparklinePoints([4, 4])).toBe("0,16 100,16")
+    expect(sparklinePoints([7])).toBe("50,16")
+    expect(sparklinePoints([])).toBe("")
+    expect(sparklinePoints([1, Number.NaN, 2])).toBe("0,30 100,2")
+    expect(renderToString(<Sparkline values={[]} label="No data yet" />)).not.toContain("<polyline")
+  })
+
+  test("the nav marks the current page by more than colour, and reads a badge with what it counts", () => {
+    expect(attributes(html, /<a data-slot="nav-link"[^>]*>/)).toMatchObject({ "aria-current": "page", "data-current": "true", href: "/" })
+    expect(html).toMatch(/data-slot="nav-badge"[^>]*>3<span class="sr-only"> waiting<\/span>/)
+    expect(html).toMatch(/<ul data-slot="nav-list" role="list"/)
   })
 
   test("emits no inline styles", () => {

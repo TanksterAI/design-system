@@ -1,5 +1,5 @@
 {
-  "$comment": "Performance budgets for @tanksterai/css, checked on the built package by test/budgets.test.ts (and the popup by the relay popup stories and test/browser/recipes.browser.test.ts). Each size limit is the first build's size plus 10% (counts rounded down); the popup limit is Chrome's: an extension popup is at most 600 px tall. Raise one only in a pull request that says why.",
+  "$comment": "Performance budgets for @tanksterai/css, checked on the built package by test/budgets.test.ts (and the popup by the relay popup stories and test/browser/recipes.browser.test.ts). Each size limit is the first build's size plus 10% (counts rounded down); the popup limit is Chrome's: an extension popup is at most 600 px tall. Raise one only in a pull request that says why. Raised 26 Nov 2026 for the console building blocks (Stat, Table, Empty, Timeline, Sparkline, Nav: about 1.2 kB gzipped): cssGzipBytes is now that build's size plus 10%.",
   "firstBuild": {
     "date": "2026-10-29",
     "cssGzipBytes": 10917,
@@ -9,11 +9,14 @@
     "reducedMotionRules": 1
   },
   "limits": {
-    "cssGzipBytes": 12008,
+    "cssGzipBytes": 14600,
     "fontBytes": 161554,
     "latinFontBytes": 57780,
     "infiniteAnimations": 3,
-    "reducedMotionRules": { "min": 1, "max": 1 },
+    "reducedMotionRules": {
+      "min": 1,
+      "max": 1
+    },
     "popup": {
       "widthPx": 360,
       "maxHeightPx": 600,
@@ -22,5 +25,12 @@
         "patterns-screens--relay-popup-pairing"
       ]
     }
-  }
+  },
+  "raised": [
+    {
+      "date": "2026-11-26",
+      "why": "console building blocks",
+      "cssGzipBytes": 13273
+    }
+  ]
 }
