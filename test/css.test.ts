@@ -131,6 +131,68 @@ describe("jsonld helper (@tanksterai/css/jsonld)", async () => {
   })
 })
 
+describe("ui-checks (@tanksterai/css/ui-checks)", async () => {
+  const checks = await import("../packages/css/dist/ui-checks.mjs")
+  const pkg = JSON.parse(readFileSync(new URL("../packages/css/package.json", import.meta.url), "utf8"))
+
+  test("is exported with its types, and ships with the package", () => {
+    expect(pkg.exports["./ui-checks"]).toEqual({ types: "./dist/ui-checks.d.mts", default: "./dist/ui-checks.mjs" })
+    expect(existsSync(new URL("../packages/css/dist/ui-checks.d.mts", import.meta.url))).toBe(true)
+    expect(Object.keys(checks).sort()).toEqual(["AXE_TAGS", "UI_CHECK_WIDTHS", "checkAccessibility", "checkLayout", "defineUiChecks", "finishAnimations", "layoutProblems"])
+  })
+
+  test("imports nothing at load time, so it runs where Playwright sends it", () => {
+    const source = read("ui-checks.mjs")
+    expect(source).not.toMatch(/^import /m)
+    // Playwright serialises the function with toString(): it must not close over module scope.
+    expect(new Function(`return (${checks.layoutProblems.toString()})`)()).toBeTypeOf("function")
+  })
+
+  test("checks 320 px, a phone and a desktop, against WCAG 2.2 AA", () => {
+    expect(checks.UI_CHECK_WIDTHS).toEqual([320, 412, 1280])
+    expect(checks.AXE_TAGS).toContain("wcag22aa")
+  })
+
+  test("checkLayout waits for fonts, measures in a viewport as tall as the page, and puts it back", async () => {
+    const calls: unknown[] = []
+    const sizes: unknown[] = []
+    const answers = [undefined, 2600, ["a problem"]]
+    const page = {
+      evaluate: async (fn: unknown, arg?: unknown) => (calls.push([fn, arg]), answers[calls.length - 1]),
+      viewportSize: () => ({ width: 412, height: 900 }),
+      setViewportSize: async (size: unknown) => void sizes.push(size),
+    }
+    expect(await checks.checkLayout(page as never, { minGap: 12 })).toEqual(["a problem"])
+    expect(calls).toHaveLength(3)
+    expect((calls[2] as unknown[])[0]).toBe(checks.layoutProblems)
+    expect((calls[2] as unknown[])[1]).toEqual({ minGap: 12 })
+    expect(sizes).toEqual([{ width: 412, height: 2600 }, { width: 412, height: 900 }])
+    // A page shorter than the viewport is measured as it is.
+    answers[1] = 600
+    calls.length = 0
+    sizes.length = 0
+    await checks.checkLayout(page as never)
+    expect(sizes).toEqual([])
+  })
+
+  test("checkAccessibility says what to install when axe is missing", async () => {
+    await expect(checks.checkAccessibility({} as never)).rejects.toThrow(/needs @axe-core\/playwright/)
+  })
+
+  test("defineUiChecks writes a layout and an axe test per route per width", () => {
+    const names: string[] = []
+    const uses: unknown[] = []
+    const t = Object.assign((name: string) => names.push(name), { describe: (name: string, body: () => void) => (names.push(name), body()), use: (o: unknown) => uses.push(o) })
+    checks.defineUiChecks(t as never, (() => ({})) as never, { routes: ["/", "/rules"], widths: [320, 1280] })
+    expect(names).toEqual(["at 320 px", "/ keeps its layout", "/ has no WCAG 2.2 AA violations", "/rules keeps its layout", "/rules has no WCAG 2.2 AA violations", "at 1280 px", "/ keeps its layout", "/ has no WCAG 2.2 AA violations", "/rules keeps its layout", "/rules has no WCAG 2.2 AA violations"])
+    expect(uses).toEqual([{ viewport: { width: 320, height: 900 } }, { viewport: { width: 1280, height: 900 } }])
+    names.length = 0
+    checks.defineUiChecks(t as never, (() => ({})) as never, { routes: ["/"], widths: [320], axe: false })
+    expect(names).toEqual(["at 320 px", "/ keeps its layout"])
+    expect(() => checks.defineUiChecks(t as never, (() => ({})) as never, { routes: [] })).toThrow(/at least one route/)
+  })
+})
+
 describe("packaging", () => {
   test("@tanksterai/react's declarations import .js files, never the .ts/.tsx sources", () => {
     const walk = (dir: string): string[] =>

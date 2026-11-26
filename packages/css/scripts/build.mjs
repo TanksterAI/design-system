@@ -66,7 +66,7 @@ writeFileSync(
 )
 
 // 2b. The JSON-LD helper for the public head recipe (no dependencies; see src/jsonld.mjs).
-for (const file of ["jsonld.mjs", "jsonld.d.mts"]) copyFileSync(path.join(root, "src", file), path.join(dist, file))
+for (const file of ["jsonld.mjs", "jsonld.d.mts", "ui-checks.mjs", "ui-checks.d.mts"]) copyFileSync(path.join(root, "src", file), path.join(dist, file))
 
 // 3. Fonts: every normal-style subset Fontsource ships, so unicode-range picks what a page needs.
 const faces = []

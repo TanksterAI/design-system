@@ -1,0 +1,351 @@
+// @tanksterai/css/ui-checks: the layout and accessibility checks every product runs on its own pages,
+// the same ones the design system's recipe gate runs on every recipe. Geometry, not pixels: a
+// screenshot baseline records a mistake that was there on the first day as correct, and axe's
+// target-size rule passes two 44 px buttons that touch. These measure the page.
+//
+// No dependencies. `layoutProblems` runs in the page (pass it to Playwright's page.evaluate, or call
+// it in a browser test); the helpers below take a Playwright `page`. `checkAccessibility` needs
+// `@axe-core/playwright` installed in the product.
+//
+// The Playwright types below are structural, so this file needs no dependency, not even for types.
+/** @typedef {{ evaluate: (fn: any, arg?: any) => Promise<any>, goto: (url: string) => Promise<unknown>, viewportSize: () => { width: number, height: number } | null, setViewportSize: (size: { width: number, height: number }) => Promise<void> }} UiPage */
+/** @typedef {{ (name: string, body: (fixtures: { page: UiPage }) => Promise<void>): void, describe: (name: string, body: () => void) => void, use: (options: { viewport: { width: number, height: number } }) => void }} UiTest */
+/** @typedef {(actual: unknown) => { toEqual: (expected: unknown) => void }} UiExpect */
+
+/** The widths every page is checked at: WCAG 1.4.10's 320 px reflow, a phone, and a desktop. */
+export const UI_CHECK_WIDTHS = Object.freeze([320, 412, 1280])
+
+/** The WCAG 2.2 AA rule tags axe runs. */
+export const AXE_TAGS = Object.freeze(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+
+/**
+ * Every layout problem on the current page, one line each; an empty array when there are none.
+ * Self-contained (no imports, no closures), so Playwright can send it to the page.
+ *
+ *   - Every control is a target of at least `minTarget` px each way (24, WCAG 2.5.8).
+ *   - No two controls are closer than `minGap` px or overlap. The default is the --space-2 token
+ *     (8 px), this system's own rule.
+ *   - No control is outside the viewport, unless a deliberate sideways scroll region holds it: one
+ *     that scrolls sideways, sits on the screen and is focusable or a named region (a wide table in
+ *     `<div role="region" aria-label="…" tabindex="0">`).
+ *   - The page does not scroll sideways, and nothing in `root` runs past either edge unless such a
+ *     region holds it. Clipping (`overflow: hidden`) exempts only decoration with no text.
+ *
+ * What a control is: buttons, fields, `<summary>`, `role="button"`, `role="switch"`, and links that
+ * are not inline in running text (a link in a sentence is WCAG 2.5.8's inline exception; a link in
+ * a nav row or styled as a button is a target). A control is measured where a press lands, so a
+ * transparent one still counts (a Switch's opacity-0 input). A field too small on its own (a native
+ * 13 px checkbox) is measured as the line of its wrapping `<label>` that a press reaches, for its
+ * size and its gaps alike. Anything in an inert or aria-hidden subtree, under 2 px (visually
+ * hidden), invisible, or inside a fixed element, is not measured for spill; controls in an inert or
+ * aria-hidden subtree are not measured at all.
+ *
+ * Every `<details>` is opened first and left open (an exclusive group, `name="…"`, has its name
+ * lifted while it is measured, then given back, so only one of it stays open). Dialogs are measured
+ * one at a time, apart from the page: an open one as it is, a closed one opened with showModal() and
+ * closed again (its `close` event fires after this returns). `root` may be a dialog.
+ *
+ * @param {{ minGap?: number, minTarget?: number, root?: string, spill?: boolean, dialogs?: boolean, openDetails?: boolean }} [options]
+ * @returns {string[]}
+ */
+export function layoutProblems(options = {}) {
+  const token = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--space-2"))
+  const minGap = options.minGap ?? (token > 0 ? token : 8)
+  const minTarget = options.minTarget ?? 24
+  const root = options.root ? document.querySelector(options.root) : document.body
+  if (!root) return [`no element matches ${options.root}`]
+  const CONTROLS = 'button, a[href], input:not([type=hidden]), select, textarea, summary, [role="button"], [role="switch"]'
+  const width = document.documentElement.clientWidth
+  /** @param {Element} el */
+  const nameOf = (el) => {
+    const label = el.getAttribute("aria-label")?.trim()
+    if (label) return label
+    const by = (el.getAttribute("aria-labelledby") ?? "").split(/\s+/).filter(Boolean)
+    const fromIds = by.map((id) => document.getElementById(id)?.textContent?.trim() ?? "").join(" ").trim()
+    if (fromIds) return fromIds
+    const labels = /** @type {HTMLInputElement} */ (el).labels
+    const fromLabels = labels ? [...labels].map((l) => l.textContent?.trim() ?? "").join(" ").trim() : ""
+    return fromLabels || el.textContent?.trim() || el.getAttribute("name") || el.id || ""
+  }
+  /** @param {Element} el */
+  const name = (el) => `${el.getAttribute("data-slot") ?? el.tagName.toLowerCase()} "${nameOf(el).replace(/\s+/g, " ").slice(0, 28)}"`
+  /** @param {DOMRect} box */
+  const fits = (box) => box.width >= minTarget - 0.5 && box.height >= minTarget - 0.5
+  /** Where a press reaches the control: its own box, or for a field too small for that, the line of
+   * its wrapping <label> that is big enough (one line: a label wrapped onto two short lines is not).
+   * @param {Element} el @returns {{ el: Element, box: DOMRect }} */
+  const target = (el) => {
+    const own = el.getBoundingClientRect()
+    if (fits(own) || !el.matches("input, select, textarea")) return { el, box: own }
+    const label = el.closest("label")
+    const line = label ? [...label.getClientRects()].find(fits) : undefined
+    return label && line ? { el: label, box: line } : { el, box: own }
+  }
+  /** Whether a deliberate sideways scroll region between `el` and `stop` holds it: one that scrolls
+   * sideways now, sits on the screen, and can be reached by keyboard (focusable or a named region, as
+   * WCAG 2.1.1 and axe's scrollable-region-focusable ask of it). An app shell that only scrolls
+   * vertically computes overflow-x as auto too; it is not one, so it exempts nothing.
+   * @param {Element} el @param {Element} stop */
+  const held = (el, stop) => {
+    for (let p = el.parentElement; p && p !== stop && p !== document.documentElement; p = p.parentElement) {
+      if (!/(auto|scroll)/.test(getComputedStyle(p).overflowX) || p.scrollWidth <= p.clientWidth + 1) continue
+      const box = p.getBoundingClientRect()
+      const reachable = /** @type {HTMLElement} */ (p).tabIndex >= 0 || p.getAttribute("role") === "region"
+      if (reachable && box.left >= -1 && box.right <= width + 1) return true
+    }
+    return false
+  }
+  /** Whether a clipping ancestor below `stop` cuts `el` off, and `el` is decoration: no text, no
+   * image, no control. Clipped text is lost content (WCAG 1.4.10), so it is never exempt.
+   * @param {Element} el @param {Element} stop */
+  const clippedDecoration = (el, stop) => {
+    if ((el.textContent ?? "").trim() || el.querySelector(`img, svg, video, canvas, ${CONTROLS}`) || el.matches(`img, svg, video, canvas, ${CONTROLS}`)) return false
+    for (let p = el.parentElement; p && p !== stop && p !== document.documentElement; p = p.parentElement) {
+      if (/(hidden|clip)/.test(getComputedStyle(p).overflowX)) return true
+    }
+    return false
+  }
+  /** @param {Element} el */
+  const inFixed = (el) => {
+    for (let p = /** @type {Element | null} */ (el); p && p !== document.body; p = p.parentElement) if (getComputedStyle(p).position === "fixed") return true
+    return false
+  }
+  /** @param {Element} scope @param {HTMLDialogElement | null} dialog */
+  const crowding = (scope, dialog) => {
+    const measured = [...scope.querySelectorAll(CONTROLS)].filter((el) => {
+      if (el.closest("[inert], [aria-hidden=true]")) return false
+      if (el.closest("dialog") !== dialog) return false
+      if (typeof el.checkVisibility === "function" && !el.checkVisibility({ visibilityProperty: true })) return false
+      if (el.matches("a") && getComputedStyle(el).display === "inline") return false
+      const r = el.getBoundingClientRect()
+      return r.width >= 2 && r.height >= 2
+    })
+    const targets = measured.map(target)
+    const out = []
+    for (const [i, el] of measured.entries()) {
+      const r = el.getBoundingClientRect()
+      if (!fits(targets[i].box)) out.push(`${name(el)} is ${r.width.toFixed(0)}×${r.height.toFixed(0)} px, under the ${minTarget} px target`)
+      if ((r.left < -1 || r.right > width + 1) && !held(el, scope)) out.push(`${name(el)} is outside the viewport (${r.left.toFixed(0)} to ${r.right.toFixed(0)} px of ${width})`)
+    }
+    for (let i = 0; i < measured.length; i++) {
+      for (let j = i + 1; j < measured.length; j++) {
+        const a = targets[i], b = targets[j]
+        if (a.el.contains(b.el) || b.el.contains(a.el)) continue
+        const dx = Math.max(0, b.box.left - a.box.right, a.box.left - b.box.right)
+        const dy = Math.max(0, b.box.top - a.box.bottom, a.box.top - b.box.bottom)
+        const gap = dx > 0 && dy > 0 ? Math.hypot(dx, dy) : Math.max(dx, dy)
+        if (gap < minGap - 0.5) out.push(`${name(measured[i])} and ${name(measured[j])} are ${gap.toFixed(1)} px apart (at least ${minGap})`)
+      }
+    }
+    return out
+  }
+  /** @type {[HTMLDetailsElement, string][]} */
+  const lifted = []
+  /** @param {Element} scope */
+  const openDetails = (scope) => {
+    if (options.openDetails === false) return
+    for (const details of /** @type {NodeListOf<HTMLDetailsElement>} */ (scope.querySelectorAll("details"))) {
+      const group = details.getAttribute("name")
+      if (group !== null) {
+        details.removeAttribute("name")
+        lifted.push([details, group])
+      }
+      details.open = true
+    }
+  }
+  /** @param {HTMLDialogElement} dialog */
+  const measureDialog = (dialog) => {
+    const wasOpen = dialog.open
+    if (!wasOpen) dialog.showModal()
+    try {
+      openDetails(dialog)
+      return crowding(dialog, dialog).map((p) => `in dialog #${dialog.id || "(no id)"}: ${p}`)
+    } finally {
+      if (!wasOpen) dialog.close()
+    }
+  }
+  try {
+    if (root instanceof HTMLDialogElement) return measureDialog(root)
+    openDetails(root)
+    const problems = crowding(root, null)
+    if (options.spill !== false) {
+      if (document.documentElement.scrollWidth > width + 1) problems.push(`the page scrolls sideways: ${document.documentElement.scrollWidth} px in ${width} px`)
+      for (const el of root.querySelectorAll("*")) {
+        const r = el.getBoundingClientRect()
+        if (r.width === 0 || (r.right <= width + 1 && r.left >= -1)) continue
+        if (el.closest("[inert], [aria-hidden=true], .sr-only, dialog")) continue
+        if (typeof el.checkVisibility === "function" && !el.checkVisibility({ visibilityProperty: true })) continue
+        if (inFixed(el) || held(el, root) || clippedDecoration(el, root)) continue
+        const slot = el.getAttribute("data-slot")
+        problems.push(`${el.tagName.toLowerCase()}${slot ? `[${slot}]` : ""} runs past the edge (${Math.round(r.left)} to ${Math.round(r.right)} px of ${width})`)
+        if (problems.length > 40) break
+      }
+    }
+    if (options.dialogs !== false) for (const dialog of root.querySelectorAll("dialog")) problems.push(...measureDialog(dialog))
+    return problems
+  } finally {
+    for (const [details, group] of lifted) details.setAttribute("name", group)
+  }
+}
+
+/**
+ * Jumps every animation that ends to its end (a dialog's fade-in, a pulse that repeats three times),
+ * and leaves endless ones running (a spinner), so a check never waits on one. Self-contained, for
+ * page.evaluate. Returns how many it finished.
+ * @param {string} [root] a selector: only animations in that element's subtree
+ * @returns {number}
+ */
+export function finishAnimations(root) {
+  const scope = root ? document.querySelector(root) : null
+  if (root && !scope) return 0
+  const animations = scope ? scope.getAnimations({ subtree: true }) : document.getAnimations()
+  let finished = 0
+  for (const animation of animations) {
+    const end = animation.effect?.getComputedTiming().endTime
+    if (typeof end !== "number" || !Number.isFinite(end)) continue
+    try {
+      animation.finish()
+      finished++
+    } catch {
+      // A paused animation with no effect end, or one already cancelled: nothing to finish.
+    }
+  }
+  return finished
+}
+
+/**
+ * The layout problems on the page Playwright has open. It waits for the fonts (text wraps by the
+ * font), then makes the viewport as tall as the page with every <details> open, so nothing scrolls:
+ * a sticky bar then sits where it rests instead of pinned over the controls it floats above while
+ * the page scrolls (the recipe gate measures the same way). The viewport is put back afterwards.
+ * @param {UiPage} page
+ * @param {Parameters<typeof layoutProblems>[0]} [options]
+ * @returns {Promise<string[]>}
+ */
+export async function checkLayout(page, options = {}) {
+  await page.evaluate(() => document.fonts.ready)
+  const size = page.viewportSize()
+  const height = await page.evaluate(() => {
+    const all = [...document.querySelectorAll("details")].map((d) => /** @type {const} */ ([d, d.open, d.getAttribute("name")]))
+    for (const [d] of all) {
+      d.removeAttribute("name")
+      d.open = true
+    }
+    const h = document.documentElement.scrollHeight
+    for (const [d, open, group] of all) {
+      d.open = open
+      if (group !== null) d.setAttribute("name", group)
+    }
+    return h
+  })
+  const grow = size !== null && height > size.height
+  if (grow) await page.setViewportSize({ width: size.width, height: Math.min(height, 16384) })
+  try {
+    return await page.evaluate(layoutProblems, options)
+  } finally {
+    if (grow) await page.setViewportSize(size)
+  }
+}
+
+/**
+ * The WCAG 2.2 AA violations axe finds, one line each: on the page with every <details> open, then
+ * inside each closed dialog, opened with showModal() in turn, each with its animations that end
+ * finished first (finishAnimations; a spinner keeps spinning). Exclusive groups get their names back. Needs `@axe-core/playwright` in the
+ * product (installed so that it resolves from this package: npm's hoisting does).
+ * @param {UiPage} page
+ * @param {{ tags?: readonly string[], disable?: string[] }} [options]
+ * @returns {Promise<string[]>}
+ */
+export async function checkAccessibility(page, options = {}) {
+  // Resolved when called, in the product's own node_modules: a bundler serving this file to a browser
+  // test (where only layoutProblems runs) must not try to resolve it.
+  const specifier = "@axe-core/playwright"
+  let AxeBuilder
+  try {
+    ;({ default: AxeBuilder } = await import(/* @vite-ignore */ specifier))
+  } catch (cause) {
+    throw new Error("checkAccessibility needs @axe-core/playwright: add it to the product's devDependencies, pinned exactly", { cause })
+  }
+  /** @param {string} [include] */
+  const run = async (include) => {
+    let builder = new AxeBuilder({ page }).withTags([...(options.tags ?? AXE_TAGS)])
+    if (include) builder = builder.include(include)
+    if (options.disable?.length) builder = builder.disableRules(options.disable)
+    const results = await builder.analyze()
+    return results.violations.map((/** @type {{ id: string, help: string, nodes: { target: string[] }[] }} */ v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(" ")).join(", ")})`)
+  }
+  // Open every <details> (lifting exclusive groups' names, given back at the end), and finish any
+  // animation that ends: axe skips what it sees as hidden, and a dialog fades in from opacity 0.
+  const closed = await page.evaluate(() => {
+    for (const details of document.querySelectorAll("details")) {
+      const group = details.getAttribute("name")
+      if (group !== null) {
+        details.removeAttribute("name")
+        details.setAttribute("data-ui-checks-name", group)
+      }
+      details.open = true
+    }
+    return [...document.querySelectorAll("dialog")].flatMap((d, i) => (d.open ? [] : [i]))
+  })
+  await page.evaluate(finishAnimations)
+  const out = []
+  try {
+    out.push(...(await run()))
+    for (const index of closed) {
+      const id = await page.evaluate((/** @type {number} */ i) => {
+        const dialog = document.querySelectorAll("dialog")[i]
+        dialog.showModal()
+        for (const details of dialog.querySelectorAll("details")) details.open = true
+        return dialog.id || "(no id)"
+      }, index)
+      await page.evaluate(finishAnimations, "dialog:modal")
+      try {
+        out.push(...(await run("dialog:modal")).map((/** @type {string} */ v) => `in dialog #${id}: ${v}`))
+      } finally {
+        await page.evaluate((/** @type {number} */ i) => document.querySelectorAll("dialog")[i].close(), index)
+      }
+    }
+  } finally {
+    await page.evaluate(() => {
+      for (const details of document.querySelectorAll("details[data-ui-checks-name]")) {
+        details.setAttribute("name", details.getAttribute("data-ui-checks-name") ?? "")
+        details.removeAttribute("data-ui-checks-name")
+      }
+    })
+  }
+  return [...new Set(out)]
+}
+
+/**
+ * Playwright tests for every route a product lists, at every width: the layout invariants and axe.
+ * Routes are relative, so the Playwright config sets `use.baseURL`. In a product's e2e folder:
+ *
+ *   import { expect, test } from "@playwright/test"
+ *   import { defineUiChecks } from "@tanksterai/css/ui-checks"
+ *   defineUiChecks(test, expect, { routes: ["/", "/pricing", "/settings?tab=billing"] })
+ *
+ * @param {UiTest} test Playwright's `test`
+ * @param {UiExpect} expect Playwright's `expect`
+ * @param {{ routes: readonly string[], widths?: readonly number[], height?: number, layout?: Parameters<typeof layoutProblems>[0], axe?: false | { tags?: readonly string[], disable?: string[] } }} config
+ */
+export function defineUiChecks(test, expect, config) {
+  if (!config?.routes?.length) throw new Error("defineUiChecks needs at least one route")
+  const widths = config.widths ?? UI_CHECK_WIDTHS
+  for (const width of widths) {
+    test.describe(`at ${width} px`, () => {
+      test.use({ viewport: { width, height: config.height ?? 900 } })
+      for (const route of config.routes) {
+        test(`${route} keeps its layout`, async ({ page }) => {
+          await page.goto(route)
+          expect(await checkLayout(page, config.layout)).toEqual([])
+        })
+        if (config.axe !== false) {
+          test(`${route} has no WCAG 2.2 AA violations`, async ({ page }) => {
+            await page.goto(route)
+            expect(await checkAccessibility(page, config.axe || {})).toEqual([])
+          })
+        }
+      }
+    })
+  }
+}
