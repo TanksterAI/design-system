@@ -10,7 +10,7 @@ import "@tanksterai/css/tankster.css"
 
 import budgets from "../../budgets.json"
 import index from "../../packages/css/dist/recipes/recipes.json"
-import { layoutProblems } from "../../packages/css/dist/ui-checks.mjs"
+import { finishAnimations, layoutProblems } from "../../packages/css/dist/ui-checks.mjs"
 
 const files = import.meta.glob("../../packages/css/dist/recipes/*.html", { query: "?raw", import: "default", eager: true }) as Record<string, string>
 const html = (file: string) => {
@@ -311,4 +311,27 @@ test("the layout invariants catch what they are meant to catch", () => {
   expect(dialogsCrowding(document.body, 8).some((p) => p.startsWith("in dialog #d:"))).toBe(true)
   document.body.innerHTML = `<dialog id="d"><div data-slot="actions" class="flex gap-3">${btn("Keep")}${btn("Unpair")}</div></dialog>`
   expect(dialogsCrowding(document.body, 8)).toEqual([])
+})
+
+test("finishAnimations ends a dialog's fade-in at once and leaves a spinner spinning", () => {
+  document.body.innerHTML = `<span class="inline-block size-4 animate-spin" aria-hidden="true"></span>${html("components-dialog--confirm.html").replaceAll("{{dialog-id}}", "fade")}`
+  const dialog = document.getElementById("fade") as HTMLDialogElement
+  dialog.showModal()
+  try {
+    // Rebuilt from its source text, as Playwright sends it.
+    const rebuilt = new Function(`return (${finishAnimations.toString()})`)() as typeof finishAnimations
+    // Under reduced motion the stylesheet makes every animation 0.01 ms and one iteration, so there
+    // may be nothing left to finish, and the spinner stops by itself.
+    const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches
+    const count = rebuilt("dialog:modal")
+    if (motion) expect(count).toBeGreaterThan(0)
+    expect(dialog.getAnimations({ subtree: true }).every((a) => a.playState === "finished")).toBe(true)
+    expect(getComputedStyle(dialog).opacity).toBe("1")
+    finishAnimations()
+    const spinner = document.querySelector(".animate-spin")!
+    if (motion) expect(spinner.getAnimations().map((a) => a.playState)).toEqual(["running"])
+    expect(finishAnimations("#nothing-here")).toBe(0)
+  } finally {
+    dialog.close()
+  }
 })

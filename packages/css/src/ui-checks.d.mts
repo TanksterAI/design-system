@@ -34,6 +34,8 @@ export interface LayoutOptions {
 
 /** Every layout problem on the current page, one line each. Runs in the page. */
 export declare function layoutProblems(options?: LayoutOptions): string[]
+/** Jumps every animation that ends to its end, leaving endless ones (a spinner) running. Runs in the page; returns how many it finished. */
+export declare function finishAnimations(root?: string): number
 /** The layout problems on the page Playwright has open: after fonts load, in a viewport as tall as the page (then restored). */
 export declare function checkLayout(page: UiPage, options?: LayoutOptions): Promise<string[]>
 /** The WCAG 2.2 AA violations axe finds on the page (every <details> open) and in each dialog, one line each. Needs @axe-core/playwright. */

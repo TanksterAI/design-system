@@ -11,7 +11,7 @@
 - Every `<details>` and dialog is opened and measured, and axe runs inside each dialog too.
 - The page is measured as tall as it is, so a sticky action bar sits where it rests.
 
-`checkLayout`, `checkAccessibility` and `layoutProblems` check one page. The recipe gate runs the same function, which now measures more:
+`checkLayout`, `checkAccessibility` and `layoutProblems` check one page. `finishAnimations` jumps every animation that ends to its end (a dialog's fade-in) and leaves a spinner spinning. The recipe gate runs the same function, which now measures more:
 - A field inside a `<label>` is measured as the label line a press reaches, for its size and its gaps.
 - Links in a row (not in a sentence) are targets.
 - A dialog already open is measured as it is.

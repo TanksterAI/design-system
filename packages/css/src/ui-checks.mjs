@@ -189,6 +189,31 @@ export function layoutProblems(options = {}) {
 }
 
 /**
+ * Jumps every animation that ends to its end (a dialog's fade-in, a pulse that repeats three times),
+ * and leaves endless ones running (a spinner), so a check never waits on one. Self-contained, for
+ * page.evaluate. Returns how many it finished.
+ * @param {string} [root] a selector: only animations in that element's subtree
+ * @returns {number}
+ */
+export function finishAnimations(root) {
+  const scope = root ? document.querySelector(root) : null
+  if (root && !scope) return 0
+  const animations = scope ? scope.getAnimations({ subtree: true }) : document.getAnimations()
+  let finished = 0
+  for (const animation of animations) {
+    const end = animation.effect?.getComputedTiming().endTime
+    if (typeof end !== "number" || !Number.isFinite(end)) continue
+    try {
+      animation.finish()
+      finished++
+    } catch {
+      // A paused animation with no effect end, or one already cancelled: nothing to finish.
+    }
+  }
+  return finished
+}
+
+/**
  * The layout problems on the page Playwright has open. It waits for the fonts (text wraps by the
  * font), then makes the viewport as tall as the page with every <details> open, so nothing scrolls:
  * a sticky bar then sits where it rests instead of pinned over the controls it floats above while
@@ -224,8 +249,8 @@ export async function checkLayout(page, options = {}) {
 
 /**
  * The WCAG 2.2 AA violations axe finds, one line each: on the page with every <details> open, then
- * inside each closed dialog, opened with showModal() in turn, each once its animations have finished
- * (exclusive groups get their names back afterwards). Needs `@axe-core/playwright` in the
+ * inside each closed dialog, opened with showModal() in turn, each with its animations that end
+ * finished first (finishAnimations; a spinner keeps spinning). Exclusive groups get their names back. Needs `@axe-core/playwright` in the
  * product (installed so that it resolves from this package: npm's hoisting does).
  * @param {UiPage} page
  * @param {{ tags?: readonly string[], disable?: string[] }} [options]
@@ -249,9 +274,9 @@ export async function checkAccessibility(page, options = {}) {
     const results = await builder.analyze()
     return results.violations.map((/** @type {{ id: string, help: string, nodes: { target: string[] }[] }} */ v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(" ")).join(", ")})`)
   }
-  // Open every <details> (lifting exclusive groups' names, given back at the end), and wait for any
-  // opening animation: axe skips what it sees as hidden, and a dialog fades in from opacity 0.
-  const closed = await page.evaluate(async () => {
+  // Open every <details> (lifting exclusive groups' names, given back at the end), and finish any
+  // animation that ends: axe skips what it sees as hidden, and a dialog fades in from opacity 0.
+  const closed = await page.evaluate(() => {
     for (const details of document.querySelectorAll("details")) {
       const group = details.getAttribute("name")
       if (group !== null) {
@@ -260,20 +285,20 @@ export async function checkAccessibility(page, options = {}) {
       }
       details.open = true
     }
-    await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)))
     return [...document.querySelectorAll("dialog")].flatMap((d, i) => (d.open ? [] : [i]))
   })
+  await page.evaluate(finishAnimations)
   const out = []
   try {
     out.push(...(await run()))
     for (const index of closed) {
-      const id = await page.evaluate(async (/** @type {number} */ i) => {
+      const id = await page.evaluate((/** @type {number} */ i) => {
         const dialog = document.querySelectorAll("dialog")[i]
         dialog.showModal()
         for (const details of dialog.querySelectorAll("details")) details.open = true
-        await Promise.all(dialog.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined)))
         return dialog.id || "(no id)"
       }, index)
+      await page.evaluate(finishAnimations, "dialog:modal")
       try {
         out.push(...(await run("dialog:modal")).map((/** @type {string} */ v) => `in dialog #${id}: ${v}`))
       } finally {
