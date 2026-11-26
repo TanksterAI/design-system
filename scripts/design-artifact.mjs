@@ -457,6 +457,45 @@ export const FAMILIES = [
     summary: "An ordered list of steps that numbers itself and says each state in words.",
     rules: ["Approved is not done: show the steps still to come with `Steps` until the flow really finishes."],
   },
+  {
+    name: "Actions", src: "tankster/actions.tsx", parts: ["Actions", "actionsVariants"], group: "Tankster", height: 260,
+    stories: [{ file: "tankster/tankster.stories.tsx", name: "ActionRow" }],
+    summary: "A row of buttons, spaced the same on one line and when it wraps on a phone.",
+    rules: ["Two controls side by side always go in an `Actions`, never loose in a paragraph: a wrapped second button would land touching the first.", "The primary action comes first in the source; `align=\"end\"` puts the row at the end of a form or card."],
+  },
+  {
+    name: "ActionCard", src: "tankster/action-card.tsx", parts: ["ActionCard", "ActionCardHeader", "ActionCardTitle", "ActionFacts", "ActionFact"], group: "Tankster", height: 420,
+    stories: [{ file: "tankster/approval-card.stories.tsx", name: "Card" }, { file: "tankster/approval-card.stories.tsx", name: "CostsMoney" }],
+    summary: "What an approval will do, in words: the server, the risk, a verb-first title and the facts (Effect, Undo, Cost, Asked by).",
+    rules: ["Every approval leads with it (rule 15). The product builds its content from the request itself; an action it cannot describe gets a generic card, `high` risk, and \"not known\" for what it cannot know.", "Anything that costs money says so in the danger tone."],
+  },
+  {
+    name: "RiskChip", src: "tankster/risk-chip.tsx", parts: ["RiskChip"], group: "Tankster", height: 160,
+    stories: [{ file: "tankster/approval-card.stories.tsx", name: "RiskChips" }],
+    summary: "The risk of an action (low, medium or high), said in words beside its colour.",
+  },
+  {
+    name: "ClaimQuote", src: "tankster/claim-quote.tsx", parts: ["ClaimQuote"], group: "Tankster", height: 240,
+    stories: [{ file: "tankster/approval-card.stories.tsx", name: "Claims" }],
+    summary: "Someone else's words, labelled as a claim: the agent's reason for asking, or that it gave none.",
+  },
+  {
+    name: "AiCheck", src: "tankster/ai-check.tsx", parts: ["AiCheck", "AI_CHECK_LABEL"], group: "Tankster", height: 320,
+    stories: [{ file: "tankster/approval-card.stories.tsx", name: "AiCheckStates" }],
+    summary: "An AI's reading of a request, always labelled \"AI check: verify against the facts above\".",
+    rules: ["An AI can only add warnings: on a mismatch the page also shows a destructive `Alert` above the actions."],
+  },
+  {
+    name: "RequestDetails", src: "tankster/request-details.tsx", parts: ["CodeBlock", "KeyValueTable", "ShortId", "shortenId"], group: "Tankster", height: 380,
+    stories: [{ file: "tankster/approval-card.stories.tsx", name: "RequestDetails" }],
+    summary: "The exact request (JSON, headers, long IDs), shown only inside the collapsed request details.",
+    rules: ["Raw requests, JSON and IDs never appear on the screen itself: put them in a `Collapsible`.", "Wire every `ShortId` copy button: the page's script copies `data-copy` and says \"Copied.\" in its status region."],
+  },
+  {
+    name: "Collapsible", src: "ui/collapsible.tsx", parts: ["Collapsible", "CollapsibleTrigger", "CollapsibleContent"], group: "Components", height: 260,
+    stories: [{ file: "ui/collapsible.stories.tsx", name: "Default" }, { file: "ui/collapsible.stories.tsx", name: "Open" }],
+    summary: "Content that opens and closes, on the native `<details>` and `<summary>`: it works without JavaScript.",
+  },
 ]
 
 /**
@@ -502,7 +541,9 @@ export function sourceNotes(file, parts) {
 function propType(/** @type {string} */ dts, /** @type {string} */ prop, /** @type {{ values?: string[] }} */ info) {
   if (info.values) return info.values.map((v) => JSON.stringify(v)).join(" | ")
   const m = new RegExp(`\\b${prop}\\??:\\s*([^;\\n]+?);?\\n`).exec(dts)
-  if (m) return m[1].trim()
+  // A prop the source declares `unknown` (CodeBlock's `json`) takes any JSON value: say so, so a bare
+  // `unknown` in the output only ever means a type this script failed to find.
+  if (m) return m[1].trim() === "unknown" ? "string | number | boolean | null | object" : m[1].trim()
   // Base UI's own props, which the declarations import rather than spell out.
   const BASE_UI = {
     className: "string | ((state: object) => string)",
@@ -532,6 +573,18 @@ export function declarations() {
       const entry = api[part]
       if (!entry) throw new Error(`${part} is not in api/public-api.json`)
       members.push(`${part}: typeof ${part}`)
+      if (entry.kind === "value") {
+        const declared = new RegExp(`declare const ${part}: ([^;\\n]+)`).exec(dts)?.[1]?.trim() ?? "string"
+        lines.push(`export declare const ${part}: ${declared}`, "")
+        continue
+      }
+      if (entry.kind === "function" && !/Variants$/.test(part)) {
+        // A helper, not a variant function: copy its signature from the built declarations.
+        const signature = new RegExp(`declare function ${part}(\\([^\\n]*\\): [^;\\n]+)`).exec(dts)?.[1]
+        if (!signature) throw new Error(`no declaration for ${part} in ${family.src}`)
+        lines.push(`export declare function ${part}${signature}`, "")
+        continue
+      }
       if (entry.kind === "function") {
         lines.push(`/** Returns the class names of a ${family.name} variant. */`, `export declare function ${part}(props?: Record<string, string | null | undefined>): string`, "")
         continue

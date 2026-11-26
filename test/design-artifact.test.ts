@@ -92,7 +92,8 @@ describe("component cards", () => {
     const dts = declarations()
     for (const [name, entry] of Object.entries(api.components as Record<string, { kind: string }>)) {
       if (name === "cn") continue
-      expect(dts).toContain(entry.kind === "function" ? `export declare function ${name}(` : `export interface ${name}Props {`)
+      const expected = entry.kind === "function" ? `export declare function ${name}(` : entry.kind === "value" ? `export declare const ${name}: ` : `export interface ${name}Props {`
+      expect(dts).toContain(expected)
     }
     expect(dts).not.toContain(": unknown")
   })

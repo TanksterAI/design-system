@@ -18,13 +18,13 @@ function Collapsible({
   return <details data-slot="collapsible" open={defaultOpen || undefined} className={cn("group/collapsible", className)} {...props} />
 }
 
-/** What opens it: the summary line, with a chevron that turns when open. Keep it short; it is the control's name. */
+/** What opens it: the summary line, with a chevron that turns when open. Keep it short; it is the control's name. At least 24 px tall: a target (WCAG 2.5.8). */
 function CollapsibleTrigger({ className, children, ...props }: React.ComponentProps<"summary">) {
   return (
     <summary
       data-slot="collapsible-trigger"
       className={cn(
-        "flex w-fit list-none items-center gap-2 rounded-md text-sm font-semibold text-foreground outline-none select-none focus-visible:ring-3 focus-visible:ring-ring [&::-webkit-details-marker]:hidden",
+        "flex min-h-6 w-fit list-none items-center gap-2 rounded-md text-sm font-semibold text-foreground outline-none select-none focus-visible:ring-3 focus-visible:ring-ring [&::-webkit-details-marker]:hidden",
         className,
       )}
       {...props}

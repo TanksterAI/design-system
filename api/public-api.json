@@ -399,7 +399,9 @@
     "items-start",
     "justify-between",
     "justify-center",
+    "justify-end",
     "justify-self-end",
+    "justify-start",
     "leading-none",
     "leading-relaxed",
     "leading-snug",
@@ -412,11 +414,13 @@
     "m-auto",
     "max-h-[calc(100%-2rem)]",
     "max-w-[300px]",
+    "max-w-[420px]",
     "max-w-[680px]",
     "max-w-md",
     "max-w-prose",
     "md:text-sm",
     "min-h-11",
+    "min-h-6",
     "min-h-dvh",
     "min-w-0",
     "min-w-5",
@@ -586,6 +590,7 @@
     "action-card-title",
     "action-fact",
     "action-facts",
+    "actions",
     "ai-check",
     "alert",
     "alert-description",
@@ -695,6 +700,7 @@
     "tankster-approval-card--costs-money",
     "tankster-approval-card--request-details",
     "tankster-approval-card--risk-chips",
+    "tankster-building-blocks--action-row",
     "tankster-building-blocks--facts",
     "tankster-building-blocks--marks",
     "tankster-building-blocks--pairing-code",
@@ -742,6 +748,22 @@
     "ActionFacts": {
       "kind": "component",
       "props": {}
+    },
+    "Actions": {
+      "kind": "component",
+      "props": {
+        "align": {
+          "optional": true,
+          "values": [
+            "between",
+            "end",
+            "start"
+          ]
+        }
+      }
+    },
+    "actionsVariants": {
+      "kind": "function"
     },
     "AI_CHECK_LABEL": {
       "kind": "value"

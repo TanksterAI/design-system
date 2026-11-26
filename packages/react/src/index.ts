@@ -25,6 +25,7 @@ export { Skeleton } from "./components/ui/skeleton.tsx"
 export { Spinner } from "./components/ui/spinner.tsx"
 export { Switch } from "./components/ui/switch.tsx"
 
+export { Actions, actionsVariants } from "./components/tankster/actions.tsx"
 export { ActionCard, ActionCardHeader, ActionCardTitle, ActionFacts, ActionFact } from "./components/tankster/action-card.tsx"
 export { AiCheck, AI_CHECK_LABEL } from "./components/tankster/ai-check.tsx"
 export { AmbientBackdrop } from "./components/tankster/ambient-backdrop.tsx"
