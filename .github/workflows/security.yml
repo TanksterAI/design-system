@@ -22,4 +22,6 @@ jobs:
   security:
     uses: TanksterAI/.github/.github/workflows/security.yml@aad66e38e724a494d7cbc5660214c6c01288f15c # v1
     with:
+      # Public repository: GitHub-hosted runners are free, and the fallback never serves public repos.
+      runs-on: ubuntu-latest
       ecosystem: node

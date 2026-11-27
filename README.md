@@ -104,4 +104,4 @@ Workers Builds deploys it on each push to `main`. Its settings live in Cloudflar
 
 ## Licence
 
-[MIT](LICENSE). Geist and Geist Mono: SIL Open Font License 1.1 (shipped in `@tanksterai/css/dist/fonts/`).
+Source-available, not open source: the code may be read, and used only for Tankster AI Ltd's own products ([LICENSE](LICENSE)). The Tankster name, mark and logos and "Ember Glass" are not licensed. Third-party material keeps its own licence ([NOTICE](NOTICE)): shadcn/ui (MIT), and Geist and Geist Mono (SIL Open Font License 1.1, shipped in `@tanksterai/css/dist/fonts/`).

@@ -93,7 +93,7 @@ describe("fonts", () => {
 
   test("both licence texts ship", () => {
     for (const f of ["LICENSE-Geist.txt", "LICENSE-GeistMono.txt"]) expect(read(`fonts/${f}`)).toMatch(/SIL Open Font License/)
-    expect(readFileSync(path.join(ROOT, "packages/css/LICENSE"), "utf8")).toMatch(/MIT License/)
+    expect(readFileSync(path.join(ROOT, "packages/css/LICENSE"), "utf8")).toMatch(/^Tankster AI Source-Available Licence\n/)
   })
 })
 
@@ -223,7 +223,7 @@ describe("packaging", () => {
     expect(pkg.name).toBe(`@tanksterai/${name}`)
     expect(pkg.publishConfig).toEqual({ registry: "https://npm.pkg.github.com" })
     expect(pkg.repository).toMatchObject({ url: "git+https://github.com/TanksterAI/design-system.git", directory: `packages/${name}` })
-    expect(pkg.license).toBe("MIT")
+    expect(pkg.license).toBe("SEE LICENSE IN LICENSE")
     expect(pkg.private).toBeUndefined()
     expect(pkg.scripts?.preinstall ?? pkg.scripts?.install ?? pkg.scripts?.postinstall).toBeUndefined()
     const targets = (value: unknown): string[] =>

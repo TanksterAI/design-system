@@ -92,7 +92,7 @@ defaults:
 jobs:
   plan:
     name: Version, publish, finish or nothing
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest # public repository: GitHub-hosted runners are free, and the fallback never serves public repos
     timeout-minutes: 5
     permissions:
       contents: read
@@ -256,7 +256,7 @@ jobs:
     name: Version the packages (read-only)
     needs: plan
     if: needs.plan.outputs.mode == 'version' && github.ref == 'refs/heads/main'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest # public repository: GitHub-hosted runners are free, and the fallback never serves public repos
     timeout-minutes: 10
     # Runs dependency code (changeset version, the token build, npm's resolver), so it can only read.
     permissions:
@@ -297,7 +297,7 @@ jobs:
     name: Open or update the Version packages pull request
     needs: [plan, version]
     if: needs.plan.outputs.mode == 'version' && github.ref == 'refs/heads/main'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest # public repository: GitHub-hosted runners are free, and the fallback never serves public repos
     timeout-minutes: 5
     # Writes, but runs no dependency code: git apply, git push and gh only.
     permissions:
@@ -338,7 +338,7 @@ jobs:
     name: Build the release commit and run every gate on it
     needs: plan
     if: needs.plan.outputs.mode == 'publish' && github.ref == 'refs/heads/main'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest # public repository: GitHub-hosted runners are free, and the fallback never serves public repos
     timeout-minutes: 40
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
@@ -396,7 +396,7 @@ jobs:
     name: SBOM of the release commit (read-only)
     needs: plan
     if: (needs.plan.outputs.mode == 'publish' || needs.plan.outputs.mode == 'finish') && github.ref == 'refs/heads/main'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest # public repository: GitHub-hosted runners are free, and the fallback never serves public repos
     timeout-minutes: 10
     # A third-party action: it gets a token that can only read, never a writing job's.
     permissions:
@@ -435,7 +435,7 @@ jobs:
     name: Record the gates result on the release commit
     needs: [plan, gates]
     if: always() && needs.plan.outputs.mode == 'publish' && github.ref == 'refs/heads/main' && (needs.gates.result == 'success' || needs.gates.result == 'failure')
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest # public repository: GitHub-hosted runners are free, and the fallback never serves public repos
     timeout-minutes: 2
     # Writes one commit status, with gh only. The plan reads it: a failed release commit is skipped.
     permissions:
@@ -466,7 +466,7 @@ jobs:
     # After everything publish needs, so the tags go on only when publishing can follow.
     needs: [plan, gates, sbom]
     if: needs.plan.outputs.mode == 'publish' && github.ref == 'refs/heads/main'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest # public repository: GitHub-hosted runners are free, and the fallback never serves public repos
     timeout-minutes: 5
     # Runs no third-party action and no dependency code: checkout, download-artifact, git, sha256sum
     # and gh. Before anything is published, the release commit is tagged (so the registry only ever
@@ -550,7 +550,7 @@ jobs:
     name: Publish the tested tarballs
     needs: [plan, gates, sbom, record]
     if: needs.plan.outputs.mode == 'publish' && github.ref == 'refs/heads/main'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest # public repository: GitHub-hosted runners are free, and the fallback never serves public repos
     timeout-minutes: 10
     # Runs no third-party action and no dependency code: checkout, setup-node, download-artifact, then
     # npm publish of three files.
@@ -648,7 +648,7 @@ jobs:
       !cancelled() && github.ref == 'refs/heads/main' && needs.sbom.result == 'success' &&
       ((needs.plan.outputs.mode == 'publish' && needs.publish.result == 'success') ||
        (needs.plan.outputs.mode == 'finish' && needs.publish.result == 'skipped'))
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest # public repository: GitHub-hosted runners are free, and the fallback never serves public repos
     timeout-minutes: 10
     # Runs no third-party action and no dependency code: npm pack and npm view of the published
     # packages, git and gh.
@@ -804,7 +804,7 @@ jobs:
     needs: [plan, gates, sbom, record, publish, release]
     # Not when blocked: the run that failed has already notified.
     if: always() && (needs.plan.outputs.mode == 'publish' || needs.plan.outputs.mode == 'finish')
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest # public repository: GitHub-hosted runners are free, and the fallback never serves public repos
     timeout-minutes: 2
     steps:
       - name: ntfy

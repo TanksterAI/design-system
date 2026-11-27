@@ -4,7 +4,7 @@
   "private": true,
   "description": "Tankster UI · Ember Glass: the workspace that builds @tanksterai/tokens, @tanksterai/css and @tanksterai/react, and the Storybook that documents and tests them.",
   "type": "module",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/TanksterAI/design-system.git"

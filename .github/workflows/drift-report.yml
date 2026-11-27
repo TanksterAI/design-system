@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   report:
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest # public repository: GitHub-hosted runners are free, and the fallback never serves public repos
     timeout-minutes: 10
     permissions:
       contents: read
