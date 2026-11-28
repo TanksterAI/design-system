@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   actionlint:
-    uses: TanksterAI/.github/.github/workflows/workflows-lint.yml@aad66e38e724a494d7cbc5660214c6c01288f15c # v1
+    uses: TanksterAI/.github/.github/workflows/workflows-lint.yml@101740b50f0d6f09dc6c42df262bacda717ce521
     with:
       # Public repository: GitHub-hosted runners are free, and the fallback never serves public repos.
       runs-on: ubuntu-latest

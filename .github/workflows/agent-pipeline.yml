@@ -34,7 +34,10 @@ jobs:
       issues: write
       id-token: write
       actions: read
-    uses: TanksterAI/.github/.github/workflows/claude-address-feedback.yml@ee68154bd8d6922e414802e09f7bc842a38df077
+    uses: TanksterAI/.github/.github/workflows/claude-address-feedback.yml@101740b50f0d6f09dc6c42df262bacda717ce521
+    with:
+      # A public repository: GitHub-hosted runners are free, and the fallback never serves one.
+      runs-on: ubuntu-latest
     secrets:
       anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
       claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -47,7 +50,10 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: TanksterAI/.github/.github/workflows/auto-merge-gate.yml@ee68154bd8d6922e414802e09f7bc842a38df077
+    uses: TanksterAI/.github/.github/workflows/auto-merge-gate.yml@101740b50f0d6f09dc6c42df262bacda717ce521
+    with:
+      # A public repository: GitHub-hosted runners are free, and the fallback never serves one.
+      runs-on: ubuntu-latest
 
   conflict-sweep:
     if: github.event_name == 'push'
@@ -57,7 +63,10 @@ jobs:
       issues: write
       id-token: write
       actions: read
-    uses: TanksterAI/.github/.github/workflows/conflict-sweep.yml@ee68154bd8d6922e414802e09f7bc842a38df077
+    uses: TanksterAI/.github/.github/workflows/conflict-sweep.yml@101740b50f0d6f09dc6c42df262bacda717ce521
+    with:
+      # A public repository: GitHub-hosted runners are free, and the fallback never serves one.
+      runs-on: ubuntu-latest
     secrets:
       anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
       claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}

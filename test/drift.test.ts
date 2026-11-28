@@ -1,7 +1,7 @@
 // The drift report's rules, without the network: reading pins, and deciding what needs an alert.
 import { describe, expect, test } from "vitest"
 
-import { assess, inRange, parse, pinnedVersion } from "../scripts/drift-report.mjs"
+import { assess, destination, inRange, parse, pinnedVersion } from "../scripts/drift-report.mjs"
 
 const DAY = 86_400_000
 const now = Date.parse("2026-12-01T07:00:00Z")
@@ -46,5 +46,18 @@ describe("what needs attention", () => {
   })
   test("pre-releases never count as the latest", () => {
     expect(assess(parse("1.4.0"), [release("2.0.0-next.0", 40), release("1.4.0", 50)], [], now, policy).alerts).toEqual([])
+  })
+})
+
+describe("where the report goes", () => {
+  // Its table names each product, its version and any advisory it is exposed to: a public
+  // repository's issues and logs would publish that, so only a private one gets the issue.
+  test("the issue only in a repository GitHub says is private; ntfy only otherwise, failing closed", () => {
+    expect(destination({ private: true })).toBe("issue")
+    expect(destination({ private: false })).toBe("ntfy-only")
+    expect(destination({ private: "true" })).toBe("ntfy-only")
+    expect(destination({})).toBe("ntfy-only")
+    expect(destination(null)).toBe("ntfy-only")
+    expect(destination("private")).toBe("ntfy-only")
   })
 })

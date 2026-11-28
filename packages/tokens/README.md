@@ -10,4 +10,4 @@ Tankster UI · Ember Glass design tokens: one W3C DTCG 2025.10 source with OKLCH
 | `SHA256SUMS` | Hashes of the three |
 | `tokens/` | The DTCG source |
 
-Most products want `@tanksterai/css` instead, which includes all of this. Private, on GitHub Packages; MIT.
+Most products want `@tanksterai/css` instead, which includes all of this. Private, on GitHub Packages. Source-available, not open source: see LICENSE and NOTICE.

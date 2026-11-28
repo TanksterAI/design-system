@@ -14,4 +14,4 @@ Tankster UI · Ember Glass as one pre-compiled stylesheet. Products need neither
 | `AGENTS.md` | The agent guide for this version: which package each kind of product installs, every token, class, component and recipe, and the rules |
 | `dist/SHA256SUMS` | Hashes of everything in `dist/` |
 
-Private, on GitHub Packages; MIT (fonts: SIL OFL 1.1).
+Private, on GitHub Packages. Source-available, not open source: see LICENSE and NOTICE (the fonts: SIL OFL 1.1).

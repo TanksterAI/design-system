@@ -37,7 +37,7 @@ defaults:
 jobs:
   unit:
     name: Build, types and the unit gates
-    runs-on: ubuntu-latest # public repository: GitHub-hosted runners are free, and the fallback never serves public repos
+    runs-on: ubuntu-latest # hosted-only: a public repository, so GitHub-hosted runners are free, and the fallback never serves public repositories
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -80,7 +80,7 @@ jobs:
 
   browser:
     name: Stories and recipes in five modes, screenshots, Storybook build
-    runs-on: ubuntu-latest # public repository: GitHub-hosted runners are free, and the fallback never serves public repos
+    runs-on: ubuntu-latest # hosted-only: a public repository, so GitHub-hosted runners are free, and the fallback never serves public repositories
     timeout-minutes: 30
     container:
       # The same browser and fonts on every run, so screenshots compare pixel for pixel.
@@ -131,7 +131,7 @@ jobs:
     name: ci-gate
     if: always()
     needs: [unit, browser]
-    runs-on: ubuntu-latest # public repository: GitHub-hosted runners are free, and the fallback never serves public repos
+    runs-on: ubuntu-latest # hosted-only: a public repository, so GitHub-hosted runners are free, and the fallback never serves public repositories
     timeout-minutes: 2
     steps:
       - name: A required CI job failed or was cancelled
