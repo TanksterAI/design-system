@@ -1,7 +1,7 @@
 // The drift report's rules, without the network: reading pins, and deciding what needs an alert.
 import { describe, expect, test } from "vitest"
 
-import { assess, destination, inRange, parse, pinnedVersion } from "../scripts/drift-report.mjs"
+import { assess, destination, inRange, mismatchSince, parse, pinnedVersion } from "../scripts/drift-report.mjs"
 
 const DAY = 86_400_000
 const now = Date.parse("2026-12-01T07:00:00Z")
@@ -60,4 +60,11 @@ describe("where the report goes", () => {
     expect(destination(null)).toBe("ntfy-only")
     expect(destination("private")).toBe("ntfy-only")
   })
+})
+
+test("a live mismatch is dated from the saved report in a private repository, and reported at once without one", () => {
+  expect(mismatchSince({ app: now - 3 * DAY }, "app", now, "issue")).toBe(now - 3 * DAY)
+  expect(mismatchSince({}, "app", now, "issue")).toBe(now)
+  // No issue, no state: the weekly run must not wait for a second sighting it can never remember.
+  expect(now - mismatchSince({}, "app", now, "ntfy-only")).toBeGreaterThanOrEqual(DAY)
 })

@@ -19,7 +19,7 @@ describe("the licence", () => {
     expect(licence).toMatch(/^Tankster AI Source-Available Licence\n/)
     expect(licence).toContain("All rights reserved.")
     expect(licence).toContain("It is not open source.")
-    expect(licence).toMatch(/only to build, test or\s+operate products and services of Tankster AI\s+Ltd/)
+    expect(licence).toMatch(/only to build, test or\s+operate products and\s+services of Tankster AI Ltd/)
     for (const name of ['"Tankster"', '"Tankster AI"', "the\n   Tankster mark and logos", '"Ember Glass"']) expect(licence).toContain(name)
     expect(licence).toContain("Nothing here is a trademark licence.")
     expect(licence).not.toMatch(/MIT License|Permission is hereby granted/)
@@ -27,9 +27,13 @@ describe("the licence", () => {
 
   test("defines what it covers, grants revocably, ends on breach, limits liability as far as the law allows, and names its law", () => {
     expect(licence).toMatch(/"the software" means the files in this repository and the packages built from\s+them/)
-    expect(licence).toContain("You may clone the\n   repository to read it.")
+    expect(licence).toContain("to clone the repository to read it;")
+    // GitHub's own viewing and forking rights are not this licence's to grant or revoke.
+    expect(licence).toMatch(/Those rights come from GitHub's terms, not from this\s+licence, and nothing here limits them\./)
+    expect(licence).toMatch(/to distribute it only as part of those products and\s+services/)
+    expect(licence).toMatch(/The rights this licence grants in section 1 are non-exclusive/)
     expect(licence).toMatch(/2\. Not permitted\. Except as section 1 allows/)
-    expect(licence).toMatch(/non-exclusive, non-transferable and\s+revocable/)
+    expect(licence).toMatch(/non-exclusive,\s+non-transferable and revocable/)
     expect(licence).toMatch(/They end at once, without notice, if you breach this licence/)
     expect(licence).toContain("To the extent the law allows:")
     expect(licence).toMatch(/governed by the law of England and Wales/)
@@ -57,9 +61,12 @@ describe("the licence", () => {
     // The font licences themselves ship beside the fonts.
     for (const f of ["LICENSE-Geist.txt", "LICENSE-GeistMono.txt"]) expect(read(`packages/css/dist/fonts/${f}`)).toMatch(/SIL OPEN FONT LICENSE/i)
     // Tailwind's preflight and utilities are compiled into tankster.css; Lucide's icons are inlined in the recipes.
-    expect(notice).toContain("Copyright (c) Tailwind Labs, Inc.")
-    expect(notice).toContain("Copyright (c) 2026 Lucide Icons and Contributors")
-    expect(notice).toContain("Copyright (c) 2013-present Cole Bemis")
+    // Each third-party licence is carried whole, exactly as the installed version ships it, so an
+    // upgrade that changes it (a new Feather icon list, a new year) fails until NOTICE is updated.
+    const indent = (text: string) => text.trimEnd().split("\n").map((l) => (l.trim() ? `  ${l}` : "")).join("\n")
+    for (const pkgLicence of ["tailwindcss/LICENSE", "lucide-react/LICENSE"]) {
+      expect(notice, pkgLicence).toContain(indent(read(`node_modules/${pkgLicence}`)))
+    }
   })
 
   test("the compiled stylesheet keeps Tailwind's own banner, under ours, and ours says source-available", () => {
@@ -76,6 +83,8 @@ describe("the licence", () => {
       expect(files.length, p).toBeGreaterThan(2)
       for (const { path: f } of files) {
         if (f === "NOTICE" || /^dist\/fonts\/LICENSE-/.test(f)) continue
+        // Binary files (the fonts) are not text, and could match by chance.
+        if (/\.(woff2?|ttf|otf|png|ico|webp)$/.test(f)) continue
         const text = readFileSync(path.join(dir, f), "utf8").replace(/^\/\*! tailwindcss v[\d.]+ \| MIT License \| https:\/\/tailwindcss\.com \*\/$/m, "")
         expect(/\bMIT\b/.test(text), `${p}/${f}`).toBe(false)
       }
@@ -101,9 +110,11 @@ describe("the runners", () => {
     const dir = path.join(ROOT, ".github/workflows")
     let seen = 0
     for (const f of readdirSync(dir).filter((n) => n.endsWith(".yml"))) {
-      for (const line of readFileSync(path.join(dir, f), "utf8").split("\n").filter((l) => /^ {4}runs-on:\s*ubuntu-/.test(l))) {
+      // Every job-level runs-on, whatever it says, must be exactly ubuntu-latest with the marker: a
+      // block scalar or an expression on the next line (vars.CI_RUNNER, an input) fails here.
+      for (const line of readFileSync(path.join(dir, f), "utf8").split("\n").filter((l) => /^ {4}runs-on:/.test(l))) {
         seen++
-        expect(line, f).toMatch(/#.*hosted-only/)
+        expect(line, f).toMatch(/^ {4}runs-on: ubuntu-latest # hosted-only: /)
       }
     }
     expect(seen).toBeGreaterThan(10)

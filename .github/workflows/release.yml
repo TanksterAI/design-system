@@ -392,7 +392,9 @@ jobs:
           name: release-assets
           path: release-assets/
           if-no-files-found: error
-          retention-days: 30
+          # A public repository's artifacts can be downloaded by anyone signed in to GitHub, and the
+          # packages are private: keep the tested tarballs only as long as a re-run needs them.
+          retention-days: 1
 
   sbom:
     name: SBOM of the release commit (read-only)
@@ -686,8 +688,8 @@ jobs:
         run: |
           set -euo pipefail
           sri() { echo "sha512-$(openssl dgst -sha512 -binary "$1" | base64 -w0)"; }
-          # The Release carries the bytes products install: the tarballs as published, each checked
-          # against the registry's integrity.
+          # The Release vouches for the bytes products install: the tarballs as published, each
+          # checked against the registry's integrity, are listed in SHA256SUMS (they are not attached).
           mkdir -p release-assets
           echo "{}" > release-assets/integrity.json
           for name in tokens css react; do

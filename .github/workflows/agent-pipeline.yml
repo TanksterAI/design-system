@@ -4,9 +4,9 @@
 # PERMISSIONS are granted per job and equal what each called workflow declares: a top-level ceiling
 # that is narrower makes GitHub refuse the run at creation (`startup_failure`, zero jobs, no logs).
 #
-# AUTO-MERGE IS OFF, deliberately: on private repos on GitHub Free no ruleset can require a check,
-# so `gh pr merge --auto` merges on contact. Do not set AUTO_MERGE_ENABLED until a ruleset requires
-# this repo's ci-gate.
+# AUTO-MERGE IS OFF, deliberately: until a ruleset requires this repo's ci-gate (possible on GitHub
+# Free once the repository is public, not while it is private), `gh pr merge --auto` merges on
+# contact. Do not set AUTO_MERGE_ENABLED until that ruleset exists.
 name: agent-pipeline
 
 on:

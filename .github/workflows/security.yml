@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   security:
-    uses: TanksterAI/.github/.github/workflows/security.yml@101740b50f0d6f09dc6c42df262bacda717ce521
+    uses: TanksterAI/.github/.github/workflows/security.yml@101740b50f0d6f09dc6c42df262bacda717ce521 # v1
     with:
       # Public repository: GitHub-hosted runners are free, and the fallback never serves public repos.
       runs-on: ubuntu-latest

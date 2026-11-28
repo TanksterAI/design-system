@@ -8,11 +8,13 @@ In this licence, "the software" means the files in this repository and the packa
 them (@tanksterai/tokens, @tanksterai/css and @tanksterai/react), except the third-party material
 described in section 5.
 
-1. Permitted use. You may view the source, and fork it and view the fork through GitHub's own
-   features, as GitHub's Terms of Service require for a public repository. You may clone the
-   repository to read it. You may use, copy, modify and run the software only to build, test or
-   operate products and services of Tankster AI Ltd, or as Tankster AI Ltd permits you in
-   writing.
+1. Permitted use. While the repository is public, GitHub's Terms of Service let you view it and
+   fork it through GitHub's own features. Those rights come from GitHub's terms, not from this
+   licence, and nothing here limits them. This licence grants you the rest:
+   - to clone the repository to read it;
+   - to use, copy, modify and run the software only to build, test or operate products and
+     services of Tankster AI Ltd, and to distribute it only as part of those products and
+     services, or as Tankster AI Ltd permits you in writing.
 
 2. Not permitted. Except as section 1 allows, you may not, without written permission from
    Tankster AI Ltd:
@@ -23,10 +25,11 @@ described in section 5.
 3. Names and marks. No right is granted to the names "Tankster" or "Tankster AI", the
    Tankster mark and logos, "Ember Glass", or the names of Tankster AI's products, whatever
    this licence otherwise allows. The names and marks the software contains may be shown only
-   in Tankster AI Ltd's own products and services. Nothing here is a trademark licence.
+   in Tankster AI Ltd's own products and services, and where GitHub displays the repository and
+   its forks. Nothing here is a trademark licence.
 
-4. The grant, and when it ends. The rights in section 1 are non-exclusive, non-transferable and
-   revocable. They end at once, without notice, if you breach this licence, or when Tankster AI
+4. The grant, and when it ends. The rights this licence grants in section 1 are non-exclusive,
+   non-transferable and revocable. They end at once, without notice, if you breach this licence, or when Tankster AI
    Ltd revokes them in writing. When they end:
    - you must stop using the software;
    - you must delete every copy you hold, except a fork that GitHub's own features keep.
