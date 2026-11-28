@@ -55,7 +55,17 @@ describe("tankster.css", () => {
     // may reorder declarations and lowercase colours, so each rule is read whole.
     const start = css.indexOf("@media (forced-colors:active){[data-slot=button]")
     expect(start, "the forced-colours block").toBeGreaterThan(-1)
-    const forced = css.slice(start)
+    // That block alone, to its matching brace: no rule after it may satisfy the checks.
+    let depth = 0
+    let end = start
+    for (let i = css.indexOf("{", start); i < css.length; i++) {
+      if (css[i] === "{") depth++
+      else if (css[i] === "}" && --depth === 0) {
+        end = i + 1
+        break
+      }
+    }
+    const forced = css.slice(start, end)
     const rule = (selector: string) => {
       const at = forced.indexOf(`${selector}{`)
       return at < 0 ? "" : forced.slice(at + selector.length + 1, forced.indexOf("}", at)).toLowerCase()
@@ -65,7 +75,8 @@ describe("tankster.css", () => {
     expect(focused, "a focus outline for the current link").toMatch(/outline:2px solid highlight/)
     expect(focused).toMatch(/outline-offset:2px/)
     // And nowhere outside that block.
-    expect(css.slice(0, start)).not.toContain("[data-slot=nav-link][aria-current=page]:focus-visible")
+    const outside = css.slice(0, start) + css.slice(end)
+    expect(outside).not.toContain("[data-slot=nav-link][aria-current=page]:focus-visible")
   })
 
 

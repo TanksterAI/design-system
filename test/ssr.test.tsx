@@ -249,13 +249,13 @@ describe("server rendering", () => {
         </Timeline>,
       )
     // Nothing to read: no status span, and the state is spoken instead of left to colour.
-    for (const status of ["", "   ", false, true, null, undefined, [], [null, false]]) {
+    for (const status of ["", "   ", false, true, null, undefined, [], [null, false], <>{false}</>, <>{"  "}{null}</>]) {
       const out = item(status)
       expect(out, JSON.stringify(status)).toContain('<span class="sr-only">Failed: </span>A clip')
       expect(out, JSON.stringify(status)).not.toContain('data-slot="timeline-status"')
     }
     // Text to read, a 0 included: shown, and the spoken fallback is not added as well.
-    for (const [status, text] of [["Refused", "Refused"], [0, "0"]] as const) {
+    for (const [status, text] of [["Refused", "Refused"], [0, "0"], [<>{0}</>, "0"], [<>{"Late"}</>, "Late"]] as const) {
       const out = item(status)
       expect(out).toMatch(new RegExp(`data-slot="timeline-status"[^>]*>${text}<`))
       expect(out).not.toContain("sr-only")
@@ -269,11 +269,12 @@ describe("server rendering", () => {
           Home
         </NavLink>,
       )
-    for (const badge of ["", " ", false, true, null, undefined, []]) {
+    for (const badge of ["", " ", false, true, null, undefined, [], <>{false}</>]) {
       expect(link(badge), JSON.stringify(badge)).not.toContain('data-slot="nav-badge"')
     }
     expect(link(0)).toMatch(/data-slot="nav-badge"[^>]*>0</)
     expect(link("3")).toMatch(/data-slot="nav-badge"[^>]*>3</)
+    expect(link(<>{"3"}</>)).toMatch(/data-slot="nav-badge"[^>]*>3</)
   })
 
   test("a sparkline is a named image drawn from attributes alone", () => {
