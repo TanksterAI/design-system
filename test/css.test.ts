@@ -50,6 +50,21 @@ describe("tankster.css", () => {
     expect(css).toMatch(/\[data-slot=switch-input\]:focus-visible~\[data-slot=switch-track\]\{outline/)
   })
 
+  test("the current nav link keeps an outward focus outline under forced colours, after its inset one", () => {
+    // The minifier may reorder declarations and lowercase colours, so each rule is read whole.
+    const rule = (selector: string) => {
+      const at = css.indexOf(`${selector}{`)
+      return { at, body: at < 0 ? "" : css.slice(at + selector.length + 1, css.indexOf("}", at)).toLowerCase() }
+    }
+    const inset = rule("[data-slot=nav-link][aria-current=page]")
+    const focused = rule("[data-slot=nav-link][aria-current=page]:focus-visible")
+    expect(inset.body, "the inset current-page outline").toMatch(/outline-offset:-2px/)
+    expect(focused.body, "a focus outline for the current link").toMatch(/outline:2px solid highlight/)
+    expect(focused.body).toMatch(/outline-offset:2px/)
+    expect(focused.at, "after the inset rule, so it wins at equal specificity").toBeGreaterThan(inset.at)
+  })
+
+
   test("loads nothing from anywhere: no @import, no remote url()", () => {
     expect(css).not.toMatch(/@import/)
     for (const m of css.matchAll(/url\(([^)]*)\)/g)) expect(m[1], m[0]).not.toMatch(/^["']?(https?:)?\/\//)

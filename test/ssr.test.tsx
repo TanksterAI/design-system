@@ -241,6 +241,26 @@ describe("server rendering", () => {
     expect(html).toContain('<span class="sr-only">Failed: </span>A clip with unshielded music')
   })
 
+  test("a toned entry whose status is empty or false still says its state, once", () => {
+    for (const status of ["", false, null, undefined]) {
+      const out = renderToString(
+        <Timeline>
+          <TimelineItem tone="danger" status={status} time="17:00" dateTime="2026-11-26T17:00:00Z" title="A clip" />
+        </Timeline>,
+      )
+      expect(out, String(status)).toContain('<span class="sr-only">Failed: </span>A clip')
+      expect(out, String(status)).not.toContain('data-slot="timeline-status"')
+    }
+    // A status word is shown, and then the spoken fallback is not added as well.
+    const shown = renderToString(
+      <Timeline>
+        <TimelineItem tone="danger" status="Refused" time="17:00" dateTime="2026-11-26T17:00:00Z" title="A clip" />
+      </Timeline>,
+    )
+    expect(shown).toMatch(/data-slot="timeline-status"[^>]*>Refused</)
+    expect(shown).not.toContain("sr-only")
+  })
+
   test("a sparkline is a named image drawn from attributes alone", () => {
     expect(attributes(html, /<svg data-slot="sparkline"[^>]*>/)).toMatchObject({ role: "img", "aria-label": "Views a day: 1 rising to 5" })
     expect(sparklinePoints([1, 3, 2, 5])).toBe("0,30 33.33,16 66.67,23 100,2")

@@ -46,6 +46,9 @@ function TimelineItem({
   dateTime: string
   title: React.ReactNode
 }) {
+  // One test for both branches: a status that renders nothing (empty, false, null) is no status,
+  // so the state is then read out instead of being left to the marker's colour.
+  const shown = status !== undefined && status !== null && status !== false && status !== true && status !== ""
   return (
     <li
       data-slot="timeline-item"
@@ -72,7 +75,7 @@ function TimelineItem({
           <time data-slot="timeline-time" dateTime={dateTime} className="tabular-nums">
             {time}
           </time>
-          {status ? (
+          {shown ? (
             <span
               data-slot="timeline-status"
               className={cn(
@@ -85,7 +88,7 @@ function TimelineItem({
           ) : null}
         </p>
         <p data-slot="timeline-title" className="m-0 text-sm font-medium [overflow-wrap:anywhere]">
-          {status == null && tone !== "neutral" ? <span className="sr-only">{`${toneLabel ?? TONE_WORD[tone]} `}</span> : null}
+          {!shown && tone !== "neutral" ? <span className="sr-only">{`${toneLabel ?? TONE_WORD[tone]} `}</span> : null}
           {title}
         </p>
         {children ? (
