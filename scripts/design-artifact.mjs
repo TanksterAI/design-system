@@ -627,7 +627,7 @@ export function declarations() {
 }
 
 /** components/<Name>/README.md */
-function familyReadme(/** @type {Family} */ family) {
+export function familyReadme(/** @type {Family} */ family) {
   const api = readJson("api/public-api.json")
   const dts = readFileSync(path.join(ROOT, "packages/react/dist/components", family.src.replace(/\.tsx$/, ".d.ts")), "utf8")
   const notes = sourceNotes(family.src, family.parts)
@@ -638,6 +638,10 @@ function familyReadme(/** @type {Family} */ family) {
   out.push("## Props", "")
   for (const part of family.parts) {
     const entry = api.components[part]
+    if (entry.kind === "value") {
+      out.push(`- \`${part}\`: a constant the component uses, exported so a product can show or test the same text.`, "")
+      continue
+    }
     if (entry.kind === "function") {
       out.push(`- \`${part}(props)\`: the class names of a variant, for styling another element the same way.`)
       continue
@@ -1065,8 +1069,10 @@ export async function writeAll({ out, ref }) {
   const version = readJson("packages/css/package.json").version
   const source = gitSource(ref)
   const project = path.join(out, "project")
-  const tmp = path.join(out, "tmp")
+  // Entry files go inside the repository, so Vite resolves "react" from its node_modules wherever --out is.
+  const tmp = path.join(ROOT, "node_modules/.cache/design-artifact")
   rmSync(out, { recursive: true, force: true })
+  rmSync(tmp, { recursive: true, force: true })
   mkdirSync(tmp, { recursive: true })
   /** @type {Map<string, string>} */
   const files = new Map()

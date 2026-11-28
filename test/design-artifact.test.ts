@@ -9,7 +9,7 @@ import { describe, expect, test } from "vitest"
 
 import ts from "typescript-api"
 
-import { declarations, FAMILIES, sourceNotes, tokensJson } from "../scripts/design-artifact.mjs"
+import { declarations, FAMILIES, familyReadme, sourceNotes, tokensJson } from "../scripts/design-artifact.mjs"
 
 const ROOT = path.resolve(import.meta.dirname, "..")
 const api = JSON.parse(readFileSync(path.join(ROOT, "api/public-api.json"), "utf8"))
@@ -98,6 +98,15 @@ describe("component cards", () => {
       expect(dts).toContain(expected)
     }
     expect(dts).not.toContain(": unknown")
+  })
+
+  test("every family's README renders and names each of its parts", () => {
+    for (const family of FAMILIES) {
+      const readme = familyReadme(family)
+      for (const part of family.parts) {
+        expect(readme.includes(`**${part}**`) || readme.includes(`- \`${part}`), `${family.name} README names ${part}`).toBe(true)
+      }
+    }
   })
 
   // Substrings cannot tell a broken type from a good one (a JSDoc line read as a type, a type cut off
