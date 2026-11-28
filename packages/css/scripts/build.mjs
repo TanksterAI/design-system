@@ -38,7 +38,7 @@ const tokensJson = JSON.parse(readFileSync(path.join(tokensDir, "dist/tokens.jso
 
 /** @param {string} what */
 const banner = (what) =>
-  `/*! @tanksterai/css ${VERSION} | ${what} | MIT. Geist and Geist Mono: SIL OFL 1.1 (fonts/). Generated: do not edit. */\n`
+  `/*! @tanksterai/css ${VERSION} | ${what} | Source-available, see LICENSE. Geist and Geist Mono: SIL OFL 1.1 (fonts/). Generated: do not edit. */\n`
 const versionRule = `:root{--tankster-ui-version:"${VERSION}"}\n`
 
 rmSync(dist, { recursive: true, force: true })
@@ -52,7 +52,8 @@ execFileSync(process.execPath, [cli, "-i", path.join(root, "src/tankster.css"), 
   cwd: root,
   stdio: ["ignore", "ignore", "inherit"],
 })
-const css = readFileSync(compiled, "utf8").replace(/^\/\*![^*]*\*\/\n?/, "").trimEnd()
+// Tailwind's own licence banner (MIT) is kept: its notice must stay in every copy (NOTICE).
+const css = readFileSync(compiled, "utf8").trimEnd()
 rmSync(compiled)
 writeFileSync(path.join(dist, "tankster.css"), `${banner("Ember Glass, compiled with Tailwind CSS 4")}${css}\n${versionRule}`)
 

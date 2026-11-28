@@ -32,7 +32,7 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.label.name == 'update-baselines' && github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest # hosted-only: a public repository, so GitHub-hosted runners are free, and the fallback never serves public repositories
     timeout-minutes: 30
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
@@ -75,7 +75,7 @@ jobs:
   commit:
     name: Commit the baselines to this branch
     needs: screenshots
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest # hosted-only: a public repository, so GitHub-hosted runners are free, and the fallback never serves public repositories
     timeout-minutes: 5
     permissions:
       contents: write

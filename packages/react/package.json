@@ -2,7 +2,7 @@
   "name": "@tanksterai/react",
   "version": "1.2.0",
   "description": "Tankster UI · Ember Glass React 19 components: shadcn/ui on Base UI, styled only by @tanksterai/css classes, complete on the server with no inline styles.",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "repository": {
     "type": "git",
@@ -28,7 +28,8 @@
     "dist",
     "AGENTS.md",
     "LICENSE",
-    "README.md"
+    "README.md",
+    "NOTICE"
   ],
   "scripts": {
     "build": "node scripts/build.mjs"
