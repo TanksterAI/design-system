@@ -1,6 +1,6 @@
 import * as React from "react"
 
-import { cn } from "../../lib/utils.ts"
+import { cn, rendersSomething } from "../../lib/utils.ts"
 
 /**
  * What happened, newest first (a factory's audit: a campaign joined, a clip refused, a channel
@@ -46,9 +46,9 @@ function TimelineItem({
   dateTime: string
   title: React.ReactNode
 }) {
-  // One test for both branches: a status that renders nothing (empty, false, null) is no status,
-  // so the state is then read out instead of being left to the marker's colour.
-  const shown = status !== undefined && status !== null && status !== false && status !== true && status !== ""
+  // One test for both branches: a status that puts nothing on the page is no status, so the state
+  // is then read out instead of being left to the marker's colour.
+  const shown = rendersSomething(status)
   return (
     <li
       data-slot="timeline-item"

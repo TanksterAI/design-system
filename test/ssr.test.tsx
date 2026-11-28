@@ -8,7 +8,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 
 import { composeStories } from "@storybook/react"
-import { createElement, type ComponentType } from "react"
+import { createElement, type ComponentType, type ReactNode } from "react"
 import { renderToString } from "react-dom/server"
 import { describe, expect, test } from "vitest"
 
@@ -241,24 +241,39 @@ describe("server rendering", () => {
     expect(html).toContain('<span class="sr-only">Failed: </span>A clip with unshielded music')
   })
 
-  test("a toned entry whose status is empty or false still says its state, once", () => {
-    for (const status of ["", false, null, undefined]) {
-      const out = renderToString(
+  test("a toned entry whose status renders no text still says its state, once", () => {
+    const item = (status: ReactNode) =>
+      renderToString(
         <Timeline>
           <TimelineItem tone="danger" status={status} time="17:00" dateTime="2026-11-26T17:00:00Z" title="A clip" />
         </Timeline>,
       )
-      expect(out, String(status)).toContain('<span class="sr-only">Failed: </span>A clip')
-      expect(out, String(status)).not.toContain('data-slot="timeline-status"')
+    // Nothing to read: no status span, and the state is spoken instead of left to colour.
+    for (const status of ["", "   ", false, true, null, undefined, [], [null, false]]) {
+      const out = item(status)
+      expect(out, JSON.stringify(status)).toContain('<span class="sr-only">Failed: </span>A clip')
+      expect(out, JSON.stringify(status)).not.toContain('data-slot="timeline-status"')
     }
-    // A status word is shown, and then the spoken fallback is not added as well.
-    const shown = renderToString(
-      <Timeline>
-        <TimelineItem tone="danger" status="Refused" time="17:00" dateTime="2026-11-26T17:00:00Z" title="A clip" />
-      </Timeline>,
-    )
-    expect(shown).toMatch(/data-slot="timeline-status"[^>]*>Refused</)
-    expect(shown).not.toContain("sr-only")
+    // Text to read, a 0 included: shown, and the spoken fallback is not added as well.
+    for (const [status, text] of [["Refused", "Refused"], [0, "0"]] as const) {
+      const out = item(status)
+      expect(out).toMatch(new RegExp(`data-slot="timeline-status"[^>]*>${text}<`))
+      expect(out).not.toContain("sr-only")
+    }
+  })
+
+  test("a nav badge appears only when it has something to show", () => {
+    const link = (badge: ReactNode) =>
+      renderToString(
+        <NavLink href="/" badge={badge}>
+          Home
+        </NavLink>,
+      )
+    for (const badge of ["", " ", false, true, null, undefined, []]) {
+      expect(link(badge), JSON.stringify(badge)).not.toContain('data-slot="nav-badge"')
+    }
+    expect(link(0)).toMatch(/data-slot="nav-badge"[^>]*>0</)
+    expect(link("3")).toMatch(/data-slot="nav-badge"[^>]*>3</)
   })
 
   test("a sparkline is a named image drawn from attributes alone", () => {

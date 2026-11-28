@@ -50,18 +50,22 @@ describe("tankster.css", () => {
     expect(css).toMatch(/\[data-slot=switch-input\]:focus-visible~\[data-slot=switch-track\]\{outline/)
   })
 
-  test("the current nav link keeps an outward focus outline under forced colours, after its inset one", () => {
-    // The minifier may reorder declarations and lowercase colours, so each rule is read whole.
+  test("the current nav link keeps an outward focus outline under forced colours", () => {
+    // Only inside the forced-colours block: elsewhere the focus ring is a box shadow. The minifier
+    // may reorder declarations and lowercase colours, so each rule is read whole.
+    const start = css.indexOf("@media (forced-colors:active){[data-slot=button]")
+    expect(start, "the forced-colours block").toBeGreaterThan(-1)
+    const forced = css.slice(start)
     const rule = (selector: string) => {
-      const at = css.indexOf(`${selector}{`)
-      return { at, body: at < 0 ? "" : css.slice(at + selector.length + 1, css.indexOf("}", at)).toLowerCase() }
+      const at = forced.indexOf(`${selector}{`)
+      return at < 0 ? "" : forced.slice(at + selector.length + 1, forced.indexOf("}", at)).toLowerCase()
     }
-    const inset = rule("[data-slot=nav-link][aria-current=page]")
+    expect(rule("[data-slot=nav-link][aria-current=page]"), "the inset current-page outline").toMatch(/outline-offset:-2px/)
     const focused = rule("[data-slot=nav-link][aria-current=page]:focus-visible")
-    expect(inset.body, "the inset current-page outline").toMatch(/outline-offset:-2px/)
-    expect(focused.body, "a focus outline for the current link").toMatch(/outline:2px solid highlight/)
-    expect(focused.body).toMatch(/outline-offset:2px/)
-    expect(focused.at, "after the inset rule, so it wins at equal specificity").toBeGreaterThan(inset.at)
+    expect(focused, "a focus outline for the current link").toMatch(/outline:2px solid highlight/)
+    expect(focused).toMatch(/outline-offset:2px/)
+    // And nowhere outside that block.
+    expect(css.slice(0, start)).not.toContain("[data-slot=nav-link][aria-current=page]:focus-visible")
   })
 
 
