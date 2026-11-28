@@ -8,6 +8,13 @@
 // published advisory, when its live page has served a different version from the one it pins since the
 // last report, or when GitHub Packages use is above 80% of the plan's allowance.
 //
+// The table names each product, the version it runs and any advisory it is exposed to, so it is
+// written to the issue only while this repository is private. In a public repository (its issues,
+// Actions logs and job summaries are public) the whole report goes to the owner's private ntfy topic
+// instead, and nothing about the products is logged. See destination() below.
+//
+// A report over ntfy's 4 KB message limit arrives as an attachment.
+//
 // Environment: DRIFT_REPORT_TOKEN (fine-grained, read-only, the consumer repositories), GITHUB_TOKEN
 // (this repository: issues and releases), ALERT_NTFY_URL (optional), GITHUB_REPOSITORY.
 import { readFileSync } from "node:fs"
@@ -129,8 +136,28 @@ async function gh(url, token, init = {}) {
   return res.status === 204 ? null : res.json()
 }
 
-/** @param {string} title @param {string} body @param {string} priority */
-async function notify(title, body, priority = "default") {
+/**
+ * Where the report may be written. Only a repository GitHub says is private gets the issue; anything
+ * else (public, or the answer missing because the call failed) sends it to ntfy only. Fails closed.
+ * @param {any} repoInfo the GET /repos/{owner}/{repo} response, or null
+ * @returns {"issue" | "ntfy-only"}
+ */
+export function destination(repoInfo) {
+  return repoInfo !== null && typeof repoInfo === "object" && repoInfo.private === true ? "issue" : "ntfy-only"
+}
+
+/**
+ * Since when a product's live page has served a version other than its pin, for the alert that
+ * fires once that has lasted a day. The issue keeps this between weekly runs. Without the issue
+ * (ntfy-only) nothing is kept, so a mismatch is reported the first time it is seen, not never.
+ * @param {Record<string, number>} saved @param {string} product @param {number} now @param {"issue" | "ntfy-only"} where
+ */
+export function mismatchSince(saved, product, now, where) {
+  return where === "issue" ? (saved[product] ?? now) : now - DAY
+}
+
+/** @param {string} title @param {string} body @param {string} priority @param {{ click?: string, markdown?: boolean }} [options] */
+async function notify(title, body, priority = "default", options = {}) {
   const topic = process.env.ALERT_NTFY_URL
   if (!topic) {
     console.log(`::notice title=No ntfy topic::ALERT_NTFY_URL is not set, so this alert was not sent: ${title}`)
@@ -138,7 +165,7 @@ async function notify(title, body, priority = "default") {
   }
   const res = await fetch(topic, {
     method: "POST",
-    headers: { title, priority, tags: "art", click: `https://github.com/${process.env.GITHUB_REPOSITORY}/issues` },
+    headers: { title, priority, tags: "art", ...(options.click ? { click: options.click } : {}), ...(options.markdown ? { markdown: "yes" } : {}) },
     body,
   })
   console.log(res.ok ? `ntfy: sent "${title}"` : `::warning::ntfy refused the alert (${res.status})`)
@@ -150,6 +177,14 @@ async function main() {
   const repoToken = process.env.GITHUB_TOKEN
   const repo = process.env.GITHUB_REPOSITORY ?? "TanksterAI/design-system"
   const now = Date.now()
+  /** @type {any} */
+  let repoInfo = null
+  try {
+    repoInfo = await gh(`/repos/${repo}`, repoToken)
+  } catch (e) {
+    console.log(`::warning::Could not ask whether this repository is private (${/** @type {Error} */ (e).message}), so the report goes to ntfy only.`)
+  }
+  const where = destination(repoInfo)
 
   // Releases of this repository: one GitHub Release per version, tagged @tanksterai/css@x.y.z.
   /** @type {{ version: Version, date: number, tag: string }[]} */
@@ -174,7 +209,8 @@ async function main() {
   }
 
   // The previous report's state: when each product's live page first differed from its pin.
-  const issues = /** @type {any[]} */ (await gh(`/repos/${repo}/issues?state=open&per_page=100&creator=github-actions%5Bbot%5D`, repoToken)).filter((i) => i.title === ISSUE_TITLE)
+  // In a public repository there is no issue, so no state between runs (see mismatchSince).
+  const issues = where === "issue" ? /** @type {any[]} */ (await gh(`/repos/${repo}/issues?state=open&per_page=100&creator=github-actions%5Bbot%5D`, repoToken)).filter((i) => i.title === ISSUE_TITLE) : []
   const issue = issues[0]
   /** @type {Record<string, number>} */
   const liveMismatchSince = issue ? JSON.parse(STATE.exec(issue.body ?? "")?.[1] ?? "{}").liveMismatchSince ?? {} : {}
@@ -214,7 +250,7 @@ async function main() {
     const v = parse(pinned)
     const { alerts: why, behind, daysBehind } = assess(v, releases, advisories, now, config)
     if (live && pinned && live !== pinned) {
-      const since = liveMismatchSince[c.product] ?? now
+      const since = mismatchSince(liveMismatchSince, c.product, now, where)
       nextState[c.product] = since
       if (now - since >= DAY) why.push(`its live page serves ${live} but it pins ${pinned} (since ${new Date(since).toISOString().slice(0, 10)})`)
     }
@@ -248,7 +284,7 @@ async function main() {
   }
 
   const body = [
-    `Updated ${new Date(now).toISOString().slice(0, 16).replace("T", " ")} UTC by the [drift report](../actions/workflows/drift-report.yml). Latest release: ${latest ? `**${latest.tag}**` : "none yet"}.`,
+    `Updated ${new Date(now).toISOString().slice(0, 16).replace("T", " ")} UTC by the [drift report](https://github.com/${repo}/actions/workflows/drift-report.yml). Latest release: ${latest ? `**${latest.tag}**` : "none yet"}.`,
     "",
     "| Product | Repository | Pins | Live | Behind | Days behind | Renovate PR | Needs attention |",
     "| --- | --- | --- | --- | --- | --- | --- | --- |",
@@ -260,6 +296,16 @@ async function main() {
     "",
     `<!-- drift-state ${JSON.stringify({ liveMismatchSince: nextState })} -->`,
   ].join("\n")
+
+  if (where === "ntfy-only") {
+    // Nowhere else may hold the report, so without the topic it would be lost: fail instead.
+    if (!process.env.ALERT_NTFY_URL) throw new Error("This repository is not private, so the drift report goes only to ntfy, and ALERT_NTFY_URL is not set. Set it, or the report is lost.")
+    console.log("This repository is not private, so the report is not written to an issue or this log; it goes to the private ntfy topic.")
+    const title = alerts.length ? `Tankster UI drift: ${alerts.length} to look at` : "Tankster UI drift: nothing needs attention"
+    const report = body.replace(STATE, "").trim()
+    await notify(title, alerts.length ? `${alerts.map((a) => `- ${a}`).join("\n")}\n\n${report}` : report, alerts.length ? "high" : "low", { markdown: true })
+    return
+  }
 
   if (issue) {
     await gh(`/repos/${repo}/issues/${issue.number}`, repoToken, { method: "PATCH", body: JSON.stringify({ body }) })
@@ -274,7 +320,7 @@ async function main() {
     }
   }
 
-  if (alerts.length) await notify(`Tankster UI drift: ${alerts.length} to look at`, alerts.join("\n"), "high")
+  if (alerts.length) await notify(`Tankster UI drift: ${alerts.length} to look at`, alerts.join("\n"), "high", { click: `https://github.com/${repo}/issues` })
   else console.log("Nothing needs attention.")
 }
 

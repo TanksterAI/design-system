@@ -419,7 +419,8 @@ esac`
       else if (o.release) {
         writeFileSync(path.join(gh, "exists"), "")
         writeFileSync(path.join(gh, "draft"), o.release === "draft" ? "true\n" : "false\n")
-        const assets = ["SHA256SUMS", ...NAMES.map((n) => tarball(n, version)), `tankster-ui-${version}.spdx.json`]
+        // A complete Release holds SHA256SUMS and the SBOM; the tarballs stay off it (the Release is public).
+        const assets = ["SHA256SUMS", `tankster-ui-${version}.spdx.json`]
         writeFileSync(path.join(gh, "assets"), assets.filter((a) => o.release !== "no-sbom" || !a.endsWith(".spdx.json")).join("\n") + "\n")
       }
       if (o.gates) writeFileSync(path.join(gh, "gates"), gatesStatus(o.gates, o.gatesVersion ?? version))
@@ -829,7 +830,9 @@ esac`
       expect(create).toContain("--verify-tag --draft --prerelease=false")
       const upload = c.find((l) => l.startsWith("gh release upload"))!
       const files = upload.split(" --clobber ")[1].split(" ").sort()
-      expect(files).toEqual(["release-assets/SHA256SUMS", `sbom/tankster-ui-${VERSION}.spdx.json`, ...NAMES.map((n) => `release-assets/${tarball(n)}`)].sort())
+      // The tarballs are checked against SHA256SUMS but never attached: the repository's Releases are public.
+      expect(files).toEqual(["release-assets/SHA256SUMS", `sbom/tankster-ui-${VERSION}.spdx.json`].sort())
+      expect(files.some((f) => f.endsWith(".tgz"))).toBe(false)
       expect(c.findIndex((l) => l.includes("--draft=false"))).toBeGreaterThan(c.indexOf(upload))
       expect(state(dir, "draft")).toBe("false")
     })
@@ -851,14 +854,15 @@ esac`
       expect(r.code, r.out).toBe(0)
       expect(calls(dir).some((l) => l.startsWith("gh release create"))).toBe(false)
       expect(state(dir, "draft")).toBe("false")
-      expect(state(dir, "assets").split("\n")).toContain(tarball("react"))
+      expect(state(dir, "assets").split("\n")).toContain(`tankster-ui-${VERSION}.spdx.json`)
+      expect(state(dir, "assets").split("\n").some((a) => a.endsWith(".tgz"))).toBe(false)
     })
 
     test("leaves a published Release that has every asset exactly as it is (only the tags were missing)", () => {
       const { dir, env } = ready()
       writeFileSync(path.join(dir, "gh/exists"), "")
       writeFileSync(path.join(dir, "gh/draft"), "false\n")
-      writeFileSync(path.join(dir, "gh/assets"), ["SHA256SUMS", `tankster-ui-${VERSION}.spdx.json`, ...NAMES.map((n) => tarball(n))].join("\n") + "\n")
+      writeFileSync(path.join(dir, "gh/assets"), ["SHA256SUMS", `tankster-ui-${VERSION}.spdx.json`].join("\n") + "\n")
       const r = run(releasing, dir, env)
       expect(r.code, r.out).toBe(0)
       expect(r.out).toContain("already published with every asset")

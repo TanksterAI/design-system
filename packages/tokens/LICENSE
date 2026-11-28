@@ -1,21 +1,51 @@
-MIT License
+Tankster AI Source-Available Licence
 
-Copyright (c) 2026 Tankster AI Ltd
+Copyright (c) 2026 Tankster AI Ltd. All rights reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+This repository is published so that its source can be read. It is not open source.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+In this licence, "the software" means the files in this repository and the packages built from
+them (@tanksterai/tokens, @tanksterai/css and @tanksterai/react), except the third-party material
+described in section 5.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+1. Permitted use. While the repository is public, GitHub's Terms of Service let you view it and
+   fork it through GitHub's own features. Those rights come from GitHub's terms, not from this
+   licence, and nothing here limits them. This licence grants you the rest:
+   - to clone the repository to read it;
+   - to use, copy, modify and run the software only to build, test or operate products and
+     services of Tankster AI Ltd, and to distribute it only as part of those products and
+     services, or as Tankster AI Ltd permits you in writing.
+
+2. Not permitted. Except as section 1 allows, you may not, without written permission from
+   Tankster AI Ltd:
+   - use the software, or any part of it, in another product or service;
+   - distribute, publish, sell or sublicense it, modified or not;
+   - create a design system, theme or user interface kit from it.
+
+3. Names and marks. No right is granted to the names "Tankster" or "Tankster AI", the
+   Tankster mark and logos, "Ember Glass", or the names of Tankster AI's products, whatever
+   this licence otherwise allows. The names and marks the software contains may be shown only
+   in Tankster AI Ltd's own products and services, and where GitHub displays the repository and
+   its forks. Nothing here is a trademark licence.
+
+4. The grant, and when it ends. The rights this licence grants in section 1 are non-exclusive,
+   non-transferable and revocable. They end at once, without notice, if you breach this licence, or when Tankster AI
+   Ltd revokes them in writing. When they end:
+   - you must stop using the software;
+   - you must delete every copy you hold, except a fork that GitHub's own features keep.
+
+5. Third-party material. Parts of this repository and of the packages come from others and
+   remain under their own licences, which this licence does not change. See NOTICE.
+
+6. No warranty, and liability. To the extent the law allows:
+   - the software is provided "as is", without warranty of any kind, express or implied,
+     including the warranties of merchantability, fitness for a particular purpose and
+     non-infringement;
+   - Tankster AI Ltd is not liable for any claim, damages or other liability arising from the
+     software or its use.
+
+7. Governing law. This licence is governed by the law of England and Wales, and the courts of
+   England and Wales have exclusive jurisdiction over any dispute about it.
+
+Permission requests: Tankster AI Ltd, through the TanksterAI organisation on GitHub
+(https://github.com/TanksterAI).

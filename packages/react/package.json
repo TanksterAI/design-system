@@ -1,8 +1,8 @@
 {
   "name": "@tanksterai/react",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Tankster UI · Ember Glass React 19 components: shadcn/ui on Base UI, styled only by @tanksterai/css classes, complete on the server with no inline styles.",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "repository": {
     "type": "git",
@@ -28,14 +28,15 @@
     "dist",
     "AGENTS.md",
     "LICENSE",
-    "README.md"
+    "README.md",
+    "NOTICE"
   ],
   "scripts": {
     "build": "node scripts/build.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
-    "@tanksterai/css": "1.1.0",
+    "@tanksterai/css": "1.2.0",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "lucide-react": "1.64.0",
