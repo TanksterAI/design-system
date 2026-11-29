@@ -241,7 +241,7 @@ describe("server rendering", () => {
     expect(html).toContain('<span class="sr-only">Failed: </span>A clip with unshielded music')
   })
 
-  test("a toned entry whose status renders no text still says its state, once", () => {
+  test("a toned entry says its state in words whatever its status renders", () => {
     const item = (status: ReactNode) =>
       renderToString(
         <Timeline>
@@ -254,12 +254,23 @@ describe("server rendering", () => {
       expect(out, JSON.stringify(status)).toContain('<span class="sr-only">Failed: </span>A clip')
       expect(out, JSON.stringify(status)).not.toContain('data-slot="timeline-status"')
     }
-    // Text to read, a 0 included: shown, and the spoken fallback is not added as well.
+    // Text to read, a 0 included: shown, and the state word is still read before the title.
     for (const [status, text] of [["Refused", "Refused"], [0, "0"], [<>{0}</>, "0"], [<>{"Late"}</>, "Late"]] as const) {
       const out = item(status)
       expect(out).toMatch(new RegExp(`data-slot="timeline-status"[^>]*>${text}<`))
-      expect(out).not.toContain("sr-only")
+      expect(out).toContain('<span class="sr-only">Failed: </span>A clip')
     }
+    // A component that renders nothing cannot be seen into from here, so the word never depends on it.
+    const Nothing = () => null
+    expect(item(<Nothing />)).toContain('<span class="sr-only">Failed: </span>A clip')
+    // Exactly once, and a neutral entry has no state to say.
+    expect(item("Refused").match(/sr-only/g)).toHaveLength(1)
+    const neutral = renderToString(
+      <Timeline>
+        <TimelineItem status="Noted" time="17:00" dateTime="2026-11-26T17:00:00Z" title="A clip" />
+      </Timeline>,
+    )
+    expect(neutral).not.toContain("sr-only")
   })
 
   test("a nav badge appears only when it has something to show", () => {

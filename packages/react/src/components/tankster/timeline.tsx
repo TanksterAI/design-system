@@ -4,9 +4,9 @@ import { cn, rendersSomething } from "../../lib/utils.ts"
 
 /**
  * What happened, newest first (a factory's audit: a campaign joined, a clip refused, a channel
- * proposed). Each entry has a time, a title, optional detail, and a tone whose meaning is said in
- * words by its `status` label (shown, never only coloured). Keeps role="list", which list-none would
- * take away in Safari.
+ * proposed). Each entry has a time, a title, optional detail, a `status` shown in words and a tone,
+ * whose meaning is always read out too (`toneLabel`), so it is never only coloured. Keeps role="list",
+ * which list-none would take away in Safari.
  */
 function Timeline({ className, ...props }: React.ComponentProps<"ol">) {
   return (
@@ -35,10 +35,10 @@ function TimelineItem({
   tone?: "neutral" | "success" | "warning" | "danger" | "live"
   /**
    * The outcome in a word or two ("Joined", "Refused", "Waiting for you"), shown before the title.
-   * Without it, a toned entry is still said in words: a default (`toneLabel`) is read out.
+   * The state is said in words whatever it renders: a toned entry always reads `toneLabel` first.
    */
   status?: React.ReactNode
-  /** Read before the title when a toned entry has no `status`. Defaults by tone. */
+  /** Read before the title of every toned entry, so its state never rests on colour. Defaults by tone. */
   toneLabel?: string
   /** As people read it ("18:04", "Yesterday"). */
   time: React.ReactNode
@@ -46,8 +46,8 @@ function TimelineItem({
   dateTime: string
   title: React.ReactNode
 }) {
-  // One test for both branches: a status that puts nothing on the page is no status, so the state
-  // is then read out instead of being left to the marker's colour.
+  // A status that puts nothing on the page draws no empty span. The state word does not depend on
+  // it: a component passed as `status` may render nothing, and that cannot be seen from here.
   const shown = rendersSomething(status)
   return (
     <li
@@ -88,7 +88,7 @@ function TimelineItem({
           ) : null}
         </p>
         <p data-slot="timeline-title" className="m-0 text-sm font-medium [overflow-wrap:anywhere]">
-          {!shown && tone !== "neutral" ? <span className="sr-only">{`${toneLabel ?? TONE_WORD[tone]} `}</span> : null}
+          {tone !== "neutral" ? <span className="sr-only">{`${toneLabel ?? TONE_WORD[tone]} `}</span> : null}
           {title}
         </p>
         {children ? (
