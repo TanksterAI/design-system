@@ -9,7 +9,7 @@ import { describe, expect, test } from "vitest"
 
 import ts from "typescript-api"
 
-import { declarations, FAMILIES, familyReadme, sourceNotes, tokensJson } from "../scripts/design-artifact.mjs"
+import { declarations, FAMILIES, familyReadme, releasedFamilies, sourceNotes, tokensJson } from "../scripts/design-artifact.mjs"
 
 const ROOT = path.resolve(import.meta.dirname, "..")
 const api = JSON.parse(readFileSync(path.join(ROOT, "api/public-api.json"), "utf8"))
@@ -98,6 +98,21 @@ describe("component cards", () => {
       expect(dts).toContain(expected)
     }
     expect(dts).not.toContain(": unknown")
+  })
+
+  test("releasedFamilies drops what the build lacks and keeps the rest", () => {
+    const all = Object.fromEntries(FAMILIES.flatMap((f) => f.parts).map((part) => [part, {}]))
+    expect(releasedFamilies({ components: all })).toEqual(FAMILIES)
+    // A release from before Table existed: the family goes, nothing else changes.
+    const tableParts = FAMILIES.find((f) => f.name === "Table")!.parts
+    const withoutTable = Object.fromEntries(Object.entries(all).filter(([part]) => !tableParts.includes(part)))
+    const names = releasedFamilies({ components: withoutTable }).map((f) => f.name)
+    expect(names).not.toContain("Table")
+    expect(names).toContain("Button")
+    // A part added to an existing family after the release is trimmed, not a crash.
+    const button = FAMILIES.find((f) => f.name === "Button")!
+    const { [button.parts[0]]: _first, ...withoutFirst } = all
+    expect(releasedFamilies({ components: withoutFirst }).find((f) => f.name === "Button")!.parts).toEqual(button.parts.slice(1))
   })
 
   test("every family's README renders and names each of its parts", () => {

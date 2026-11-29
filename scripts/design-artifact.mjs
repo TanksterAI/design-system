@@ -177,7 +177,7 @@ export function tokensJson(source) {
         assets: ["packages/css/dist/favicon.svg"],
         docs: ["packages/css/AGENTS.md", "CLAUDE.md"],
       },
-      components: Object.fromEntries(FAMILIES.map((f) => [f.name, `${REACT_SRC}/${f.src}`])),
+      components: Object.fromEntries(releasedFamilies().map((f) => [f.name, `${REACT_SRC}/${f.src}`])),
       synced: source.date,
       generator: "scripts/design-artifact.mjs",
     },
@@ -641,7 +641,7 @@ export function declarations() {
   ]
   /** @type {string[]} */
   const members = []
-  for (const family of FAMILIES) {
+  for (const family of releasedFamilies()) {
     const dts = readFileSync(path.join(ROOT, "packages/react/dist/components", family.src.replace(/\.tsx$/, ".d.ts")), "utf8")
     for (const part of family.parts) {
       const entry = api[part]
@@ -673,6 +673,17 @@ export function declarations() {
   }
   lines.push(`declare global { interface Window { ${NAMESPACE}: { ${members.join("; ")} } } }`, "")
   return lines.join("\n")
+}
+
+/**
+ * The families this build can show. The generator comes from main but runs against the latest release,
+ * which may lack components main has since added: keep only the parts api/public-api.json exports, and
+ * drop a family left with none. (The "every export has a card" check still runs against all of FAMILIES.)
+ * @param {{ components: Record<string, unknown> }} [api]
+ * @returns {Family[]}
+ */
+export function releasedFamilies(api = readJson("api/public-api.json")) {
+  return FAMILIES.map((family) => ({ ...family, parts: family.parts.filter((part) => part in api.components) })).filter((family) => family.parts.length > 0)
 }
 
 /** components/<Name>/README.md */
@@ -1149,7 +1160,7 @@ export async function writeAll({ out, ref }) {
   put("components/lib/react.js", inlineSafe(libs.react, "react"))
   put("components/lib/react-dom.js", inlineSafe(libs.reactDom, "react-dom"))
 
-  const header = { format: 4, namespace: NAMESPACE, components: FAMILIES.map((f) => ({ name: f.name })) }
+  const header = { format: 4, namespace: NAMESPACE, components: releasedFamilies().map((f) => ({ name: f.name })) }
   const lib = await bundle(path.join(ROOT, "packages/react/dist/index.js"), { name: NAMESPACE })
   put("components/bundle.js", `/* @ds-bundle: ${JSON.stringify(header)} */\n${inlineSafe(lib, "bundle.js")}`)
   const css = read("packages/css/dist/tankster.css")
@@ -1157,7 +1168,7 @@ export async function writeAll({ out, ref }) {
   put("components/bundle.css", css)
   put("components/index.d.ts", declarations())
 
-  for (const family of FAMILIES) {
+  for (const family of releasedFamilies()) {
     put(`components/${family.name}/README.md`, familyReadme(family))
     const entry = path.join(tmp, `${family.name}.mjs`)
     writeFileSync(entry, family.custom === "AmbientBackdrop" ? BACKDROP_ENTRY : previewEntry(family))
