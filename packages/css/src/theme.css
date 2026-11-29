@@ -97,6 +97,8 @@
   --animate-signal-pulse: signal-pulse 2.4s ease-in-out 3;
   --animate-rise: rise 0.45s var(--easing-spring) both;
   --animate-orbit: orbit 2.8s linear infinite;
+  /* A line drawn in once (Sparkline): the image is revealed left to right by a clip. */
+  --animate-draw: draw 0.9s var(--easing-out) both;
 
   @keyframes signal-pulse {
     0%, 100% { opacity: 1; }
@@ -108,6 +110,10 @@
   }
   @keyframes orbit {
     to { --orbit-angle: 360deg; }
+  }
+  @keyframes draw {
+    from { clip-path: inset(0 100% 0 0); }
+    to { clip-path: inset(0); }
   }
 }
 
@@ -293,12 +299,33 @@
   [data-slot="dialog-close"]:focus-visible,
   [data-slot="dialog-trigger"]:focus-visible,
   [data-slot="collapsible-trigger"]:focus-visible,
+  [data-slot="table-container"]:focus-visible,
+  [data-slot="nav-link"]:focus-visible,
+  [data-slot="table-sort"]:focus-visible,
   [data-slot="badge"]:focus-visible {
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }
   [data-slot="dialog-content"] {
     border: 1px solid CanvasText;
+  }
+  /* SVG keeps its token colour here; the line takes the system text colour instead. */
+  [data-slot="sparkline-line"] {
+    stroke: CanvasText;
+  }
+  /* The current page keeps its indicator and gains an outline, since its tint is dropped. */
+  [data-slot="nav-link"][aria-current="page"] {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
+  }
+  /* More specific than the inset outline above, so keyboard focus on the current link shows outside it. */
+  [data-slot="nav-link"][aria-current="page"]:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+  [data-slot="nav-link"][aria-current="page"]::after {
+    forced-color-adjust: none;
+    background-color: Highlight;
   }
   /* An invalid control's edge cannot change colour here, so it gets heavier. */
   [aria-invalid="true"]:is([data-slot="input"], input, textarea, select) {

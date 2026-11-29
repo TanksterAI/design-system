@@ -74,6 +74,11 @@ describe.each(Object.entries(THEMES))("%s theme", (_, t) => {
       // Rows and controls lifted onto the raised surface.
       ["foreground", "surface-raised"],
       ["muted-foreground", "surface-raised"],
+      // An empty state's icon tile: brand-text on muted. A nav link on hover: foreground on accent,
+      // and the current link's brand-text icon there.
+      ["brand-text", "muted"],
+      ["foreground", "accent"],
+      ["brand-text", "accent"],
     ]
     for (const [fg, bgRole] of pairs) {
       expect(contrast(s.rgb(fg), s.rgb(bgRole)), `${fg} on ${bgRole}`).toBeGreaterThanOrEqual(TEXT)
@@ -102,6 +107,13 @@ describe.each(Object.entries(THEMES))("%s theme", (_, t) => {
       ["destructive", "destructive", 20],
       ["brand-text", "primary", 12],
       ["success", "success", 12],
+      // The nav's current link: foreground label and brand-text icon on 12% primary. A selected
+      // table row: foreground on 10% primary.
+      ["foreground", "primary", 12],
+      ["foreground", "primary", 10],
+      // A table row on hover: its text on 4% foreground.
+      ["foreground", "foreground", 4],
+      ["muted-foreground", "foreground", 4],
     ]
     for (const [fg, role, pct] of tints) {
       for (const [name, bases] of tintBases) {

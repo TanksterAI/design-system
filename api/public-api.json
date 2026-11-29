@@ -149,17 +149,26 @@
     "[&::-webkit-meter-suboptimum-value]:bg-(--meter-fill)",
     "[&::-webkit-meter-suboptimum-value]:bg-none",
     "[&::-webkit-meter-suboptimum-value]:rounded-full",
+    "[&>a]:underline",
+    "[&>a]:underline-offset-4",
     "[&>svg]:pointer-events-none",
     "[&>svg]:size-3!",
+    "[&>tr]:last:border-b-0",
     "[&_a]:underline",
     "[&_a]:underline-offset-3",
     "[&_p:not(:last-child)]:mb-3",
     "[&_svg:not([class*='size-'])]:size-3",
     "[&_svg:not([class*='size-'])]:size-4",
+    "[&_svg:not([class*='size-'])]:size-6",
     "[&_svg]:pointer-events-none",
     "[&_svg]:shrink-0",
+    "[&_svg]:size-5",
     "[&_svg]:size-7",
     "[&_svg]:size-[1.125rem]",
+    "[&_svg]:text-muted-foreground",
+    "[&_tr:last-child]:border-0",
+    "[&_tr]:border-b",
+    "[&_tr]:border-border",
     "[--card-spacing:--spacing(6)]",
     "[--meter-fill:var(--primary)]",
     "[--orbit-tone:var(--destructive)]",
@@ -173,7 +182,15 @@
     "[overflow-wrap:anywhere]",
     "absolute",
     "active:not-aria-[haspopup]:scale-[0.97]",
+    "after:absolute",
+    "after:bg-transparent",
+    "after:bottom-0.5",
+    "after:h-0.5",
+    "after:inset-x-1/4",
+    "after:rounded-full",
+    "after:transition-colors",
     "align-middle",
+    "animate-draw",
     "animate-pulse",
     "animate-rise",
     "animate-signal-pulse",
@@ -183,10 +200,17 @@
     "aria-invalid:border-destructive",
     "aria-invalid:ring-3",
     "aria-invalid:ring-[color-mix(in_oklab,var(--destructive),transparent_70%)]",
+    "auto-cols-fr",
     "auto-rows-min",
     "backdrop:backdrop-blur-[3px]",
     "backdrop:bg-[color-mix(in_oklab,var(--background),transparent_30%)]",
+    "before:absolute",
+    "before:bg-border",
+    "before:bottom-0",
     "before:content-[counter(step)]",
+    "before:start-[calc(0.625rem-0.5px)]",
+    "before:top-5",
+    "before:w-px",
     "bg-[color-mix(in_oklab,var(--destructive),transparent_88%)]",
     "bg-[color-mix(in_oklab,var(--destructive),var(--popover)_92%)]",
     "bg-[color-mix(in_oklab,var(--foreground),transparent_92%)]",
@@ -228,7 +252,9 @@
     "border-[color-mix(in_oklab,var(--success),transparent_45%)]",
     "border-[color-mix(in_oklab,var(--warning),transparent_45%)]",
     "border-[color-mix(in_oklab,var(--warning),transparent_60%)]",
+    "border-b",
     "border-border",
+    "border-collapse",
     "border-dashed",
     "border-destructive",
     "border-glass-border",
@@ -242,11 +268,16 @@
     "border-warning",
     "bottom-3",
     "bottom-[-20%]",
+    "caption-bottom",
     "col-start-2",
     "container",
     "contrast-more:hidden",
     "cursor-pointer",
     "dark",
+    "data-[current=true]:[&_svg]:text-brand-text",
+    "data-[current=true]:after:bg-brand-text",
+    "data-[current=true]:bg-[color-mix(in_oklab,var(--primary),transparent_88%)]",
+    "data-[current=true]:text-foreground",
     "data-[disabled=true]:cursor-not-allowed",
     "data-[live=false]:fill-muted-foreground",
     "data-[live=true]:animate-signal-pulse",
@@ -257,6 +288,10 @@
     "data-[orientation=vertical]:flex-col",
     "data-[orientation=vertical]:self-stretch",
     "data-[orientation=vertical]:w-px",
+    "data-[placement=app]:bottom-[max(0.5rem,env(safe-area-inset-bottom))]",
+    "data-[placement=app]:fixed",
+    "data-[placement=app]:inset-x-2",
+    "data-[placement=app]:z-10",
     "data-[size=default]:h-6.5",
     "data-[size=default]:w-11",
     "data-[size=sm]:[--card-spacing:--spacing(4)]",
@@ -264,9 +299,17 @@
     "data-[size=sm]:rounded-xl",
     "data-[size=sm]:w-8.5",
     "data-[state=mismatch]:border-destructive",
+    "data-[state=selected]:bg-[color-mix(in_oklab,var(--primary),transparent_90%)]",
     "data-[tone=destructive]:[--meter-fill:var(--destructive)]",
+    "data-[tone=destructive]:stroke-destructive",
+    "data-[tone=negative]:text-destructive",
+    "data-[tone=positive]:text-success",
+    "data-[tone=primary]:stroke-primary",
     "data-[tone=signal]:[--meter-fill:var(--signal)]",
+    "data-[tone=success]:stroke-success",
     "data-[tone=warning]:[--meter-fill:var(--warning)]",
+    "data-[tone=warning]:stroke-warning",
+    "decoration-dotted",
     "disabled:cursor-not-allowed",
     "disabled:opacity-50",
     "disabled:pointer-events-none",
@@ -277,6 +320,7 @@
     "duration-300",
     "ease-out",
     "ease-spring",
+    "end-1",
     "end-3",
     "file:bg-transparent",
     "file:border-0",
@@ -318,6 +362,7 @@
     "gap-5",
     "gap-6",
     "gap-8",
+    "gap-x-2",
     "gap-x-3",
     "gap-y-1",
     "glass",
@@ -329,6 +374,8 @@
     "grid-cols-[1.25rem_1fr]",
     "grid-cols-[5.5rem_1fr]",
     "grid-cols-[auto_1fr]",
+    "grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]",
+    "grid-flow-col",
     "group",
     "group-data-[disabled=true]:opacity-50",
     "group-data-[disabled=true]:pointer-events-none",
@@ -353,11 +400,20 @@
     "group-data-[state=failed]/step:text-destructive",
     "group-data-[tone=danger]/fact:font-semibold",
     "group-data-[tone=danger]/fact:text-destructive",
+    "group-data-[tone=danger]/timeline:bg-destructive",
+    "group-data-[tone=danger]/timeline:text-destructive",
+    "group-data-[tone=live]/timeline:animate-signal-pulse",
+    "group-data-[tone=live]/timeline:bg-signal",
+    "group-data-[tone=live]/timeline:text-signal",
     "group-data-[tone=success]/fact:font-semibold",
     "group-data-[tone=success]/fact:text-success",
+    "group-data-[tone=success]/timeline:bg-success",
+    "group-data-[tone=success]/timeline:text-success",
     "group-data-[tone=warning]/fact:font-semibold",
     "group-data-[tone=warning]/fact:text-foreground",
     "group-data-[tone=warning]/fact:text-warning",
+    "group-data-[tone=warning]/timeline:bg-warning",
+    "group-data-[tone=warning]/timeline:text-warning",
     "group-has-[>svg]/alert:col-start-2",
     "group-open/collapsible:rotate-90",
     "group/alert",
@@ -367,6 +423,7 @@
     "group/field",
     "group/step",
     "group/switch",
+    "group/timeline",
     "h-1.5",
     "h-10",
     "h-11",
@@ -375,6 +432,7 @@
     "h-6",
     "h-7",
     "h-8",
+    "h-[calc(4.75rem+env(safe-area-inset-bottom))]",
     "h-fit",
     "has-[>svg]:gap-x-3",
     "has-[>svg]:grid-cols-[auto_1fr]",
@@ -383,10 +441,13 @@
     "has-data-[slot=card-footer]:pb-0",
     "hidden",
     "hover:bg-[color-mix(in_oklab,var(--destructive),transparent_80%)]",
+    "hover:bg-[color-mix(in_oklab,var(--foreground),transparent_96%)]",
     "hover:bg-accent",
     "hover:bg-destructive-hover",
     "hover:bg-primary-hover",
     "hover:border-destructive-hover",
+    "hover:decoration-solid",
+    "hover:text-foreground",
     "hover:underline",
     "inline",
     "inline-block",
@@ -400,8 +461,12 @@
     "justify-between",
     "justify-center",
     "justify-end",
+    "justify-self-center",
     "justify-self-end",
     "justify-start",
+    "last:before:hidden",
+    "last:pb-0",
+    "leading-5",
     "leading-none",
     "leading-relaxed",
     "leading-snug",
@@ -416,8 +481,32 @@
     "max-w-[300px]",
     "max-w-[420px]",
     "max-w-[680px]",
+    "max-w-full",
     "max-w-md",
     "max-w-prose",
+    "max-w-sm",
+    "mb-1",
+    "md:after:bottom-1/4",
+    "md:after:h-auto",
+    "md:after:inset-x-auto",
+    "md:after:start-0.5",
+    "md:after:top-1/4",
+    "md:after:w-0.5",
+    "md:auto-cols-auto",
+    "md:data-[placement=app]:bottom-auto",
+    "md:data-[placement=app]:inset-x-auto",
+    "md:data-[placement=app]:self-start",
+    "md:data-[placement=app]:sticky",
+    "md:data-[placement=app]:top-4",
+    "md:data-[placement=app]:w-56",
+    "md:flex-row",
+    "md:gap-2.5",
+    "md:grid-flow-row",
+    "md:hidden",
+    "md:justify-start",
+    "md:ms-auto",
+    "md:px-3",
+    "md:static",
     "md:text-sm",
     "min-h-11",
     "min-h-6",
@@ -427,7 +516,9 @@
     "ms-1",
     "ms-auto",
     "mt-0.5",
+    "mt-1.5",
     "mx-auto",
+    "no-underline",
     "opacity-0",
     "opacity-60",
     "open:grid",
@@ -438,12 +529,16 @@
     "outline-none",
     "overflow-auto",
     "overflow-hidden",
+    "overflow-visible",
+    "overflow-x-auto",
     "p-0",
+    "p-1.5",
     "p-2",
     "p-4",
     "p-5",
     "p-6",
     "pb-1.5",
+    "pb-4",
     "pe-8",
     "peer",
     "peer-checked:bg-primary",
@@ -462,12 +557,14 @@
     "pt-3",
     "px-(--card-spacing)",
     "px-1",
+    "px-2",
     "px-2.5",
     "px-3",
     "px-4",
     "px-5",
     "py-(--card-spacing)",
     "py-2",
+    "py-2.5",
     "py-3",
     "py-3.5",
     "py-4",
@@ -518,13 +615,17 @@
     "static",
     "sticky",
     "table",
+    "table-caption",
+    "table-cell",
     "table-fixed",
+    "table-row",
     "tabular-nums",
     "text-2xl",
     "text-3xl",
     "text-[0.6875rem]",
     "text-[0.8125rem]",
     "text-[0.9375rem]",
+    "text-balance",
     "text-base",
     "text-brand-text",
     "text-card-foreground",
@@ -545,6 +646,7 @@
     "text-success",
     "text-warning",
     "text-xs",
+    "top-0.5",
     "top-1/2",
     "top-3",
     "tracking-[0.14em]",
@@ -554,6 +656,7 @@
     "transition-[background-color,border-color,box-shadow]",
     "transition-[background-color,border-color,color,box-shadow,scale]",
     "transition-[background-color,border-color,color,box-shadow]",
+    "transition-[background-color,color,box-shadow]",
     "transition-[border-color,box-shadow]",
     "transition-[opacity,translate,display,overlay]",
     "transition-[translate,background-color]",
@@ -561,6 +664,7 @@
     "transition-discrete",
     "transition-transform",
     "translate-y-2",
+    "truncate",
     "underline",
     "underline-offset-3",
     "underline-offset-4",
@@ -618,6 +722,12 @@
     "dialog-header",
     "dialog-title",
     "dialog-trigger",
+    "empty",
+    "empty-content",
+    "empty-description",
+    "empty-header",
+    "empty-icon",
+    "empty-title",
     "fact-item",
     "fact-list",
     "field",
@@ -630,6 +740,12 @@
     "label",
     "mark",
     "meter",
+    "nav",
+    "nav-badge",
+    "nav-inset",
+    "nav-item",
+    "nav-link",
+    "nav-list",
     "outcome",
     "outcome-description",
     "outcome-icon",
@@ -640,7 +756,14 @@
     "setting-row",
     "short-id",
     "skeleton",
+    "sparkline",
+    "sparkline-line",
     "spinner",
+    "stat",
+    "stat-change",
+    "stat-group",
+    "stat-label",
+    "stat-value",
     "status-indicator",
     "step",
     "step-marker",
@@ -648,7 +771,24 @@
     "switch",
     "switch-input",
     "switch-thumb",
-    "switch-track"
+    "switch-track",
+    "table",
+    "table-body",
+    "table-caption",
+    "table-cell",
+    "table-container",
+    "table-footer",
+    "table-head",
+    "table-header",
+    "table-row",
+    "table-sort",
+    "timeline",
+    "timeline-detail",
+    "timeline-item",
+    "timeline-marker",
+    "timeline-status",
+    "timeline-time",
+    "timeline-title"
   ],
   "recipes": [
     "components-alert--variants",
@@ -666,6 +806,7 @@
     "components-collapsible--open",
     "components-dialog--confirm",
     "components-dialog--open",
+    "components-empty--nothing-waiting",
     "components-form-and-primitives--field-states",
     "components-form-and-primitives--input-with-label",
     "components-form-and-primitives--primitives",
@@ -674,6 +815,8 @@
     "components-switch--labelled",
     "components-switch--right-to-left",
     "components-switch--states",
+    "components-table--campaigns",
+    "components-table--wide",
     "document",
     "foundations-colors--glass",
     "foundations-colors--roles",
@@ -707,6 +850,11 @@
     "tankster-building-blocks--settings",
     "tankster-building-blocks--status",
     "tankster-building-blocks--verified-publisher",
+    "tankster-console--activity",
+    "tankster-console--app-shell",
+    "tankster-console--money-strip",
+    "tankster-console--navigation",
+    "tankster-console--trend",
     "tankster-outcome--tones",
     "tankster-steps--failed",
     "tankster-steps--pairing"
@@ -1103,6 +1251,41 @@
         }
       }
     },
+    "Empty": {
+      "kind": "component",
+      "props": {}
+    },
+    "EmptyContent": {
+      "kind": "component",
+      "props": {}
+    },
+    "EmptyDescription": {
+      "kind": "component",
+      "props": {}
+    },
+    "EmptyHeader": {
+      "kind": "component",
+      "props": {}
+    },
+    "EmptyMedia": {
+      "kind": "component",
+      "props": {
+        "variant": {
+          "optional": true,
+          "values": [
+            "default",
+            "icon"
+          ]
+        }
+      }
+    },
+    "emptyMediaVariants": {
+      "kind": "function"
+    },
+    "EmptyTitle": {
+      "kind": "component",
+      "props": {}
+    },
     "FactItem": {
       "kind": "component",
       "props": {
@@ -1209,6 +1392,47 @@
           ]
         }
       }
+    },
+    "Nav": {
+      "kind": "component",
+      "props": {
+        "placement": {
+          "optional": true,
+          "values": [
+            "app",
+            "inline"
+          ]
+        }
+      }
+    },
+    "NavInset": {
+      "kind": "component",
+      "props": {}
+    },
+    "NavItem": {
+      "kind": "component",
+      "props": {}
+    },
+    "NavLink": {
+      "kind": "component",
+      "props": {
+        "badge": {
+          "optional": true
+        },
+        "badgeLabel": {
+          "optional": true
+        },
+        "current": {
+          "optional": true
+        },
+        "icon": {
+          "optional": true
+        }
+      }
+    },
+    "NavList": {
+      "kind": "component",
+      "props": {}
     },
     "Outcome": {
       "kind": "component",
@@ -1324,7 +1548,73 @@
       "kind": "component",
       "props": {}
     },
+    "Sparkline": {
+      "kind": "component",
+      "props": {
+        "label": {
+          "optional": false
+        },
+        "tone": {
+          "optional": true,
+          "values": [
+            "destructive",
+            "primary",
+            "success",
+            "warning"
+          ]
+        },
+        "values": {
+          "optional": false
+        }
+      }
+    },
+    "sparklinePoints": {
+      "kind": "function"
+    },
     "Spinner": {
+      "kind": "component",
+      "props": {}
+    },
+    "Stat": {
+      "kind": "component",
+      "props": {
+        "change": {
+          "optional": true
+        },
+        "downLabel": {
+          "optional": true
+        },
+        "flatLabel": {
+          "optional": true
+        },
+        "label": {
+          "optional": false
+        },
+        "tone": {
+          "optional": true,
+          "values": [
+            "negative",
+            "neutral",
+            "positive"
+          ]
+        },
+        "trend": {
+          "optional": true,
+          "values": [
+            "down",
+            "flat",
+            "up"
+          ]
+        },
+        "upLabel": {
+          "optional": true
+        },
+        "value": {
+          "optional": false
+        }
+      }
+    },
+    "StatGroup": {
       "kind": "component",
       "props": {}
     },
@@ -1388,6 +1678,88 @@
             "default",
             "sm"
           ]
+        }
+      }
+    },
+    "Table": {
+      "kind": "component",
+      "props": {
+        "label": {
+          "optional": false
+        }
+      }
+    },
+    "TableBody": {
+      "kind": "component",
+      "props": {}
+    },
+    "TableCaption": {
+      "kind": "component",
+      "props": {}
+    },
+    "TableCell": {
+      "kind": "component",
+      "props": {}
+    },
+    "TableFooter": {
+      "kind": "component",
+      "props": {}
+    },
+    "TableHead": {
+      "kind": "component",
+      "props": {
+        "sort": {
+          "optional": true,
+          "values": [
+            "ascending",
+            "descending",
+            "none"
+          ]
+        },
+        "sortHref": {
+          "optional": true
+        }
+      }
+    },
+    "TableHeader": {
+      "kind": "component",
+      "props": {}
+    },
+    "TableRow": {
+      "kind": "component",
+      "props": {}
+    },
+    "Timeline": {
+      "kind": "component",
+      "props": {}
+    },
+    "TimelineItem": {
+      "kind": "component",
+      "props": {
+        "dateTime": {
+          "optional": false
+        },
+        "status": {
+          "optional": true
+        },
+        "time": {
+          "optional": false
+        },
+        "title": {
+          "optional": false
+        },
+        "tone": {
+          "optional": true,
+          "values": [
+            "danger",
+            "live",
+            "neutral",
+            "success",
+            "warning"
+          ]
+        },
+        "toneLabel": {
+          "optional": true
         }
       }
     }

@@ -413,6 +413,21 @@ export const FAMILIES = [
     rules: ["Name it with a `<label>` like any input. It submits with its form and works without JavaScript. For a labelled row with a description, use `SettingRow`."],
   },
   {
+    name: "Table", src: "ui/table.tsx", parts: ["Table", "TableHeader", "TableBody", "TableFooter", "TableHead", "TableRow", "TableCell", "TableCaption"], group: "Components", height: 420,
+    stories: [{ file: "ui/table.stories.tsx", name: "Campaigns" }, { file: "ui/table.stories.tsx", name: "Wide" }],
+    summary: "Rows of records (a queue, campaigns, posts) inside a named region that scrolls sideways from the keyboard.",
+    rules: [
+      "Give it a `label` (it names the scroll region) and a `TableCaption`; headers are `TableHead` with `scope=\"col\"`.",
+      "A sortable column gets `sortHref` and `sort` on its `TableHead`: a link with a direction glyph, and `aria-sort`. The page does the sorting.",
+    ],
+  },
+  {
+    name: "Empty", src: "ui/empty.tsx", parts: ["Empty", "EmptyHeader", "EmptyMedia", "EmptyTitle", "EmptyDescription", "EmptyContent", "emptyMediaVariants"], group: "Components", height: 360,
+    stories: [{ file: "ui/empty.stories.tsx", name: "NothingWaiting" }],
+    summary: "An empty list or screen: what is missing, why, and the one thing to do next.",
+    rules: ["The title says the state in words; the icon is decoration. Offer at most one action."],
+  },
+  {
     name: "AmbientBackdrop", src: "tankster/ambient-backdrop.tsx", parts: ["AmbientBackdrop"], group: "Tankster", height: 260,
     stories: [],
     custom: "AmbientBackdrop",
@@ -495,6 +510,40 @@ export const FAMILIES = [
     name: "Collapsible", src: "ui/collapsible.tsx", parts: ["Collapsible", "CollapsibleTrigger", "CollapsibleContent"], group: "Components", height: 260,
     stories: [{ file: "ui/collapsible.stories.tsx", name: "Default" }, { file: "ui/collapsible.stories.tsx", name: "Open" }],
     summary: "Content that opens and closes, on the native `<details>` and `<summary>`: it works without JavaScript.",
+  },
+  {
+    name: "Stat", src: "tankster/stat.tsx", parts: ["StatGroup", "Stat"], group: "Tankster", height: 260,
+    stories: [{ file: "tankster/console.stories.tsx", name: "MoneyStrip" }],
+    summary: "Headline numbers (the money strip): each a label, a value that rises in, and a change said in words.",
+    rules: [
+      "Every `Stat` sits in a `StatGroup` (a description list).",
+      "`trend` is the direction, `tone` whether it is good: a cost going up is `negative`. The words say both; the colour only adds.",
+      "Give the value a new `key` when the number changes, so a live page replays its rise.",
+    ],
+  },
+  {
+    name: "Timeline", src: "tankster/timeline.tsx", parts: ["Timeline", "TimelineItem"], group: "Tankster", height: 420,
+    stories: [{ file: "tankster/console.stories.tsx", name: "Activity" }],
+    summary: "What happened, newest first: a time, a status in words, a title and detail.",
+    rules: [
+      "Pass `dateTime` (ISO 8601) with every `time`.",
+      "A toned entry needs a `status` in words (a bare number is no state word), shown and read; a neutral one may leave it out or give a number. With no status, or one that is not words (blank, or only digits), a toned entry shows its tone's word (`toneLabel`) instead.",
+    ],
+  },
+  {
+    name: "Sparkline", src: "tankster/sparkline.tsx", parts: ["Sparkline", "sparklinePoints"], group: "Tankster", height: 240,
+    stories: [{ file: "tankster/console.stories.tsx", name: "Trend" }],
+    summary: "A small trend line, drawn on the server from SVG attributes; it draws in once.",
+    rules: ["`label` says in words what the line shows, with the numbers that matter. Exact figures go in a `Table`."],
+  },
+  {
+    name: "Nav", src: "tankster/nav.tsx", parts: ["Nav", "NavList", "NavItem", "NavLink", "NavInset"], group: "Tankster", height: 260,
+    stories: [{ file: "tankster/console.stories.tsx", name: "Navigation" }],
+    summary: "An app's main navigation: bottom tabs on a phone, a rail from `md` up.",
+    rules: [
+      "`placement=\"app\"` fixes it to the bottom on a phone (clear of the home indicator) and makes it a sticky rail on wider screens; end the page's content with a `NavInset` so nothing sits under the bar.",
+      "The current page's link is `current` (it gets `aria-current=\"page\"` and an indicator). A `badge` is read with `badgeLabel`.",
+    ],
   },
 ]
 

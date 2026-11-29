@@ -50,6 +50,36 @@ describe("tankster.css", () => {
     expect(css).toMatch(/\[data-slot=switch-input\]:focus-visible~\[data-slot=switch-track\]\{outline/)
   })
 
+  test("the current nav link keeps an outward focus outline under forced colours", () => {
+    // Only inside the forced-colours block: elsewhere the focus ring is a box shadow. The minifier
+    // may reorder declarations and lowercase colours, so each rule is read whole.
+    const start = css.indexOf("@media (forced-colors:active){[data-slot=button]")
+    expect(start, "the forced-colours block").toBeGreaterThan(-1)
+    // That block alone, to its matching brace: no rule after it may satisfy the checks.
+    let depth = 0
+    let end = start
+    for (let i = css.indexOf("{", start); i < css.length; i++) {
+      if (css[i] === "{") depth++
+      else if (css[i] === "}" && --depth === 0) {
+        end = i + 1
+        break
+      }
+    }
+    const forced = css.slice(start, end)
+    const rule = (selector: string) => {
+      const at = forced.indexOf(`${selector}{`)
+      return at < 0 ? "" : forced.slice(at + selector.length + 1, forced.indexOf("}", at)).toLowerCase()
+    }
+    expect(rule("[data-slot=nav-link][aria-current=page]"), "the inset current-page outline").toMatch(/outline-offset:-2px/)
+    const focused = rule("[data-slot=nav-link][aria-current=page]:focus-visible")
+    expect(focused, "a focus outline for the current link").toMatch(/outline:2px solid highlight/)
+    expect(focused).toMatch(/outline-offset:2px/)
+    // And nowhere outside that block.
+    const outside = css.slice(0, start) + css.slice(end)
+    expect(outside).not.toContain("[data-slot=nav-link][aria-current=page]:focus-visible")
+  })
+
+
   test("loads nothing from anywhere: no @import, no remote url()", () => {
     expect(css).not.toMatch(/@import/)
     for (const m of css.matchAll(/url\(([^)]*)\)/g)) expect(m[1], m[0]).not.toMatch(/^["']?(https?:)?\/\//)
