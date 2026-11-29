@@ -266,6 +266,18 @@ describe("server rendering", () => {
       )
     expect(shown(neutral("Noted"))).toEqual(["Noted"])
     expect(neutral()).not.toContain('data-slot="timeline-status"')
+    // A neutral entry has no state, so a toneLabel alone shows nothing.
+    const labelled = renderToString(
+      <Timeline>
+        <TimelineItem toneLabel="Blocked" time="17:00" dateTime="2026-11-26T17:00:00Z" title="A clip" />
+      </Timeline>,
+    )
+    expect(labelled).not.toContain('data-slot="timeline-status"')
+    // Not a number to show (NaN, Infinity) is no status; an untyped toneLabel that is not text is no label.
+    expect(shown(item(Number.NaN))).toEqual(["Failed"])
+    expect(shown(item(Number.POSITIVE_INFINITY))).toEqual(["Failed"])
+    // @ts-expect-error a caller without types may pass a toneLabel that is not text
+    expect(shown(item(undefined, 5))).toEqual(["Failed"])
   })
 
   test("a nav badge appears only when it has something to show", () => {
@@ -280,6 +292,7 @@ describe("server rendering", () => {
     }
     expect(link(0)).toMatch(/data-slot="nav-badge"[^>]*>0</)
     expect(link("3")).toMatch(/data-slot="nav-badge"[^>]*>3</)
+    expect(link(Number.NaN)).not.toContain('data-slot="nav-badge"')
   })
 
   test("a sparkline is a named image drawn from attributes alone", () => {

@@ -525,7 +525,10 @@ export const FAMILIES = [
     name: "Timeline", src: "tankster/timeline.tsx", parts: ["Timeline", "TimelineItem"], group: "Tankster", height: 420,
     stories: [{ file: "tankster/console.stories.tsx", name: "Activity" }],
     summary: "What happened, newest first: a time, a status in words, a title and detail.",
-    rules: ["Pass `dateTime` (ISO 8601) with every `time`, and a `status` word wherever the tone means something."],
+    rules: [
+      "Pass `dateTime` (ISO 8601) with every `time`.",
+      "A toned entry needs a `status`, its state in a word or two, shown and read; a neutral one may leave it out. With no status, or a blank one, a toned entry shows its tone's word (`toneLabel`) instead.",
+    ],
   },
   {
     name: "Sparkline", src: "tankster/sparkline.tsx", parts: ["Sparkline", "sparklinePoints"], group: "Tankster", height: 240,

@@ -32,7 +32,7 @@ function TimelineItem({
   children,
   ...props
 }: Omit<React.ComponentProps<"li">, "title"> & {
-  /** Shown if a toned entry arrives without a status (a caller without types). Defaults by tone. */
+  /** Shown in place of a toned entry's status when it has none, or a blank one. Defaults by tone. */
   toneLabel?: string
   /** As people read it ("18:04", "Yesterday"). */
   time: React.ReactNode
@@ -45,11 +45,17 @@ function TimelineItem({
         /** The outcome in a word or two ("Joined", "Refused", "Waiting for you"), shown before the title. Needed with any other tone. */
         status?: string | number
       }
-    | { tone: keyof typeof TONE_WORD; status: string | number }
+    | {
+        tone: keyof typeof TONE_WORD
+        /** The outcome in a word or two ("Joined", "Refused", "Waiting for you"), shown before the title. */
+        status: string | number
+      }
   )) {
-  // One visible word says the state, and it is read too. A toned entry with no status (only a
-  // caller without types can do that) shows its tone's word instead of resting on colour.
-  const fallback = tone === "neutral" ? undefined : toneLabel?.trim() || TONE_WORD[tone]
+  // One visible word says the state, and it is read too. A toned entry with no status, or a blank
+  // one, shows its tone's word instead of resting on colour. A label that is not text (from a
+  // caller without types) is no label.
+  const label = typeof toneLabel === "string" ? toneLabel.trim() : ""
+  const fallback = tone === "neutral" ? undefined : label || TONE_WORD[tone]
   const word = hasText(status) ? status : fallback
   return (
     <li
