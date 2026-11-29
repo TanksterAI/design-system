@@ -47,8 +47,8 @@ function TimelineItem({
       }
     | {
         tone: keyof typeof TONE_WORD
-        /** The outcome in a word or two ("Joined", "Refused", "Waiting for you"), shown before the title. */
-        status: string | number
+        /** The outcome in words ("Joined", "Refused", "Waiting for you"), shown before the title. A number alone is no state word. */
+        status: string
       }
   )) {
   // One visible word says the state, and it is read too. A toned entry with no status, or a blank
@@ -56,7 +56,9 @@ function TimelineItem({
   // caller without types) is no label.
   const label = typeof toneLabel === "string" ? toneLabel.trim() : ""
   const fallback = tone === "neutral" ? undefined : label || TONE_WORD[tone]
-  const word = hasText(status) ? status : fallback
+  // A toned entry's status must be words: a bare number ("0") says nothing about the state.
+  const said = tone === "neutral" ? hasText(status) : typeof status === "string" && hasText(status)
+  const word = said ? status : fallback
   return (
     <li
       data-slot="timeline-item"

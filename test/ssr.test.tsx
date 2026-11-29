@@ -251,20 +251,23 @@ describe("server rendering", () => {
     const shown = (out: string) => [...out.matchAll(/data-slot="timeline-status"[^>]*>([^<]*)</g)].map((m) => m[1])
     // Its status, a 0 included, is the one word: shown, so read too, and never a second word beside it.
     expect(shown(item("Refused"))).toEqual(["Refused"])
-    expect(shown(item(0))).toEqual(["0"])
+    // A number is not a state word: a toned entry shows its tone's word in its place.
+    expect(shown(item(0))).toEqual(["Failed"])
+    expect(shown(item(3))).toEqual(["Failed"])
     expect(item("Refused")).not.toContain("sr-only")
     // No status (only a caller without types can do that): the tone's word is shown in its place.
     for (const status of [undefined, "", "   "]) expect(shown(item(status)), JSON.stringify(status)).toEqual(["Failed"])
     expect(shown(item(undefined, "Blocked"))).toEqual(["Blocked"])
     expect(shown(item(undefined, "  "))).toEqual(["Failed"]) // a blank label is no label
     // A neutral entry may have no status, and then shows none.
-    const neutral = (status?: string) =>
+    const neutral = (status?: string | number) =>
       renderToString(
         <Timeline>
           <TimelineItem status={status} time="17:00" dateTime="2026-11-26T17:00:00Z" title="A clip" />
         </Timeline>,
       )
     expect(shown(neutral("Noted"))).toEqual(["Noted"])
+    expect(shown(neutral(0))).toEqual(["0"]) // a neutral entry may show a number
     expect(neutral()).not.toContain('data-slot="timeline-status"')
     // A neutral entry has no state, so a toneLabel alone shows nothing.
     const labelled = renderToString(
