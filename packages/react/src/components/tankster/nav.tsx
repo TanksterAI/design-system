@@ -1,6 +1,6 @@
 import * as React from "react"
 
-import { cn, rendersSomething } from "../../lib/utils.ts"
+import { cn, hasText } from "../../lib/utils.ts"
 
 /**
  * An app's main navigation: tabs along the bottom of a phone, a rail down the side from `md` up.
@@ -62,7 +62,8 @@ function NavLink({
 }: React.ComponentProps<"a"> & {
   current?: boolean
   icon?: React.ReactNode
-  badge?: React.ReactNode
+  /** A count or a short word; nothing is drawn when it is blank. */
+  badge?: string | number
   /** What the badge counts ("waiting"), read after it: the product's words. */
   badgeLabel?: string
 }) {
@@ -87,7 +88,7 @@ function NavLink({
     >
       {icon ? <span aria-hidden="true" className="inline-flex">{icon}</span> : null}
       <span className="max-w-full truncate">{children}</span>
-      {rendersSomething(badge) ? (
+      {hasText(badge) ? (
         <span
           data-slot="nav-badge"
           className="absolute end-1 top-0.5 inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[0.6875rem] leading-5 font-semibold text-primary-foreground tabular-nums md:static md:ms-auto"

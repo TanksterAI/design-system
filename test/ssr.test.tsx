@@ -8,7 +8,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 
 import { composeStories } from "@storybook/react"
-import { createElement, type ComponentType, type ReactNode } from "react"
+import { createElement, type ComponentType } from "react"
 import { renderToString } from "react-dom/server"
 import { describe, expect, test } from "vitest"
 
@@ -168,7 +168,7 @@ const EVERY_COMPONENT = (
           <TimelineItem tone="success" status="Joined" time="18:04" dateTime="2026-11-26T18:04:00Z" title="Vyro campaign">
             Inside the standing grant.
           </TimelineItem>
-          <TimelineItem tone="danger" time="17:00" dateTime="2026-11-26T17:00:00Z" title="A clip with unshielded music" />
+          <TimelineItem tone="danger" status="Refused" time="17:00" dateTime="2026-11-26T17:00:00Z" title="A clip with unshielded music" />
         </Timeline>
         <Sparkline values={[1, 3, 2, 5]} label="Views a day: 1 rising to 5" />
         <Nav aria-label="Main" placement="app">
@@ -237,55 +237,49 @@ describe("server rendering", () => {
     expect(html).toMatch(/<ol data-slot="timeline" role="list"/)
     expect(html).toMatch(/<time data-slot="timeline-time" datetime="2026-11-26T18:04:00Z"/i)
     expect(html).toMatch(/data-slot="timeline-status"[^>]*>Joined</)
-    // A toned entry with no status word still says its state.
-    expect(html).toContain('<span class="sr-only">Failed: </span>A clip with unshielded music')
+    expect(html).toMatch(/data-slot="timeline-status"[^>]*>Refused</)
   })
 
-  test("a toned entry says its state in words whatever its status renders", () => {
-    const item = (status: ReactNode) =>
+  test("a toned entry shows its state in one word, for everyone", () => {
+    const item = (status: string | number | undefined, toneLabel?: string) =>
       renderToString(
         <Timeline>
-          <TimelineItem tone="danger" status={status} time="17:00" dateTime="2026-11-26T17:00:00Z" title="A clip" />
+          {/* @ts-expect-error a toned entry needs a status; a caller without types may still leave it out */}
+          <TimelineItem tone="danger" status={status} toneLabel={toneLabel} time="17:00" dateTime="2026-11-26T17:00:00Z" title="A clip" />
         </Timeline>,
       )
-    // Nothing to read: no status span, and the state is spoken instead of left to colour.
-    for (const status of ["", "   ", false, true, null, undefined, [], [null, false], <>{false}</>, <>{"  "}{null}</>]) {
-      const out = item(status)
-      expect(out, JSON.stringify(status)).toContain('<span class="sr-only">Failed: </span>A clip')
-      expect(out, JSON.stringify(status)).not.toContain('data-slot="timeline-status"')
-    }
-    // Text to read, a 0 included: shown, and the state word is still read before the title.
-    for (const [status, text] of [["Refused", "Refused"], [0, "0"], [<>{0}</>, "0"], [<>{"Late"}</>, "Late"]] as const) {
-      const out = item(status)
-      expect(out).toMatch(new RegExp(`data-slot="timeline-status"[^>]*>${text}<`))
-      expect(out).toContain('<span class="sr-only">Failed: </span>A clip')
-    }
-    // A component that renders nothing cannot be seen into from here, so the word never depends on it.
-    const Nothing = () => null
-    expect(item(<Nothing />)).toContain('<span class="sr-only">Failed: </span>A clip')
-    // Exactly once, and a neutral entry has no state to say.
-    expect(item("Refused").match(/sr-only/g)).toHaveLength(1)
-    const neutral = renderToString(
-      <Timeline>
-        <TimelineItem status="Noted" time="17:00" dateTime="2026-11-26T17:00:00Z" title="A clip" />
-      </Timeline>,
-    )
-    expect(neutral).not.toContain("sr-only")
+    const shown = (out: string) => [...out.matchAll(/data-slot="timeline-status"[^>]*>([^<]*)</g)].map((m) => m[1])
+    // Its status, a 0 included, is the one word: shown, so read too, and never a second word beside it.
+    expect(shown(item("Refused"))).toEqual(["Refused"])
+    expect(shown(item(0))).toEqual(["0"])
+    expect(item("Refused")).not.toContain("sr-only")
+    // No status (only a caller without types can do that): the tone's word is shown in its place.
+    for (const status of [undefined, "", "   "]) expect(shown(item(status)), JSON.stringify(status)).toEqual(["Failed"])
+    expect(shown(item(undefined, "Blocked"))).toEqual(["Blocked"])
+    expect(shown(item(undefined, "  "))).toEqual(["Failed"]) // a blank label is no label
+    // A neutral entry may have no status, and then shows none.
+    const neutral = (status?: string) =>
+      renderToString(
+        <Timeline>
+          <TimelineItem status={status} time="17:00" dateTime="2026-11-26T17:00:00Z" title="A clip" />
+        </Timeline>,
+      )
+    expect(shown(neutral("Noted"))).toEqual(["Noted"])
+    expect(neutral()).not.toContain('data-slot="timeline-status"')
   })
 
   test("a nav badge appears only when it has something to show", () => {
-    const link = (badge: ReactNode) =>
+    const link = (badge: string | number | undefined) =>
       renderToString(
         <NavLink href="/" badge={badge}>
           Home
         </NavLink>,
       )
-    for (const badge of ["", " ", false, true, null, undefined, [], <>{false}</>]) {
+    for (const badge of ["", " ", undefined]) {
       expect(link(badge), JSON.stringify(badge)).not.toContain('data-slot="nav-badge"')
     }
     expect(link(0)).toMatch(/data-slot="nav-badge"[^>]*>0</)
     expect(link("3")).toMatch(/data-slot="nav-badge"[^>]*>3</)
-    expect(link(<>{"3"}</>)).toMatch(/data-slot="nav-badge"[^>]*>3</)
   })
 
   test("a sparkline is a named image drawn from attributes alone", () => {

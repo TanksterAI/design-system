@@ -1,12 +1,12 @@
 import * as React from "react"
 
-import { cn, rendersSomething } from "../../lib/utils.ts"
+import { cn, hasText } from "../../lib/utils.ts"
 
 /**
  * What happened, newest first (a factory's audit: a campaign joined, a clip refused, a channel
- * proposed). Each entry has a time, a title, optional detail, a `status` shown in words and a tone,
- * whose meaning is always read out too (`toneLabel`), so it is never only coloured. Keeps role="list",
- * which list-none would take away in Safari.
+ * proposed). Each entry has a time, a title, optional detail and a tone. A toned entry shows its state
+ * in a word (`status`), so it is never only coloured, for anyone. Keeps role="list", which list-none
+ * would take away in Safari.
  */
 function Timeline({ className, ...props }: React.ComponentProps<"ol">) {
   return (
@@ -19,7 +19,7 @@ function Timeline({ className, ...props }: React.ComponentProps<"ol">) {
   )
 }
 
-const TONE_WORD = { success: "Done:", warning: "Needs attention:", danger: "Failed:", live: "Running:", neutral: "" } as const
+const TONE_WORD = { success: "Done", warning: "Needs attention", danger: "Failed", live: "Running" } as const
 
 function TimelineItem({
   className,
@@ -32,23 +32,25 @@ function TimelineItem({
   children,
   ...props
 }: Omit<React.ComponentProps<"li">, "title"> & {
-  tone?: "neutral" | "success" | "warning" | "danger" | "live"
-  /**
-   * The outcome in a word or two ("Joined", "Refused", "Waiting for you"), shown before the title.
-   * The state is said in words whatever it renders: a toned entry always reads `toneLabel` first.
-   */
-  status?: React.ReactNode
-  /** Read before the title of every toned entry, so its state never rests on colour. Defaults by tone. */
+  /** Shown if a toned entry arrives without a status (a caller without types). Defaults by tone. */
   toneLabel?: string
   /** As people read it ("18:04", "Yesterday"). */
   time: React.ReactNode
   /** Machine-readable, for the `<time>` element (ISO 8601). */
   dateTime: string
   title: React.ReactNode
-}) {
-  // A status that puts nothing on the page draws no empty span. The state word does not depend on
-  // it: a component passed as `status` may render nothing, and that cannot be seen from here.
-  const shown = rendersSomething(status)
+} & (
+    | {
+        tone?: "neutral"
+        /** The outcome in a word or two ("Joined", "Refused", "Waiting for you"), shown before the title. Needed with any other tone. */
+        status?: string | number
+      }
+    | { tone: keyof typeof TONE_WORD; status: string | number }
+  )) {
+  // One visible word says the state, and it is read too. A toned entry with no status (only a
+  // caller without types can do that) shows its tone's word instead of resting on colour.
+  const fallback = tone === "neutral" ? undefined : toneLabel?.trim() || TONE_WORD[tone]
+  const word = hasText(status) ? status : fallback
   return (
     <li
       data-slot="timeline-item"
@@ -75,7 +77,7 @@ function TimelineItem({
           <time data-slot="timeline-time" dateTime={dateTime} className="tabular-nums">
             {time}
           </time>
-          {shown ? (
+          {word !== undefined ? (
             <span
               data-slot="timeline-status"
               className={cn(
@@ -83,12 +85,11 @@ function TimelineItem({
                 "group-data-[tone=success]/timeline:text-success group-data-[tone=warning]/timeline:text-warning group-data-[tone=danger]/timeline:text-destructive group-data-[tone=live]/timeline:text-signal",
               )}
             >
-              {status}
+              {word}
             </span>
           ) : null}
         </p>
         <p data-slot="timeline-title" className="m-0 text-sm font-medium [overflow-wrap:anywhere]">
-          {tone !== "neutral" ? <span className="sr-only">{`${toneLabel ?? TONE_WORD[tone]} `}</span> : null}
           {title}
         </p>
         {children ? (
