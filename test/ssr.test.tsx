@@ -249,11 +249,23 @@ describe("server rendering", () => {
         </Timeline>,
       )
     const shown = (out: string) => [...out.matchAll(/data-slot="timeline-status"[^>]*>([^<]*)</g)].map((m) => m[1])
-    // Its status, a 0 included, is the one word: shown, so read too, and never a second word beside it.
+    // Its status is the one word: shown, so read too, and never a second word beside it.
     expect(shown(item("Refused"))).toEqual(["Refused"])
     // A number is not a state word: a toned entry shows its tone's word in its place.
     expect(shown(item(0))).toEqual(["Failed"])
     expect(shown(item(3))).toEqual(["Failed"])
+    expect(shown(item("0"))).toEqual(["Failed"]) // digits in a string are no word either
+    expect(shown(item("3 waiting"))).toEqual(["3 waiting"])
+    // Every tone has its own word.
+    for (const [tone, word] of [["success", "Done"], ["warning", "Needs attention"], ["danger", "Failed"], ["live", "Running"]] as const) {
+      const out = renderToString(
+        <Timeline>
+          {/* @ts-expect-error a toned entry needs a status; a caller without types may still leave it out */}
+          <TimelineItem tone={tone} time="17:00" dateTime="2026-11-26T17:00:00Z" title="A clip" />
+        </Timeline>,
+      )
+      expect(shown(out), tone).toEqual([word])
+    }
     expect(item("Refused")).not.toContain("sr-only")
     // No status (only a caller without types can do that): the tone's word is shown in its place.
     for (const status of [undefined, "", "   "]) expect(shown(item(status)), JSON.stringify(status)).toEqual(["Failed"])
@@ -281,6 +293,63 @@ describe("server rendering", () => {
     expect(shown(item(Number.POSITIVE_INFINITY))).toEqual(["Failed"])
     // @ts-expect-error a caller without types may pass a toneLabel that is not text
     expect(shown(item(undefined, 5))).toEqual(["Failed"])
+  })
+
+  test("the console's components take no style prop: products render under a nonce-only CSP", () => {
+    // Checked by the type checker; never rendered.
+    const typed = () => (
+      <>
+        {/* @ts-expect-error no style prop */}
+        <StatGroup style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <Table label="t" style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <TableHeader style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <TableBody style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <TableFooter style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <TableRow style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <TableCell style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <TableCaption style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <Empty style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <EmptyHeader style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <EmptyMedia style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <EmptyTitle style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <EmptyDescription style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <EmptyContent style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <Timeline style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <Nav style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <NavList style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <NavItem style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <NavInset style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <Stat label="Views" value="3" style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <TableHead style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <NavLink href="/" style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <Sparkline values={[1]} label="x" style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <TimelineItem status="Noted" time="1" dateTime="2026-01-01" title="t" style={{}} />
+      </>
+    )
+    expect(typed).toBeTypeOf("function")
   })
 
   test("a nav badge appears only when it has something to show", () => {

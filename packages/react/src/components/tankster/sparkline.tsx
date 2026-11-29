@@ -44,7 +44,7 @@ function Sparkline({
   label,
   tone = "primary",
   ...props
-}: Omit<React.ComponentProps<"svg">, "values" | "children"> & {
+}: Omit<React.ComponentProps<"svg">, "values" | "children" | "style"> & {
   values: readonly number[]
   label: string
   tone?: "primary" | "success" | "warning" | "destructive"

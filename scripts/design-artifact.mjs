@@ -527,7 +527,7 @@ export const FAMILIES = [
     summary: "What happened, newest first: a time, a status in words, a title and detail.",
     rules: [
       "Pass `dateTime` (ISO 8601) with every `time`.",
-      "A toned entry needs a `status` in words (a bare number is no state word), shown and read; a neutral one may leave it out or give a number. With no status, or a blank one, a toned entry shows its tone's word (`toneLabel`) instead.",
+      "A toned entry needs a `status` in words (a bare number is no state word), shown and read; a neutral one may leave it out or give a number. With no status, or one that is not words (blank, or only digits), a toned entry shows its tone's word (`toneLabel`) instead.",
     ],
   },
   {

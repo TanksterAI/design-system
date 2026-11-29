@@ -8,7 +8,7 @@ import { cn, hasText } from "../../lib/utils.ts"
  * in a word (`status`), so it is never only coloured, for anyone. Keeps role="list", which list-none
  * would take away in Safari.
  */
-function Timeline({ className, ...props }: React.ComponentProps<"ol">) {
+function Timeline({ className, ...props }: Omit<React.ComponentProps<"ol">, "style">) {
   return (
     <ol
       data-slot="timeline"
@@ -31,8 +31,8 @@ function TimelineItem({
   toneLabel,
   children,
   ...props
-}: Omit<React.ComponentProps<"li">, "title"> & {
-  /** Shown in place of a toned entry's status when it has none, or a blank one. Defaults by tone. */
+}: Omit<React.ComponentProps<"li">, "title" | "style"> & {
+  /** Shown in place of a toned entry's status when it has none, or one that is not words (blank, or a number). Defaults by tone. */
   toneLabel?: string
   /** As people read it ("18:04", "Yesterday"). */
   time: React.ReactNode
@@ -47,7 +47,7 @@ function TimelineItem({
       }
     | {
         tone: keyof typeof TONE_WORD
-        /** The outcome in words ("Joined", "Refused", "Waiting for you"), shown before the title. A number alone is no state word. */
+        /** The outcome in words ("Joined", "Refused", "Waiting for you"), shown before the title. A number alone, or digits alone, is no state word. */
         status: string
       }
   )) {
@@ -57,7 +57,7 @@ function TimelineItem({
   const label = typeof toneLabel === "string" ? toneLabel.trim() : ""
   const fallback = tone === "neutral" ? undefined : label || TONE_WORD[tone]
   // A toned entry's status must be words: a bare number ("0") says nothing about the state.
-  const said = tone === "neutral" ? hasText(status) : typeof status === "string" && hasText(status)
+  const said = tone === "neutral" ? hasText(status) : typeof status === "string" && /\p{L}/u.test(status)
   const word = said ? status : fallback
   return (
     <li

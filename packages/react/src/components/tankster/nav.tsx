@@ -14,7 +14,7 @@ function Nav({
   className,
   placement = "inline",
   ...props
-}: React.ComponentProps<"nav"> & { placement?: "inline" | "app" }) {
+}: Omit<React.ComponentProps<"nav">, "style"> & { placement?: "inline" | "app" }) {
   return (
     <nav
       data-slot="nav"
@@ -30,7 +30,7 @@ function Nav({
   )
 }
 
-function NavList({ className, ...props }: React.ComponentProps<"ul">) {
+function NavList({ className, ...props }: Omit<React.ComponentProps<"ul">, "style">) {
   return (
     <ul
       data-slot="nav-list"
@@ -42,7 +42,7 @@ function NavList({ className, ...props }: React.ComponentProps<"ul">) {
   )
 }
 
-function NavItem({ className, ...props }: React.ComponentProps<"li">) {
+function NavItem({ className, ...props }: Omit<React.ComponentProps<"li">, "style">) {
   return <li data-slot="nav-item" className={cn("min-w-0", className)} {...props} />
 }
 
@@ -59,7 +59,7 @@ function NavLink({
   badgeLabel,
   children,
   ...props
-}: React.ComponentProps<"a"> & {
+}: Omit<React.ComponentProps<"a">, "style"> & {
   current?: boolean
   icon?: React.ReactNode
   /** A count or a short word; nothing is drawn when it is blank. */
@@ -105,7 +105,7 @@ function NavLink({
  * Room for the app bar: put it last in the page's content when the nav is `placement="app"`, so
  * nothing ends up under the bar on a phone. It takes no room from `md` up, where the nav is a rail.
  */
-function NavInset({ className, ...props }: React.ComponentProps<"div">) {
+function NavInset({ className, ...props }: Omit<React.ComponentProps<"div">, "style">) {
   return (
     <div
       data-slot="nav-inset"

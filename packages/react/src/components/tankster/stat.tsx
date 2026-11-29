@@ -8,7 +8,7 @@ import { cn } from "../../lib/utils.ts"
  * list: each `Stat` is a term (its label) and its details (the value, and an optional change). Put
  * every `Stat` inside a `StatGroup`.
  */
-function StatGroup({ className, ...props }: React.ComponentProps<"dl">) {
+function StatGroup({ className, ...props }: Omit<React.ComponentProps<"dl">, "style">) {
   return (
     <dl
       data-slot="stat-group"
@@ -38,7 +38,7 @@ function Stat({
   downLabel = "Down:",
   flatLabel = "No change:",
   ...props
-}: Omit<React.ComponentProps<"div">, "children"> & {
+}: Omit<React.ComponentProps<"div">, "children" | "style"> & {
   label: React.ReactNode
   value: React.ReactNode
   /** The change, in words and numbers ("18% on last month"). */

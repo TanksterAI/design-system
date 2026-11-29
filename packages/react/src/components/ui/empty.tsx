@@ -6,7 +6,7 @@ import { cn } from "../../lib/utils.ts"
  * An empty screen or list: what is missing, why, and the one thing to do next. Follows shadcn/ui's
  * Base UI empty state. The title says the state in words; the icon is decoration (`aria-hidden`).
  */
-function Empty({ className, ...props }: React.ComponentProps<"div">) {
+function Empty({ className, ...props }: Omit<React.ComponentProps<"div">, "style">) {
   return (
     <div
       data-slot="empty"
@@ -19,7 +19,7 @@ function Empty({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
-function EmptyHeader({ className, ...props }: React.ComponentProps<"div">) {
+function EmptyHeader({ className, ...props }: Omit<React.ComponentProps<"div">, "style">) {
   return <div data-slot="empty-header" className={cn("flex max-w-sm flex-col items-center gap-2", className)} {...props} />
 }
 
@@ -37,7 +37,7 @@ function EmptyMedia({
   className,
   variant = "default",
   ...props
-}: React.ComponentProps<"div"> & VariantProps<typeof emptyMediaVariants>) {
+}: Omit<React.ComponentProps<"div">, "style"> & VariantProps<typeof emptyMediaVariants>) {
   return (
     <div
       data-slot="empty-icon"
@@ -49,11 +49,11 @@ function EmptyMedia({
   )
 }
 
-function EmptyTitle({ className, ...props }: React.ComponentProps<"div">) {
+function EmptyTitle({ className, ...props }: Omit<React.ComponentProps<"div">, "style">) {
   return <div data-slot="empty-title" className={cn("text-lg leading-tight font-semibold", className)} {...props} />
 }
 
-function EmptyDescription({ className, ...props }: React.ComponentProps<"p">) {
+function EmptyDescription({ className, ...props }: Omit<React.ComponentProps<"p">, "style">) {
   return (
     <p
       data-slot="empty-description"
@@ -63,7 +63,7 @@ function EmptyDescription({ className, ...props }: React.ComponentProps<"p">) {
   )
 }
 
-function EmptyContent({ className, ...props }: React.ComponentProps<"div">) {
+function EmptyContent({ className, ...props }: Omit<React.ComponentProps<"div">, "style">) {
   return (
     <div
       data-slot="empty-content"
