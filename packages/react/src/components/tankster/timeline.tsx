@@ -32,7 +32,7 @@ function TimelineItem({
   children,
   ...props
 }: Omit<React.ComponentProps<"li">, "title" | "style"> & {
-  /** Shown in place of a toned entry's status when it has none, or one that is not words (blank, or a number). Defaults by tone. */
+  /** Shown in place of a toned entry's status when it has none, or one that is not words (blank, or only digits). Defaults by tone. */
   toneLabel?: string
   /** As people read it ("18:04", "Yesterday"). */
   time: React.ReactNode
@@ -53,11 +53,12 @@ function TimelineItem({
   )) {
   // One visible word says the state, and it is read too. A toned entry with no status, or a blank
   // one, shows its tone's word instead of resting on colour. A label that is not text (from a
-  // caller without types) is no label.
-  const label = typeof toneLabel === "string" ? toneLabel.trim() : ""
+  // caller without types) is no label, and neither is one with no letter in it ("0", "404").
+  const isWords = (value: unknown): value is string => typeof value === "string" && /\p{L}/u.test(value)
+  const label = isWords(toneLabel) ? toneLabel.trim() : ""
   const fallback = tone === "neutral" ? undefined : label || TONE_WORD[tone]
   // A toned entry's status must be words: a bare number ("0") says nothing about the state.
-  const said = tone === "neutral" ? hasText(status) : typeof status === "string" && /\p{L}/u.test(status)
+  const said = tone === "neutral" ? hasText(status) : isWords(status)
   const word = said ? status : fallback
   return (
     <li

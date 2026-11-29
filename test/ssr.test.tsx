@@ -271,6 +271,10 @@ describe("server rendering", () => {
     for (const status of [undefined, "", "   "]) expect(shown(item(status)), JSON.stringify(status)).toEqual(["Failed"])
     expect(shown(item(undefined, "Blocked"))).toEqual(["Blocked"])
     expect(shown(item(undefined, "  "))).toEqual(["Failed"]) // a blank label is no label
+    // A label is words, like a status: digits alone say nothing about the state.
+    expect(shown(item(undefined, "0"))).toEqual(["Failed"])
+    expect(shown(item(undefined, " 404 "))).toEqual(["Failed"])
+    expect(shown(item(undefined, "Blocked by 2"))).toEqual(["Blocked by 2"])
     // A neutral entry may have no status, and then shows none.
     const neutral = (status?: string | number) =>
       renderToString(
