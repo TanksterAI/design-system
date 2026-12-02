@@ -1178,9 +1178,13 @@ function gitSource(/** @type {string | undefined} */ ref) {
 /**
  * Writes every file under <out>/project/, plus <out>/publish.json: the paths to publish, the index
  * keys the page needs (title, namespace, libraries, asset groups) and a digest of each file.
- * @param {{ out: string, ref?: string }} options
+ * @param {{ out: string, ref?: string, storySource?: (file: string) => string | undefined }} options
+ *   `storySource`: a stories file's source in the build (default: the checkout's; tests pass their own).
  */
-export async function writeAll({ out, ref }) {
+export async function writeAll({ out, ref, storySource }) {
+  // Cleared before any check that can throw, so a failed run never leaves the previous build's files
+  // for a sync to publish.
+  rmSync(out, { recursive: true, force: true })
   for (const p of ["packages/tokens/dist/tokens.json", "packages/css/dist/tankster.css", "packages/react/dist/index.js", "api/public-api.json"]) {
     if (!existsSync(path.join(ROOT, p))) throw new Error(`${p} is missing: run npm run build first`)
   }
@@ -1193,7 +1197,7 @@ export async function writeAll({ out, ref }) {
   if (uncovered.length) throw new Error(`exports without a card: ${uncovered.join(", ")} (add them to FAMILIES)`)
   // Computed once: what this build shows, and what it leaves out (printed and recorded in publish.json,
   // so a sync can tell an expected omission from an unexpected one).
-  const { families: shown, omitted } = releasePlan(api)
+  const { families: shown, omitted } = releasePlan(api, storySource)
   const note = omissionNote(omitted)
   if (note) console.warn(note)
 
@@ -1202,7 +1206,6 @@ export async function writeAll({ out, ref }) {
   const project = path.join(out, "project")
   // Entry files go inside the repository, so Vite resolves "react" from its node_modules wherever --out is.
   const tmp = path.join(ROOT, "node_modules/.cache/design-artifact")
-  rmSync(out, { recursive: true, force: true })
   rmSync(tmp, { recursive: true, force: true })
   mkdirSync(tmp, { recursive: true })
   /** @type {Map<string, string>} */

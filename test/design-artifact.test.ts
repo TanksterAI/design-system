@@ -2,14 +2,15 @@
 // shape claude.ai's Design System type reads: every token valid and in one namespace, every role an
 // alias of a primitive in both themes, and a card for every export. The bundles and previews are
 // built by the script itself (npm run design-artifact), which fails on any of the checks it carries.
-import { readFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import os from "node:os"
 import path from "node:path"
 
-import { describe, expect, test } from "vitest"
+import { describe, expect, test, vi } from "vitest"
 
 import ts from "typescript-api"
 
-import { declarations, FAMILIES, familyReadme, omissionNote, releasedFamilies, releasePlan, sourceNotes, tokensJson } from "../scripts/design-artifact.mjs"
+import { declarations, FAMILIES, familyReadme, omissionNote, releasedFamilies, releasePlan, sourceNotes, tokensJson, writeAll } from "../scripts/design-artifact.mjs"
 
 const ROOT = path.resolve(import.meta.dirname, "..")
 const api = JSON.parse(readFileSync(path.join(ROOT, "api/public-api.json"), "utf8"))
@@ -188,4 +189,42 @@ describe("component cards", () => {
     const errors = ts.getPreEmitDiagnostics(program).filter((d) => d.file && path.resolve(d.file.fileName) === file)
     expect(errors.map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n"))).toEqual([])
   })
+})
+
+describe("writeAll", () => {
+  const real = (file: string) => readFileSync(path.join(ROOT, "packages/react/src/components", file), "utf8")
+  const button = FAMILIES.find((f) => f.name === "Button")!
+
+  test("a failed run leaves no stale files in --out", async () => {
+    const out = mkdtempSync(path.join(os.tmpdir(), "design-artifact-"))
+    try {
+      mkdirSync(path.join(out, "project"), { recursive: true })
+      writeFileSync(path.join(out, "publish.json"), "{}")
+      writeFileSync(path.join(out, "project/stale.txt"), "from the previous build")
+      // A release with none of Button's stories: releasePlan refuses it.
+      const storySource = (file: string) => (file === button.stories[0].file ? undefined : real(file))
+      await expect(writeAll({ out, ref: "test", storySource })).rejects.toThrow(/Button/)
+      expect(existsSync(path.join(out, "publish.json"))).toBe(false)
+      expect(existsSync(path.join(out, "project/stale.txt"))).toBe(false)
+    } finally {
+      rmSync(out, { recursive: true, force: true })
+    }
+  }, 300_000)
+
+  test("what the build leaves out is printed and recorded in publish.json", async () => {
+    const out = mkdtempSync(path.join(os.tmpdir(), "design-artifact-"))
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    try {
+      const dropped = button.stories[1]
+      const storySource = (file: string) => (file === dropped.file ? real(file).replace(new RegExp(`export const ${dropped.name}\\b`), "const notExported") : real(file))
+      const publish = await writeAll({ out, ref: "test", storySource })
+      const expected = [`Button: ${dropped.file} ${dropped.name}`]
+      expect(publish.omitted.stories).toEqual(expected)
+      expect(JSON.parse(readFileSync(path.join(out, "publish.json"), "utf8")).omitted).toEqual({ families: [], parts: [], stories: expected })
+      expect(warn.mock.calls.map((c) => String(c[0])).join("\n")).toContain(`${dropped.file} ${dropped.name}`)
+    } finally {
+      warn.mockRestore()
+      rmSync(out, { recursive: true, force: true })
+    }
+  }, 300_000)
 })
