@@ -2,14 +2,15 @@
 // shape claude.ai's Design System type reads: every token valid and in one namespace, every role an
 // alias of a primitive in both themes, and a card for every export. The bundles and previews are
 // built by the script itself (npm run design-artifact), which fails on any of the checks it carries.
-import { readFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import os from "node:os"
 import path from "node:path"
 
-import { describe, expect, test } from "vitest"
+import { describe, expect, test, vi } from "vitest"
 
 import ts from "typescript-api"
 
-import { declarations, FAMILIES, familyReadme, sourceNotes, tokensJson } from "../scripts/design-artifact.mjs"
+import { declarations, FAMILIES, familyReadme, omissionNote, releasedFamilies, releasePlan, sourceNotes, tokensJson, writeAll } from "../scripts/design-artifact.mjs"
 
 const ROOT = path.resolve(import.meta.dirname, "..")
 const api = JSON.parse(readFileSync(path.join(ROOT, "api/public-api.json"), "utf8"))
@@ -100,6 +101,71 @@ describe("component cards", () => {
     expect(dts).not.toContain(": unknown")
   })
 
+  test("releasedFamilies drops what the build lacks and keeps the rest", () => {
+    const all = Object.fromEntries(FAMILIES.flatMap((f) => f.parts).map((part) => [part, {}]))
+    expect(releasedFamilies({ components: all })).toEqual(FAMILIES)
+    // A release from before Table existed: the family goes, nothing else changes.
+    const tableParts = FAMILIES.find((f) => f.name === "Table")!.parts
+    const withoutTable = Object.fromEntries(Object.entries(all).filter(([part]) => !tableParts.includes(part)))
+    const names = releasedFamilies({ components: withoutTable }).map((f) => f.name)
+    expect(names).not.toContain("Table")
+    expect(names).toContain("Button")
+    // A part added to an existing family after the release is trimmed, not a crash.
+    const button = FAMILIES.find((f) => f.name === "Button")!
+    const { [button.parts[0]]: _first, ...withoutFirst } = all
+    expect(releasedFamilies({ components: withoutFirst }).find((f) => f.name === "Button")!.parts).toEqual(button.parts.slice(1))
+  })
+
+  test("a story the release lacks is dropped from its family and reported", () => {
+    const all = Object.fromEntries(FAMILIES.flatMap((f) => f.parts).map((part) => [part, {}]))
+    const real = (file: string) => readFileSync(path.join(ROOT, "packages/react/src/components", file), "utf8")
+    // Positive control: with the repository's own stories, nothing is dropped.
+    const full = releasePlan({ components: all }, real)
+    expect(full.families).toEqual(FAMILIES)
+    expect(full.omitted).toEqual({ families: [], parts: [], stories: [] })
+    // A release whose Button stories file lacks one story main has added since.
+    const button = FAMILIES.find((f) => f.name === "Button")!
+    const [kept, ...rest] = button.stories
+    const dropped = rest[0]
+    const source = (file: string) => (file === dropped.file ? real(file).replace(new RegExp(`export const ${dropped.name}\\b`), "const notExported") : real(file))
+    const plan = releasePlan({ components: all }, source)
+    const shown = plan.families.find((f) => f.name === "Button")!.stories.map((s) => s.name)
+    expect(shown).toContain(kept.name)
+    expect(shown).not.toContain(dropped.name)
+    expect(plan.omitted.stories).toEqual([`Button: ${dropped.file} ${dropped.name}`])
+    // The default reads the checkout's stories, so releasedFamilies trims the same way.
+    expect(releasedFamilies({ components: all }, source).find((f) => f.name === "Button")!.stories.map((s) => s.name)).toEqual(shown)
+  })
+
+  test("a family the release has but none of whose stories it has is refused, not published empty", () => {
+    const all = Object.fromEntries(FAMILIES.flatMap((f) => f.parts).map((part) => [part, {}]))
+    const real = (file: string) => readFileSync(path.join(ROOT, "packages/react/src/components", file), "utf8")
+    const button = FAMILIES.find((f) => f.name === "Button")!
+    // The release has no such stories file at all.
+    const missingFile = (file: string) => (file === button.stories[0].file ? undefined : real(file))
+    expect(() => releasePlan({ components: all }, missingFile)).toThrow(/Button/)
+    // Positive control: a family with no stories of its own (by design) is kept.
+    const storyless = FAMILIES.find((f) => f.stories.length === 0)!
+    expect(releasePlan({ components: all }, real).families.map((f) => f.name)).toContain(storyless.name)
+  })
+
+  test("dropped families and parts are reported", () => {
+    const all = Object.fromEntries(FAMILIES.flatMap((f) => f.parts).map((part) => [part, {}]))
+    const real = (file: string) => readFileSync(path.join(ROOT, "packages/react/src/components", file), "utf8")
+    const table = FAMILIES.find((f) => f.name === "Table")!
+    const button = FAMILIES.find((f) => f.name === "Button")!
+    const components = Object.fromEntries(Object.entries(all).filter(([part]) => !table.parts.includes(part) && part !== button.parts[0]))
+    const plan = releasePlan({ components }, real)
+    expect(plan.omitted.families).toEqual(["Table"])
+    // Parts of a family that stays; a dropped family's parts are covered by its name.
+    expect(plan.omitted.parts).toEqual([`Button: ${button.parts[0]}`])
+    const note = omissionNote(plan.omitted)
+    expect(note).toContain("Table")
+    expect(note).toContain(button.parts[0])
+    // Positive control: nothing dropped, nothing to say.
+    expect(omissionNote(releasePlan({ components: all }, real).omitted)).toBe("")
+  })
+
   test("every family's README renders and names each of its parts", () => {
     for (const family of FAMILIES) {
       const readme = familyReadme(family)
@@ -123,4 +189,42 @@ describe("component cards", () => {
     const errors = ts.getPreEmitDiagnostics(program).filter((d) => d.file && path.resolve(d.file.fileName) === file)
     expect(errors.map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n"))).toEqual([])
   })
+})
+
+describe("writeAll", () => {
+  const real = (file: string) => readFileSync(path.join(ROOT, "packages/react/src/components", file), "utf8")
+  const button = FAMILIES.find((f) => f.name === "Button")!
+
+  test("a failed run leaves no stale files in --out", async () => {
+    const out = mkdtempSync(path.join(os.tmpdir(), "design-artifact-"))
+    try {
+      mkdirSync(path.join(out, "project"), { recursive: true })
+      writeFileSync(path.join(out, "publish.json"), "{}")
+      writeFileSync(path.join(out, "project/stale.txt"), "from the previous build")
+      // A release with none of Button's stories: releasePlan refuses it.
+      const storySource = (file: string) => (file === button.stories[0].file ? undefined : real(file))
+      await expect(writeAll({ out, ref: "test", storySource })).rejects.toThrow(/Button/)
+      expect(existsSync(path.join(out, "publish.json"))).toBe(false)
+      expect(existsSync(path.join(out, "project/stale.txt"))).toBe(false)
+    } finally {
+      rmSync(out, { recursive: true, force: true })
+    }
+  }, 300_000)
+
+  test("what the build leaves out is printed and recorded in publish.json", async () => {
+    const out = mkdtempSync(path.join(os.tmpdir(), "design-artifact-"))
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    try {
+      const dropped = button.stories[1]
+      const storySource = (file: string) => (file === dropped.file ? real(file).replace(new RegExp(`export const ${dropped.name}\\b`), "const notExported") : real(file))
+      const publish = await writeAll({ out, ref: "test", storySource })
+      const expected = [`Button: ${dropped.file} ${dropped.name}`]
+      expect(publish.omitted.stories).toEqual(expected)
+      expect(JSON.parse(readFileSync(path.join(out, "publish.json"), "utf8")).omitted).toEqual({ families: [], parts: [], stories: expected })
+      expect(warn.mock.calls.map((c) => String(c[0])).join("\n")).toContain(`${dropped.file} ${dropped.name}`)
+    } finally {
+      warn.mockRestore()
+      rmSync(out, { recursive: true, force: true })
+    }
+  }, 300_000)
 })
