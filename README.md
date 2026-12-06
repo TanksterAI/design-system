@@ -91,7 +91,8 @@ Workers Builds deploys it on each push to `main`. Its settings live in Cloudflar
 
 | Override | Why | Added | Remove when | Review by |
 | --- | --- | --- | --- | --- |
-| `glob` → `14.0.3` | glob 13.0.6 (GHSA-3g3m-2fjr-6pw4) and its minimatch 10.2.6 (GHSA-g3hv-75wg-m249) are fixed only in glob 14.0.2+ and minimatch 11.0.1+. Both consumers, style-dictionary (through `@bundled-es-modules/glob`) and Storybook's `@joshwooding/vite-plugin-react-docgen-typescript`, ask for glob `^13`. | 2026-11-01 | style-dictionary and Storybook's react-docgen plugin both depend on glob ≥ 14.0.2 | 2027-02-01 |
+| `glob` → `14.0.7` | glob 13.0.6 (GHSA-3g3m-2fjr-6pw4) and its minimatch 10.2.6 (GHSA-g3hv-75wg-m249) are fixed only in glob 14.0.2+ and minimatch 11.0.1+, and glob 14.0.3 (GHSA-qxr8-q827-836c) only in 14.0.6+. Both consumers, style-dictionary (through `@bundled-es-modules/glob`) and Storybook's `@joshwooding/vite-plugin-react-docgen-typescript`, ask for glob `^13`. | 2026-11-01 | style-dictionary and Storybook's react-docgen plugin both depend on glob ≥ 14.0.6 | 2027-02-01 |
+| `ws` → `8.23.1` | ws 8.21.0 and 8.22.1 (GHSA-37g9-w4hg-h9qr) are fixed only in 8.23.0+. miniflare (through wrangler) pins `ws` at exactly 8.21.0, so no update of the tree reaches it. | 2026-12-04 | miniflare depends on ws ≥ 8.23.0 | 2027-03-01 |
 
 ## Settings and secrets
 
