@@ -16,7 +16,7 @@ function Evidence({
   field,
   value,
   ...props
-}: Omit<React.ComponentProps<"details">, "open" | "children"> & {
+}: Omit<React.ComponentProps<"details">, "open" | "children" | "style"> & {
   /** Open when the page loads. */
   defaultOpen?: boolean
   /** The claim: one plain line. */

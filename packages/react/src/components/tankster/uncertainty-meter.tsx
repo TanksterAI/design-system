@@ -26,7 +26,7 @@ function UncertaintyMeter({
   level,
   children,
   ...props
-}: React.ComponentProps<"figure"> & {
+}: Omit<React.ComponentProps<"figure">, "style"> & {
   level: "known" | "partial" | "unknown"
 }) {
   const l = LEVELS[level]

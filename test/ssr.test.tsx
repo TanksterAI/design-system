@@ -319,6 +319,10 @@ describe("server rendering", () => {
     const typed = () => (
       <>
         {/* @ts-expect-error no style prop */}
+        <Evidence claim="c" field="f" value="v" style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <UncertaintyMeter level="known" style={{}} />
+        {/* @ts-expect-error no style prop */}
         <StatGroup style={{}} />
         {/* @ts-expect-error no style prop */}
         <Table label="t" style={{}} />
