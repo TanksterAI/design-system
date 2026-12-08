@@ -501,6 +501,18 @@ export const FAMILIES = [
     rules: ["An AI can only add warnings: on a mismatch the page also shows a destructive `Alert` above the actions."],
   },
   {
+    name: "UncertaintyMeter", src: "tankster/uncertainty-meter.tsx", parts: ["UncertaintyMeter", "UNCERTAINTY_LABEL"], group: "Tankster", height: 360,
+    stories: [{ file: "tankster/approval-card.stories.tsx", name: "UncertaintyLevels" }],
+    summary: "How much of a request is understood, in words (Known, Partly known, Not known), with what nobody could explain listed under it.",
+    rules: ["Only a deterministic reading of the request reaches `known`; an AI's reading reaches `partial` at most.", "An unknown is never shown as safe: it is hollow and dashed, not green and not red, and it sits beside the `RiskChip`, not instead of it."],
+  },
+  {
+    name: "Evidence", src: "tankster/evidence.tsx", parts: ["Evidence"], group: "Tankster", height: 220,
+    stories: [{ file: "tankster/approval-card.stories.tsx", name: "EvidenceClaims" }],
+    summary: "A claim and the request field it came from, opened without JavaScript on the native `<details>`.",
+    rules: ["The field and its value come from the request, read by the product; a claim that cites nothing real is dropped, not shown."],
+  },
+  {
     name: "RequestDetails", src: "tankster/request-details.tsx", parts: ["CodeBlock", "KeyValueTable", "ShortId", "shortenId"], group: "Tankster", height: 380,
     stories: [{ file: "tankster/approval-card.stories.tsx", name: "RequestDetails" }],
     summary: "The exact request (JSON, headers, long IDs), shown only inside the collapsed request details.",

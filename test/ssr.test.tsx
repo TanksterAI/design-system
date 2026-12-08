@@ -21,7 +21,7 @@ const { CardFooter, CardHeader, CardTitle } = ui
 const { CodeDisplay, FactItem, FactList, Input, Kbd, Label, Mark, Separator, SettingGroup, SettingRow, Skeleton, Spinner } = ui
 const { StatusIndicator, Switch, Meter, Steps, Step, Field, FieldLabel, FieldDescription, FieldError } = ui
 const { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription, DialogClose } = ui
-const { Outcome, ActionCard, ActionCardHeader, ActionCardTitle, ActionFacts, ActionFact, AiCheck, ClaimQuote, RiskChip } = ui
+const { Outcome, ActionCard, ActionCardHeader, ActionCardTitle, ActionFacts, ActionFact, AiCheck, ClaimQuote, Evidence, RiskChip, UncertaintyMeter } = ui
 const { Collapsible, CollapsibleTrigger, CollapsibleContent, CodeBlock, KeyValueTable, ShortId, shortenId, AI_CHECK_LABEL } = ui
 const { Actions, Stat, StatGroup, Table, TableHeader, TableBody, TableFooter, TableHead, TableRow, TableCell, TableCaption } = ui
 const { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent, EmptyMedia, Timeline, TimelineItem, Sparkline, sparklinePoints } = ui
@@ -114,6 +114,12 @@ const EVERY_COMPONENT = (
             <ShortId value={OCID} />
           </CollapsibleContent>
         </Collapsible>
+        <UncertaintyMeter level="partial">
+          <ul>
+            <li>Which volumes it detaches</li>
+          </ul>
+        </UncertaintyMeter>
+        <Evidence claim="It detaches a boot volume" field="body.volumeId" value={OCID} />
         <Dialog id="confirm">
           <DialogTrigger>Open</DialogTrigger>
           <DialogContent>
@@ -481,6 +487,19 @@ describe("the approval card's parts", () => {
     expect(AI_CHECK_LABEL).toBe("AI check: verify against the facts above")
     expect(html).toMatch(new RegExp(`<figure data-slot="ai-check" data-state="mismatch"[^>]*><figcaption[^>]*>${AI_CHECK_LABEL}</figcaption>`))
     expect(html).toContain("Does not match the facts")
+  })
+
+  test("the uncertainty meter says its level in words and lists what is not known; evidence is a closed <details>", () => {
+    expect(html).toMatch(/<figure data-slot="uncertainty-meter" data-level="partial"[^>]*><figcaption[^>]*>What is known about this request<\/figcaption>/)
+    expect(html).toContain("Partly known")
+    expect(html).toContain("Not told by the request:")
+    expect(html).not.toMatch(/data-slot="uncertainty-meter"[^>]*style=/)
+    const evidence = /<details data-slot="evidence"[^>]*>[\s\S]*?<\/details>/.exec(html)![0]
+    expect(evidence).not.toMatch(/\sopen=/)
+    expect(evidence).toContain("It detaches a boot volume")
+    expect(evidence).toContain("body.volumeId")
+    expect(renderToString(<UncertaintyMeter level="known" />)).not.toContain("Not told by the request:")
+    expect(renderToString(<UncertaintyMeter level="unknown" />)).toContain("Not known")
   })
 
   test("the request details are a closed <details>, opened by the browser without JavaScript", () => {
