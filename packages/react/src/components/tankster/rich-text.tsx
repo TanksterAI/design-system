@@ -11,7 +11,7 @@ import { cn } from "../../lib/utils.ts"
  * in (an ActionFact's tone). It is a block (`div`), so it goes where flow content is allowed, an
  * ActionFact's value. It does not go in a `ClaimQuote`: the quote's quotation marks are inline text
  * around its children, so a block would leave each mark alone on a line, and an `empty` quote sits in
- * a `p`. Long words and IDs wrap instead of widening the page. Nothing here runs script or reads
+ * a `p`. Text and inline elements keep their normal flow, and blocks sit a gap apart. List markers take the same colour as the text. Long words and IDs wrap instead of widening the page. Nothing here runs script or reads
  * markup: the product builds the elements from text, never from HTML.
  */
 function RichText({ className, ...props }: React.ComponentProps<"div">) {
@@ -19,10 +19,10 @@ function RichText({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="rich-text"
       className={cn(
-        "flex flex-col gap-2 [overflow-wrap:anywhere]",
+        "[overflow-wrap:anywhere] [&>*+*]:mt-2",
         "[&_p]:m-0",
         "[&_ol]:m-0 [&_ol]:list-decimal [&_ol]:ps-6 [&_ul]:m-0 [&_ul]:list-disc [&_ul]:ps-6",
-        "[&_li]:ps-1 [&_li]:marker:text-muted-foreground [&_li+li]:mt-1.5",
+        "[&_li]:ps-1 [&_li+li]:mt-1.5",
         "[&_strong]:font-semibold [&_code]:font-mono [&_code]:text-[0.9em]",
         className
       )}
