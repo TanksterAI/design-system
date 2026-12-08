@@ -8,7 +8,9 @@ import { cn } from "../../lib/utils.ts"
  * A quieter surface than the ActionCard (no fill, a rule at the start), the words in the voice font
  * (`font-voice`, italic) inside quotation marks, and a visible label that says whose claim it is.
  * `source` names who said it (the client or session). `empty` is for when nothing was said: the
- * children then say so ("Claude gave no reason"), without quotation marks.
+ * children then say so ("Claude gave no reason"), without quotation marks, as one short sentence of
+ * inline text (it sits in a `p`). Plain text only, empty or not: block content such as `RichText` does
+ * not fit between the quotation marks.
  */
 function ClaimQuote({
   className,
