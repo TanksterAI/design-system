@@ -1,5 +1,16 @@
 # @tanksterai/react
 
+## 1.4.0
+
+### Minor Changes
+
+- e90a79d: Add `RichText`: free-flowing words with structure (paragraphs, numbered and bulleted lists, bold, inline code) for a fact whose value is more than one line, such as the statements an approval would grant. The product builds plain elements from text; the component styles them by element.
+
+### Patch Changes
+
+- Updated dependencies [e90a79d]
+  - @tanksterai/css@1.4.0
+
 ## 1.3.0
 
 ### Minor Changes
