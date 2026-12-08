@@ -34,7 +34,7 @@ jobs:
       issues: write
       id-token: write
       actions: read
-    uses: TanksterAI/.github/.github/workflows/claude-address-feedback.yml@101740b50f0d6f09dc6c42df262bacda717ce521
+    uses: TanksterAI/.github/.github/workflows/claude-address-feedback.yml@3b6392b3a53b94f56e2fe712575e386fca042dd4 # v1
     with:
       # A public repository: GitHub-hosted runners are free, and the fallback never serves one.
       runs-on: ubuntu-latest
@@ -50,7 +50,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: TanksterAI/.github/.github/workflows/auto-merge-gate.yml@101740b50f0d6f09dc6c42df262bacda717ce521
+    uses: TanksterAI/.github/.github/workflows/auto-merge-gate.yml@3b6392b3a53b94f56e2fe712575e386fca042dd4 # v1
     with:
       # A public repository: GitHub-hosted runners are free, and the fallback never serves one.
       runs-on: ubuntu-latest
@@ -63,7 +63,7 @@ jobs:
       issues: write
       id-token: write
       actions: read
-    uses: TanksterAI/.github/.github/workflows/conflict-sweep.yml@101740b50f0d6f09dc6c42df262bacda717ce521
+    uses: TanksterAI/.github/.github/workflows/conflict-sweep.yml@3b6392b3a53b94f56e2fe712575e386fca042dd4 # v1
     with:
       # A public repository: GitHub-hosted runners are free, and the fallback never serves one.
       runs-on: ubuntu-latest

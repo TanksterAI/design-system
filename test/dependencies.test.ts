@@ -58,7 +58,10 @@ describe("dependency overrides", () => {
       "left-pad: not in the README's Dependency overrides table",
     ])
     expect(overrideProblems(pkg.overrides, rows, "2099-01-01")[0]).toMatch(/review date .* has passed/)
-    expect(overrideProblems({ glob: "14.0.4" }, rows, "2026-11-01")[0]).toMatch(/the table says 14\.0\.3, package\.json says 14\.0\.4/)
-    expect(overrideProblems({}, rows, "2026-11-01")).toEqual(["glob: in the table but not an override in package.json"])
+    expect(overrideProblems({ ...pkg.overrides, glob: "14.0.8" }, rows, "2026-11-01")[0]).toMatch(/the table says 14\.0\.7, package\.json says 14\.0\.8/)
+    expect(overrideProblems({}, rows, "2026-11-01")).toEqual([
+      "glob: in the table but not an override in package.json",
+      "ws: in the table but not an override in package.json",
+    ])
   })
 })
