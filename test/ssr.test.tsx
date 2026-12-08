@@ -21,7 +21,7 @@ const { CardFooter, CardHeader, CardTitle } = ui
 const { CodeDisplay, FactItem, FactList, Input, Kbd, Label, Mark, Separator, SettingGroup, SettingRow, Skeleton, Spinner } = ui
 const { StatusIndicator, Switch, Meter, Steps, Step, Field, FieldLabel, FieldDescription, FieldError } = ui
 const { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription, DialogClose } = ui
-const { Outcome, ActionCard, ActionCardHeader, ActionCardTitle, ActionFacts, ActionFact, AiCheck, ClaimQuote, Evidence, RiskChip, UncertaintyMeter } = ui
+const { Outcome, ActionCard, ActionCardHeader, ActionCardTitle, ActionFacts, ActionFact, AiCheck, ClaimQuote, Evidence, RichText, RiskChip, UncertaintyMeter } = ui
 const { Collapsible, CollapsibleTrigger, CollapsibleContent, CodeBlock, KeyValueTable, ShortId, shortenId, AI_CHECK_LABEL } = ui
 const { Actions, Stat, StatGroup, Table, TableHeader, TableBody, TableFooter, TableHead, TableRow, TableCell, TableCaption } = ui
 const { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent, EmptyMedia, Timeline, TimelineItem, Sparkline, sparklinePoints } = ui
@@ -106,6 +106,15 @@ const EVERY_COMPONENT = (
           It is stuck.
         </ClaimQuote>
         <AiCheck state="mismatch">Says restart, does terminate.</AiCheck>
+        <RichText>
+          <p>
+            Grants <strong>two</strong> things on <code>x</code>:
+          </p>
+          <ol>
+            <li>One</li>
+            <li>Two</li>
+          </ol>
+        </RichText>
         <Collapsible>
           <CollapsibleTrigger>Request details</CollapsibleTrigger>
           <CollapsibleContent>

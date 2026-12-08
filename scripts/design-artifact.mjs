@@ -495,6 +495,12 @@ export const FAMILIES = [
     summary: "Someone else's words, labelled as a claim: the agent's reason for asking, or that it gave none.",
   },
   {
+    name: "RichText", src: "tankster/rich-text.tsx", parts: ["RichText"], group: "Tankster", height: 300,
+    stories: [{ file: "tankster/rich-text.stories.tsx", name: "NumberedList" }],
+    summary: "Words with structure: paragraphs, numbered and bulleted lists, bold and inline code, for a value that is more than one line.",
+    rules: ["The product builds plain `p`, `ol`, `ul`, `li`, `strong` and `code` elements from text, never from HTML; one list item per statement."],
+  },
+  {
     name: "AiCheck", src: "tankster/ai-check.tsx", parts: ["AiCheck", "AI_CHECK_LABEL"], group: "Tankster", height: 320,
     stories: [{ file: "tankster/approval-card.stories.tsx", name: "AiCheckStates" }],
     summary: "An AI's reading of a request, always labelled \"AI check: verify against the facts above\".",
