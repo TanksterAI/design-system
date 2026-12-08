@@ -272,6 +272,7 @@
     "border-destructive",
     "border-glass-border",
     "border-input",
+    "border-muted-foreground",
     "border-s-2",
     "border-separate",
     "border-spacing-0",
@@ -440,6 +441,7 @@
     "h-1.5",
     "h-10",
     "h-11",
+    "h-2",
     "h-4",
     "h-5",
     "h-6",
@@ -567,6 +569,7 @@
     "placeholder:text-muted-foreground",
     "pointer-events-none",
     "ps-4",
+    "ps-6",
     "pt-3",
     "px-(--card-spacing)",
     "px-1",
@@ -638,6 +641,7 @@
     "text-[0.6875rem]",
     "text-[0.8125rem]",
     "text-[0.9375rem]",
+    "text-[0.9em]",
     "text-balance",
     "text-base",
     "text-brand-text",
@@ -686,6 +690,7 @@
     "w-1/2",
     "w-2/5",
     "w-3/4",
+    "w-6",
     "w-[300px]",
     "w-[320px]",
     "w-[340px]",
@@ -742,6 +747,7 @@
     "empty-header",
     "empty-icon",
     "empty-title",
+    "evidence",
     "fact-item",
     "fact-list",
     "field",
@@ -803,7 +809,8 @@
     "timeline-marker",
     "timeline-status",
     "timeline-time",
-    "timeline-title"
+    "timeline-title",
+    "uncertainty-meter"
   ],
   "recipes": [
     "components-alert--variants",
@@ -856,8 +863,10 @@
     "tankster-approval-card--card",
     "tankster-approval-card--claims",
     "tankster-approval-card--costs-money",
+    "tankster-approval-card--evidence-claims",
     "tankster-approval-card--request-details",
     "tankster-approval-card--risk-chips",
+    "tankster-approval-card--uncertainty-levels",
     "tankster-building-blocks--action-row",
     "tankster-building-blocks--facts",
     "tankster-building-blocks--marks",
@@ -1303,6 +1312,23 @@
     "EmptyTitle": {
       "kind": "component",
       "props": {}
+    },
+    "Evidence": {
+      "kind": "component",
+      "props": {
+        "claim": {
+          "optional": false
+        },
+        "defaultOpen": {
+          "optional": true
+        },
+        "field": {
+          "optional": false
+        },
+        "value": {
+          "optional": false
+        }
+      }
     },
     "FactItem": {
       "kind": "component",
@@ -1782,6 +1808,22 @@
         },
         "toneLabel": {
           "optional": true
+        }
+      }
+    },
+    "UNCERTAINTY_LABEL": {
+      "kind": "value"
+    },
+    "UncertaintyMeter": {
+      "kind": "component",
+      "props": {
+        "level": {
+          "optional": false,
+          "values": [
+            "known",
+            "partial",
+            "unknown"
+          ]
         }
       }
     }

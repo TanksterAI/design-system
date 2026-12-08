@@ -178,6 +178,9 @@ describe.each(Object.entries(THEMES))("%s theme", (_, t) => {
         expect(worst(s.rgb(role), bgs), `${role} against ${name}`).toBeGreaterThanOrEqual(UI)
       }
     }
+    // UncertaintyMeter's segments (success and warning fills, muted-foreground dashed outlines) sit on the
+    // action card's glass-inset and on glass: the roles above reach 3:1 on both, which covers them; its
+    // words are foreground.
     // A meter's fill against its track, in every tone.
     for (const tone of ["primary", "signal", "warning", "destructive"]) {
       expect(contrast(s.rgb(tone), s.rgb("muted")), `${tone} meter fill on its track`).toBeGreaterThanOrEqual(UI)

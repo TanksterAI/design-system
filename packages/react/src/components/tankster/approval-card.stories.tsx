@@ -5,8 +5,10 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui/colla
 import { ActionCard, ActionCardHeader, ActionCardTitle, ActionFact, ActionFacts } from "./action-card"
 import { AiCheck } from "./ai-check"
 import { ClaimQuote } from "./claim-quote"
+import { Evidence } from "./evidence"
 import { CodeBlock, KeyValueTable, ShortId, shortenId } from "./request-details"
 import { RiskChip } from "./risk-chip"
+import { UncertaintyMeter } from "./uncertainty-meter"
 
 // The parts of an approval that explain it (rule 15): the action card first, built by the product from
 // the request; the agent's reason and an AI's reading after it, each labelled as a claim; the exact
@@ -196,6 +198,66 @@ export const RequestDetails: Story = {
     // Nothing scrolls sideways: every block wraps within the panel.
     for (const block of canvasElement.querySelectorAll("pre, table")) await expect(block.scrollWidth).toBeLessThanOrEqual(block.clientWidth + 1)
     await userEvent.click(canvas.getByText("Request details"))
+    await expect(details.open).toBe(false)
+  },
+}
+
+export const UncertaintyLevels: Story = {
+  render: () => (
+    <div className="flex w-[380px] flex-col gap-4">
+      <UncertaintyMeter level="known" />
+      <UncertaintyMeter level="partial">
+        <ul className="m-0 flex list-disc flex-col gap-1 ps-4">
+          <li>Which volumes it detaches</li>
+        </ul>
+      </UncertaintyMeter>
+      <UncertaintyMeter level="unknown">
+        <ul className="m-0 flex list-disc flex-col gap-1 ps-4">
+          <li>What the operation changes</li>
+          <li>Whether it can be undone</li>
+        </ul>
+      </UncertaintyMeter>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const meters = canvas.getAllByRole("figure")
+    await expect(meters).toHaveLength(3)
+    // Each says its level in words; the bar only repeats it.
+    for (const [meter, words] of [[meters[0], "Known"], [meters[1], "Partly known"], [meters[2], "Not known"]] as const) {
+      await expect(meter.querySelector(":scope > figcaption")).toHaveTextContent("What is known about this request")
+      await expect(within(meter).getByText(words, { exact: true })).toBeVisible()
+      for (const bar of Array.from(meter.querySelectorAll("[aria-hidden='true']"))) await expect(bar.textContent).toBe("")
+    }
+    // An unknown names what is not known, and is never filled in a success or warning role.
+    await expect(within(meters[2]).getByText("Not told by the request:")).toBeVisible()
+    await expect(within(meters[2]).getByText("Whether it can be undone")).toBeVisible()
+    await expect(meters[2].querySelectorAll(".bg-success, .bg-warning")).toHaveLength(0)
+    // A fully known request has nothing to list.
+    await expect(within(meters[0]).queryByText("Not told by the request:")).toBeNull()
+  },
+}
+
+export const EvidenceClaims: Story = {
+  render: () => (
+    <div className="flex w-[380px] flex-col gap-2">
+      <Evidence claim="It detaches a boot volume" field="body.volumeId" value="ocid1.volume.oc1…ab12" />
+      <Evidence claim="It targets the production compartment" field="body.compartmentId" value="ocid1.compartment.oc1…9f3c" />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const first = canvas.getByText("It detaches a boot volume").closest("summary")!
+    const details = first.closest("details")!
+    await expect(details).toHaveAttribute("data-slot", "evidence")
+    await expect(first).toHaveAccessibleName("It detaches a boot volume")
+    // Closed until opened: the field it cites is not on the screen yet.
+    await expect(details.open).toBe(false)
+    await userEvent.click(first)
+    await expect(details.open).toBe(true)
+    await expect(within(details).getByText("body.volumeId")).toBeVisible()
+    await expect(within(details).getByText("ocid1.volume.oc1…ab12")).toBeVisible()
+    await userEvent.click(first)
     await expect(details.open).toBe(false)
   },
 }
