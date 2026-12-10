@@ -46,7 +46,7 @@ describe("tankster.css", () => {
 
   test("every focusable part gets a system-colour outline under forced colours", () => {
     const forced = css.match(/@media \(forced-colors:active\)\{\[data-slot=button\][^]*?\}/)?.[0] ?? ""
-    for (const slot of ["button", "input", "dialog-close", "dialog-trigger"]) expect(forced, slot).toContain(`[data-slot=${slot}]:focus-visible`)
+    for (const slot of ["button", "input", "dialog-close", "dialog-trigger", "floor", "work-token", "budget-list", "scrubber-input"]) expect(forced, slot).toContain(`[data-slot=${slot}]:focus-visible`)
     expect(css).toMatch(/\[data-slot=switch-input\]:focus-visible~\[data-slot=switch-track\]\{outline/)
   })
 

@@ -820,6 +820,7 @@ const chain = new Proxy(noop, { get: () => chain, apply: () => chain })
 export const fn = () => noop
 export const expect = chain
 export const userEvent = chain
+export const fireEvent = chain
 export const within = () => chain
 export const waitFor = noop
 `

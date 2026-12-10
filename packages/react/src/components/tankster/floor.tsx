@@ -223,7 +223,7 @@ function WorkToken({
         "transition-[border-color,box-shadow] duration-150 outline-none",
         "data-[state=held]:border-warning data-[state=working]:border-signal",
         "hover:border-ring focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-        "aria-pressed:outline-2 aria-pressed:-outline-offset-4 aria-pressed:outline-ring",
+        "aria-pressed:outline-solid aria-pressed:outline-2 aria-pressed:-outline-offset-4 aria-pressed:outline-ring",
         className,
       )}
       {...props}
@@ -315,6 +315,7 @@ function BudgetRibbon({
         {wall ? <p className="m-0 text-sm">{wall}</p> : null}
       </div>
       <ul
+        data-slot="budget-list"
         role="list"
         tabIndex={0}
         aria-labelledby={id}

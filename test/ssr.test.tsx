@@ -556,6 +556,9 @@ describe("the approval card's parts", () => {
     expect(attributes(token, /<button[^>]*>/)).toMatchObject({ type: "button", "aria-pressed": "true", "data-state": "held" })
     expect(token).toMatch(/data-slot="work-token-state"[^>]*>Held<\/span>/)
     expect(token).toContain(">at Verify<")
+    // outline-none sets the outline style to none, so the pressed outline needs its own style.
+    expect(attributes(token, /<button[^>]*>/).class).toContain("aria-pressed:outline-solid")
+    expect(attributes(html, /<ul[^>]*data-slot="budget-list"[^>]*>/)).toMatchObject({ role: "list", tabindex: "0" })
     expect(token).toMatch(/data-slot="work-token-mark"[^>]*aria-hidden="true"|aria-hidden="true"[^>]*data-slot="work-token-mark"/)
     expect(html).toContain("Held gate: ")
     expect(html).not.toContain("never shown")
