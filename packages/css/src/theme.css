@@ -302,7 +302,11 @@
   [data-slot="table-container"]:focus-visible,
   [data-slot="nav-link"]:focus-visible,
   [data-slot="table-sort"]:focus-visible,
-  [data-slot="badge"]:focus-visible {
+  [data-slot="badge"]:focus-visible,
+  [data-slot="floor"]:focus-visible,
+  [data-slot="budget-list"]:focus-visible,
+  [data-slot="work-token"]:focus-visible,
+  [data-slot="scrubber-input"]:focus-visible {
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }
@@ -312,6 +316,16 @@
   /* SVG keeps its token colour here; the line takes the system text colour instead. */
   [data-slot="sparkline-line"] {
     stroke: CanvasText;
+  }
+  /* A chosen work token keeps an outline, since its ring is a box shadow. */
+  [data-slot="work-token"][aria-pressed="true"] {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
+  }
+  /* Focus wins over the pressed outline, so a focused chosen token still shows where focus is. */
+  [data-slot="work-token"][aria-pressed="true"]:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
   }
   /* The current page keeps its indicator and gains an outline, since its tint is dropped. */
   [data-slot="nav-link"][aria-current="page"] {

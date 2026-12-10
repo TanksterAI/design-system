@@ -26,6 +26,8 @@ const { Collapsible, CollapsibleTrigger, CollapsibleContent, CodeBlock, KeyValue
 const { Actions, Stat, StatGroup, Table, TableHeader, TableBody, TableFooter, TableHead, TableRow, TableCell, TableCaption } = ui
 const { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent, EmptyMedia, Timeline, TimelineItem, Sparkline, sparklinePoints } = ui
 const { Nav, NavList, NavItem, NavLink, NavInset } = ui
+const { FloorGrid, FloorCorner, FloorStation, FloorLine, FloorCell, WorkToken, LineStrip, BudgetRibbon, BudgetItem } = ui
+const { Scrubber, CommandBar, Plan, PlanStep, ContextPane } = ui
 
 const OCID = "ocid1.instance.oc1.uk-london-1.anwgiljrz6zkcfqc4bn3xvp5qmdr7wuyhlk2tqfxnj4y3o2ek2q7a"
 
@@ -129,6 +131,28 @@ const EVERY_COMPONENT = (
           </ul>
         </UncertaintyMeter>
         <Evidence claim="It detaches a boot volume" field="body.volumeId" value={OCID} />
+        <FloorGrid stations={2} aria-label="The floor">
+          <FloorCorner />
+          <FloorStation name="Verify" meta="2 · oldest 38 min" gate="1 held" agents={["CI router"]} />
+          <FloorStation name="Heal" meta="Not running yet" running={false} />
+          <FloorLine name="Software" state="1 held" />
+          <FloorCell note="Busy">
+            <WorkToken repo="ci-control-room" number="#7" status="38 min" state="held" station="Verify" selected />
+          </FloorCell>
+          <FloorCell running={false} note="never shown" />
+        </FloorGrid>
+        <LineStrip segments={["moving", "held", "idle", "off"]} label="Held at Verify" />
+        <BudgetRibbon title="Budgets before the wall" wall="KV reads, about 21:00">
+          <BudgetItem name="KV reads" state="Amber" value={61} tone="warning" detail="61k of 100k" />
+        </BudgetRibbon>
+        <ContextPane aria-label="Needs you">
+          <CommandBar label="Tell the Foreman" submitLabel="Make a plan" hint="Every write asks for your passkey." />
+          <Plan>
+            <PlanStep kind="write" facts="Free">Re-run ci-gate</PlanStep>
+            <PlanStep kind="unavailable">Hold new claims</PlanStep>
+          </Plan>
+          <Scrubber label="Time today" valueText="14:20" defaultValue={80} />
+        </ContextPane>
         <Dialog id="confirm">
           <DialogTrigger>Open</DialogTrigger>
           <DialogContent>
@@ -320,6 +344,18 @@ describe("server rendering", () => {
       <>
         {/* @ts-expect-error no style prop */}
         <Evidence claim="c" field="f" value="v" style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <FloorGrid stations={3} style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <WorkToken repo="r" style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <FloorCell style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <PlanStep kind="free" style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <ContextPane style={{}} />
+        {/* @ts-expect-error at most 12 stations */}
+        <FloorGrid stations={13} />
         {/* @ts-expect-error no style prop */}
         <UncertaintyMeter level="known" style={{}} />
         {/* @ts-expect-error no style prop */}
@@ -513,6 +549,27 @@ describe("the approval card's parts", () => {
     expect(evidence).toContain("body.volumeId")
     expect(renderToString(<UncertaintyMeter level="known" />)).not.toContain("Not told by the request:")
     expect(renderToString(<UncertaintyMeter level="unknown" />)).toContain("Not known")
+  })
+
+  test("the floor's parts say every state in words, and a dark station shows nothing", () => {
+    const token = /<button[^>]*data-slot="work-token"[^>]*>[\s\S]*?<\/button>/.exec(html)![0]
+    expect(attributes(token, /<button[^>]*>/)).toMatchObject({ type: "button", "aria-pressed": "true", "data-state": "held" })
+    expect(token).toMatch(/data-slot="work-token-state"[^>]*>Held<\/span>/)
+    expect(token).toContain(">at Verify<")
+    // outline-none sets the outline style to none, so the pressed outline needs its own style.
+    expect(attributes(token, /<button[^>]*>/).class).toContain("aria-pressed:outline-solid")
+    expect(attributes(html, /<ul[^>]*data-slot="budget-list"[^>]*>/)).toMatchObject({ role: "list", tabindex: "0" })
+    expect(token).toMatch(/data-slot="work-token-mark"[^>]*aria-hidden="true"|aria-hidden="true"[^>]*data-slot="work-token-mark"/)
+    expect(html).toContain("Held gate: ")
+    expect(html).not.toContain("never shown")
+    expect(attributes(html, /<div[^>]*data-slot="floor"[^>]*>/)).toMatchObject({ role: "region", tabindex: "0", "aria-label": "The floor" })
+    expect(html).toContain('aria-label="KV reads: 61% used, Amber"')
+    expect(attributes(html, /<input[^>]*type="range"[^>]*>/)).toMatchObject({ "aria-valuetext": "14:20" })
+    expect(attributes(html, /<form[^>]*data-slot="command-bar"[^>]*>/)).not.toHaveProperty("role")
+    expect(html).toMatch(/<input[^>]*aria-describedby="[^"]*-hint"/)
+    expect(html).toContain("Write · passkey")
+    expect(html).toContain("Not available yet")
+    expect(html).not.toMatch(/data-slot="(floor|work-token|plan-step|context-pane|budget-item|scrubber)[^"]*"[^>]*style=/)
   })
 
   test("the request details are a closed <details>, opened by the browser without JavaScript", () => {

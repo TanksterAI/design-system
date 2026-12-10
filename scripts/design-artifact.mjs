@@ -519,6 +519,36 @@ export const FAMILIES = [
     rules: ["The field and its value come from the request, read by the product; a claim that cites nothing real is dropped, not shown."],
   },
   {
+    name: "Floor", src: "tankster/floor.tsx", parts: ["FloorGrid", "FloorCorner", "FloorStation", "FloorLine", "FloorCell", "WorkToken"], group: "Tankster", height: 420,
+    stories: [{ file: "tankster/floor.stories.tsx", name: "Grid" }, { file: "tankster/floor.stories.tsx", name: "Tokens" }],
+    summary: "Work moving through stations: one line per stream of work, one column per station, each item a token that opens its details.",
+    rules: ["Every state is said in words first (\"Held:\", \"Agent working:\"); the mark and the edge only repeat it.", "A station that does not run yet is dashed and empty, and says so once in its header; never fill it with placeholder text."],
+  },
+  {
+    name: "LineStrip", src: "tankster/floor.tsx", parts: ["LineStrip"], group: "Tankster", height: 180,
+    stories: [{ file: "tankster/floor.stories.tsx", name: "LineStrips" }],
+    summary: "A line at a glance for a phone: one segment per station, with the same state in words under it.",
+    rules: ["The segments are hidden from screen readers; the label is required and says what they show."],
+  },
+  {
+    name: "BudgetRibbon", src: "tankster/floor.tsx", parts: ["BudgetRibbon", "BudgetItem"], group: "Tankster", height: 200,
+    stories: [{ file: "tankster/floor.stories.tsx", name: "Budgets" }],
+    summary: "Free allowances and spend as one ribbon, led by the next wall in words.",
+    rules: ["Each meter is named with its budget and its state word, never only a colour."],
+  },
+  {
+    name: "Scrubber", src: "tankster/floor.tsx", parts: ["Scrubber"], group: "Tankster", height: 160,
+    stories: [{ file: "tankster/floor.stories.tsx", name: "Replay" }],
+    summary: "A replay control: a native range input whose time is shown in an output and read as its value text.",
+    rules: ["While a replay is shown, actions are off and the page says so."],
+  },
+  {
+    name: "CommandBar", src: "tankster/floor.tsx", parts: ["CommandBar", "Plan", "PlanStep", "ContextPane"], group: "Tankster", height: 460,
+    stories: [{ file: "tankster/floor.stories.tsx", name: "AskForAPlan" }],
+    summary: "Asking an agent, and the plan it returns: a real form, numbered steps whose kind is said in words, in one pane beside the work.",
+    rules: ["A plan's steps come from the product's action catalogue, never from model text; a step that cannot run yet says so.", "Every write step is approved on its own with the `ActionCard` first (rule 15)."],
+  },
+  {
     name: "RequestDetails", src: "tankster/request-details.tsx", parts: ["CodeBlock", "KeyValueTable", "ShortId", "shortenId"], group: "Tankster", height: 380,
     stories: [{ file: "tankster/approval-card.stories.tsx", name: "RequestDetails" }],
     summary: "The exact request (JSON, headers, long IDs), shown only inside the collapsed request details.",
@@ -790,6 +820,7 @@ const chain = new Proxy(noop, { get: () => chain, apply: () => chain })
 export const fn = () => noop
 export const expect = chain
 export const userEvent = chain
+export const fireEvent = chain
 export const within = () => chain
 export const waitFor = noop
 `

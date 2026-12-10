@@ -190,10 +190,14 @@
     "[animation-delay:160ms]",
     "[animation-delay:240ms]",
     "[animation-delay:80ms]",
+    "[counter-increment:plan]",
     "[counter-increment:step]",
+    "[counter-reset:plan]",
     "[counter-reset:step]",
     "[overflow-wrap:anywhere]",
+    "[overflow-wrap:break-word]",
     "absolute",
+    "accent-primary",
     "active:not-aria-[haspopup]:scale-[0.97]",
     "after:absolute",
     "after:bg-transparent",
@@ -213,6 +217,11 @@
     "aria-invalid:border-destructive",
     "aria-invalid:ring-3",
     "aria-invalid:ring-[color-mix(in_oklab,var(--destructive),transparent_70%)]",
+    "aria-pressed:-outline-offset-4",
+    "aria-pressed:outline-2",
+    "aria-pressed:outline-ring",
+    "aria-pressed:outline-solid",
+    "auto-cols-[minmax(9rem,1fr)]",
     "auto-cols-fr",
     "auto-rows-min",
     "backdrop:backdrop-blur-[3px]",
@@ -220,8 +229,13 @@
     "before:absolute",
     "before:bg-border",
     "before:bottom-0",
+    "before:content-[counter(plan)]",
     "before:content-[counter(step)]",
+    "before:font-mono",
+    "before:min-w-4",
     "before:start-[calc(0.625rem-0.5px)]",
+    "before:text-muted-foreground",
+    "before:text-xs",
     "before:top-5",
     "before:w-px",
     "bg-[color-mix(in_oklab,var(--destructive),transparent_88%)]",
@@ -243,6 +257,7 @@
     "bg-destructive",
     "bg-foreground",
     "bg-input",
+    "bg-inset",
     "bg-muted",
     "bg-muted-foreground",
     "bg-popover",
@@ -266,6 +281,7 @@
     "border-[color-mix(in_oklab,var(--warning),transparent_45%)]",
     "border-[color-mix(in_oklab,var(--warning),transparent_60%)]",
     "border-b",
+    "border-b-2",
     "border-border",
     "border-collapse",
     "border-dashed",
@@ -306,14 +322,20 @@
     "data-[placement=app]:fixed",
     "data-[placement=app]:inset-x-2",
     "data-[placement=app]:z-10",
+    "data-[running=false]:border",
+    "data-[running=false]:border-border",
+    "data-[running=false]:border-dashed",
+    "data-[running=true]:bg-inset",
     "data-[size=default]:h-6.5",
     "data-[size=default]:w-11",
     "data-[size=sm]:[--card-spacing:--spacing(4)]",
     "data-[size=sm]:h-5",
     "data-[size=sm]:rounded-xl",
     "data-[size=sm]:w-8.5",
+    "data-[state=held]:border-warning",
     "data-[state=mismatch]:border-destructive",
     "data-[state=selected]:bg-[color-mix(in_oklab,var(--primary),transparent_90%)]",
+    "data-[state=working]:border-signal",
     "data-[tone=destructive]:[--meter-fill:var(--destructive)]",
     "data-[tone=destructive]:stroke-destructive",
     "data-[tone=negative]:text-destructive",
@@ -349,6 +371,7 @@
     "fixed",
     "flex",
     "flex-1",
+    "flex-[1_1_20rem]",
     "flex-col",
     "flex-col-reverse",
     "flex-wrap",
@@ -378,6 +401,7 @@
     "gap-8",
     "gap-x-2",
     "gap-x-3",
+    "gap-x-4",
     "gap-y-1",
     "glass",
     "glass-inset",
@@ -388,6 +412,18 @@
     "grid-cols-[1.25rem_1fr]",
     "grid-cols-[5.5rem_1fr]",
     "grid-cols-[auto_1fr]",
+    "grid-cols-[minmax(6rem,8rem)_repeat(1,minmax(0,1fr))]",
+    "grid-cols-[minmax(6rem,8rem)_repeat(10,minmax(0,1fr))]",
+    "grid-cols-[minmax(6rem,8rem)_repeat(11,minmax(0,1fr))]",
+    "grid-cols-[minmax(6rem,8rem)_repeat(12,minmax(0,1fr))]",
+    "grid-cols-[minmax(6rem,8rem)_repeat(2,minmax(0,1fr))]",
+    "grid-cols-[minmax(6rem,8rem)_repeat(3,minmax(0,1fr))]",
+    "grid-cols-[minmax(6rem,8rem)_repeat(4,minmax(0,1fr))]",
+    "grid-cols-[minmax(6rem,8rem)_repeat(5,minmax(0,1fr))]",
+    "grid-cols-[minmax(6rem,8rem)_repeat(6,minmax(0,1fr))]",
+    "grid-cols-[minmax(6rem,8rem)_repeat(7,minmax(0,1fr))]",
+    "grid-cols-[minmax(6rem,8rem)_repeat(8,minmax(0,1fr))]",
+    "grid-cols-[minmax(6rem,8rem)_repeat(9,minmax(0,1fr))]",
     "grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]",
     "grid-flow-col",
     "group",
@@ -461,6 +497,7 @@
     "hover:bg-destructive-hover",
     "hover:bg-primary-hover",
     "hover:border-destructive-hover",
+    "hover:border-ring",
     "hover:decoration-solid",
     "hover:text-foreground",
     "hover:underline",
@@ -472,6 +509,7 @@
     "italic",
     "items-baseline",
     "items-center",
+    "items-end",
     "items-start",
     "justify-between",
     "justify-center",
@@ -524,13 +562,16 @@
     "md:static",
     "md:text-sm",
     "min-h-11",
+    "min-h-16",
     "min-h-6",
     "min-h-dvh",
     "min-w-0",
     "min-w-5",
+    "min-w-[56rem]",
     "ms-1",
     "ms-auto",
     "mt-0.5",
+    "mt-1",
     "mt-1.5",
     "mx-auto",
     "no-underline",
@@ -553,7 +594,9 @@
     "p-5",
     "p-6",
     "pb-1.5",
+    "pb-2",
     "pb-4",
+    "pe-1",
     "pe-8",
     "peer",
     "peer-checked:bg-primary",
@@ -570,15 +613,18 @@
     "pointer-events-none",
     "ps-4",
     "ps-6",
+    "pt-1",
     "pt-3",
     "px-(--card-spacing)",
     "px-1",
     "px-2",
     "px-2.5",
     "px-3",
+    "px-3.5",
     "px-4",
     "px-5",
     "py-(--card-spacing)",
+    "py-1.5",
     "py-2",
     "py-2.5",
     "py-3",
@@ -590,6 +636,7 @@
     "right-[-15%]",
     "ring",
     "rounded-2xl",
+    "rounded-[2px]",
     "rounded-b-[inherit]",
     "rounded-full",
     "rounded-lg",
@@ -604,10 +651,12 @@
     "self-start",
     "shadow-sm",
     "shrink-0",
+    "size-1.5",
     "size-10",
     "size-11",
     "size-12",
     "size-14",
+    "size-2",
     "size-2.5",
     "size-3.5",
     "size-4",
@@ -700,6 +749,7 @@
     "w-[480px]",
     "w-[560px]",
     "w-[640px]",
+    "w-[960px]",
     "w-[calc(100%-2rem)]",
     "w-fit",
     "w-full",
@@ -720,6 +770,9 @@
     "alert-title",
     "ambient-backdrop",
     "badge",
+    "budget-item",
+    "budget-list",
+    "budget-ribbon",
     "button",
     "card",
     "card-action",
@@ -734,6 +787,8 @@
     "collapsible",
     "collapsible-content",
     "collapsible-trigger",
+    "command-bar",
+    "context-pane",
     "dialog-close",
     "dialog-content",
     "dialog-description",
@@ -754,10 +809,19 @@
     "field-description",
     "field-error",
     "field-label",
+    "floor",
+    "floor-agents",
+    "floor-cell",
+    "floor-corner",
+    "floor-gate",
+    "floor-grid",
+    "floor-line",
+    "floor-station",
     "input",
     "kbd",
     "key-value-table",
     "label",
+    "line-strip",
     "mark",
     "meter",
     "nav",
@@ -772,6 +836,8 @@
     "outcome-title",
     "rich-text",
     "risk-chip",
+    "scrubber",
+    "scrubber-input",
     "separator",
     "setting-group",
     "setting-row",
@@ -810,7 +876,10 @@
     "timeline-status",
     "timeline-time",
     "timeline-title",
-    "uncertainty-meter"
+    "uncertainty-meter",
+    "work-token",
+    "work-token-mark",
+    "work-token-state"
   ],
   "recipes": [
     "components-alert--variants",
@@ -879,6 +948,12 @@
     "tankster-console--money-strip",
     "tankster-console--navigation",
     "tankster-console--trend",
+    "tankster-floor--ask-for-a-plan",
+    "tankster-floor--budgets",
+    "tankster-floor--grid",
+    "tankster-floor--line-strips",
+    "tankster-floor--replay",
+    "tankster-floor--tokens",
     "tankster-outcome--tones",
     "tankster-richtext--long-word",
     "tankster-richtext--mixed",
@@ -1014,6 +1089,43 @@
     "badgeVariants": {
       "kind": "function"
     },
+    "BudgetItem": {
+      "kind": "component",
+      "props": {
+        "detail": {
+          "optional": true
+        },
+        "name": {
+          "optional": false
+        },
+        "state": {
+          "optional": false
+        },
+        "tone": {
+          "optional": true,
+          "values": [
+            "destructive",
+            "primary",
+            "signal",
+            "warning"
+          ]
+        },
+        "value": {
+          "optional": false
+        }
+      }
+    },
+    "BudgetRibbon": {
+      "kind": "component",
+      "props": {
+        "title": {
+          "optional": false
+        },
+        "wall": {
+          "optional": true
+        }
+      }
+    },
     "Button": {
       "kind": "component",
       "props": {
@@ -1147,6 +1259,30 @@
       "props": {}
     },
     "CollapsibleTrigger": {
+      "kind": "component",
+      "props": {}
+    },
+    "CommandBar": {
+      "kind": "component",
+      "props": {
+        "hint": {
+          "optional": true
+        },
+        "inputProps": {
+          "optional": true
+        },
+        "label": {
+          "optional": false
+        },
+        "placeholder": {
+          "optional": true
+        },
+        "submitLabel": {
+          "optional": false
+        }
+      }
+    },
+    "ContextPane": {
       "kind": "component",
       "props": {}
     },
@@ -1383,6 +1519,60 @@
       "kind": "component",
       "props": {}
     },
+    "FloorCell": {
+      "kind": "component",
+      "props": {
+        "note": {
+          "optional": true
+        },
+        "running": {
+          "optional": true
+        }
+      }
+    },
+    "FloorCorner": {
+      "kind": "component",
+      "props": {}
+    },
+    "FloorGrid": {
+      "kind": "component",
+      "props": {
+        "stations": {
+          "optional": false
+        }
+      }
+    },
+    "FloorLine": {
+      "kind": "component",
+      "props": {
+        "name": {
+          "optional": false
+        },
+        "state": {
+          "optional": true
+        }
+      }
+    },
+    "FloorStation": {
+      "kind": "component",
+      "props": {
+        "agents": {
+          "optional": true
+        },
+        "gate": {
+          "optional": true
+        },
+        "meta": {
+          "optional": true
+        },
+        "name": {
+          "optional": false
+        },
+        "running": {
+          "optional": true
+        }
+      }
+    },
     "Input": {
       "kind": "component",
       "props": {}
@@ -1411,6 +1601,17 @@
     "Label": {
       "kind": "component",
       "props": {}
+    },
+    "LineStrip": {
+      "kind": "component",
+      "props": {
+        "label": {
+          "optional": false
+        },
+        "segments": {
+          "optional": false
+        }
+      }
     },
     "Mark": {
       "kind": "component",
@@ -1504,6 +1705,27 @@
     "outcomeIconVariants": {
       "kind": "function"
     },
+    "Plan": {
+      "kind": "component",
+      "props": {}
+    },
+    "PlanStep": {
+      "kind": "component",
+      "props": {
+        "facts": {
+          "optional": true
+        },
+        "kind": {
+          "optional": false,
+          "values": [
+            "free",
+            "unavailable",
+            "write",
+            "yours"
+          ]
+        }
+      }
+    },
     "RichText": {
       "kind": "component",
       "props": {}
@@ -1518,6 +1740,17 @@
             "low",
             "medium"
           ]
+        }
+      }
+    },
+    "Scrubber": {
+      "kind": "component",
+      "props": {
+        "label": {
+          "optional": false
+        },
+        "valueText": {
+          "optional": false
         }
       }
     },
@@ -1824,6 +2057,36 @@
             "partial",
             "unknown"
           ]
+        }
+      }
+    },
+    "WorkToken": {
+      "kind": "component",
+      "props": {
+        "number": {
+          "optional": true
+        },
+        "repo": {
+          "optional": false
+        },
+        "selected": {
+          "optional": true
+        },
+        "state": {
+          "optional": true,
+          "values": [
+            "done",
+            "held",
+            "moving",
+            "waiting",
+            "working"
+          ]
+        },
+        "station": {
+          "optional": true
+        },
+        "status": {
+          "optional": true
         }
       }
     }

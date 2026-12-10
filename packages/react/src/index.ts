@@ -43,6 +43,22 @@ export { AmbientBackdrop } from "./components/tankster/ambient-backdrop.tsx"
 export { ClaimQuote } from "./components/tankster/claim-quote.tsx"
 export { CodeDisplay } from "./components/tankster/code-display.tsx"
 export { FactList, FactItem } from "./components/tankster/fact-list.tsx"
+export {
+  FloorGrid,
+  FloorCorner,
+  FloorStation,
+  FloorLine,
+  FloorCell,
+  WorkToken,
+  LineStrip,
+  BudgetRibbon,
+  BudgetItem,
+  Scrubber,
+  CommandBar,
+  Plan,
+  PlanStep,
+  ContextPane,
+} from "./components/tankster/floor.tsx"
 export { Evidence } from "./components/tankster/evidence.tsx"
 export { Mark } from "./components/tankster/mark.tsx"
 export { Nav, NavList, NavItem, NavLink, NavInset } from "./components/tankster/nav.tsx"
