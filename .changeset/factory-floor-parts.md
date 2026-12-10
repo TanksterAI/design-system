@@ -1,5 +1,4 @@
 ---
-"@tanksterai/tokens": minor
 "@tanksterai/react": minor
 "@tanksterai/css": minor
 ---

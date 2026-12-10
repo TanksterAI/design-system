@@ -178,6 +178,13 @@ describe.each(Object.entries(THEMES))("%s theme", (_, t) => {
         expect(worst(s.rgb(role), bgs), `${role} against ${name}`).toBeGreaterThanOrEqual(UI)
       }
     }
+    // A work token is a popover-filled button inside a floor cell (glass-inset on glass): its resting
+    // edge (input) and its held, working, hover and pressed edges (warning, signal, ring) must show
+    // against both the token's own fill and the cell around it.
+    for (const role of ["input", "warning", "signal", "ring"]) {
+      expect(contrast(s.rgb(role), s.rgb("popover")), `work token ${role} edge on its popover fill`).toBeGreaterThanOrEqual(UI)
+      expect(worst(s.rgb(role), s.inset), `work token ${role} edge on the floor cell`).toBeGreaterThanOrEqual(UI)
+    }
     // UncertaintyMeter's segments (success and warning fills, muted-foreground dashed outlines) sit on the
     // action card's glass-inset and on glass: the roles above reach 3:1 on both, which covers them; its
     // words are foreground.

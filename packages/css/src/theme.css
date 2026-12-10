@@ -321,6 +321,11 @@
     outline: 2px solid CanvasText;
     outline-offset: -2px;
   }
+  /* Focus wins over the pressed outline, so a focused chosen token still shows where focus is. */
+  [data-slot="work-token"][aria-pressed="true"]:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
   /* The current page keeps its indicator and gains an outline, since its tint is dropped. */
   [data-slot="nav-link"][aria-current="page"] {
     outline: 2px solid CanvasText;

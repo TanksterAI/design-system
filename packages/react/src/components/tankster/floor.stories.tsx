@@ -32,11 +32,11 @@ type Story = StoryObj<typeof meta>
 function ChoosableTokens() {
   const [chosen, setChosen] = React.useState<string | null>(null)
   const tokens = [
-    { id: "a", repo: "ci-control-room", number: "#7", status: "Held 38 min", state: "held" },
+    { id: "a", repo: "ci-control-room", number: "#7", status: "38 min", state: "held" },
     { id: "b", repo: "agent-os", number: "#62", status: "22 min in", state: "working" },
     { id: "c", repo: "rhapsode", number: "#20", status: "9 min", state: "waiting" },
-    { id: "d", repo: "mcp-workers", number: "#98", status: "Shipped 15:20", state: "done" },
-    { id: "e", repo: "Launch drafts", status: "Held 6 h", state: "held" },
+    { id: "d", repo: "mcp-workers", number: "#98", status: "15:20", state: "done" },
+    { id: "e", repo: "Launch drafts", status: "6 h", state: "held" },
   ] as const
   return (
     <div className="grid w-[420px] grid-cols-2 gap-2">
@@ -62,13 +62,15 @@ export const Tokens: Story = {
   render: () => <ChoosableTokens />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const held = canvas.getByRole("button", { name: /^Held: ci-control-room ?#7 Held 38 min at Verify$/ })
+    const held = canvas.getByRole("button", { name: /^Held\s+ci-control-room\s*#7\s+38 min\s+at Verify$/ })
     await expect(held).toHaveAttribute("aria-pressed", "false")
     await userEvent.click(held)
     await expect(held).toHaveAttribute("aria-pressed", "true")
-    await expect(canvas.getByRole("button", { name: /^Agent working: agent-os/ })).toHaveAttribute("aria-pressed", "false")
+    await expect(canvas.getByRole("button", { name: /^Agent working\s+agent-os/ })).toHaveAttribute("aria-pressed", "false")
     await userEvent.click(held)
     await expect(held).toHaveAttribute("aria-pressed", "false")
+    // The state is a visible word, not only a colour.
+    await expect(within(held).getByText("Held", { exact: true })).toBeVisible()
     // The mark is decoration: the words carry the state.
     for (const mark of Array.from(canvasElement.querySelectorAll('[data-slot="work-token-mark"]'))) {
       await expect(mark).toHaveAttribute("aria-hidden", "true")
@@ -96,7 +98,7 @@ export const Grid: Story = {
           <WorkToken repo="agent-os" number="#62" status="22 min in" state="working" station="Build" />
         </FloorCell>
         <FloorCell>
-          <WorkToken repo="ci-control-room" number="#7" status="Held 38 min" state="held" station="Verify" />
+          <WorkToken repo="ci-control-room" number="#7" status="38 min" state="held" station="Verify" />
           <WorkToken repo="tankster-infra" number="#41" status="Running" station="Verify" />
         </FloorCell>
         <FloorCell>
@@ -164,7 +166,9 @@ export const Budgets: Story = {
     await expect(canvas.getByRole("region", { name: "Budgets before the wall" })).toBeVisible()
     await expect(canvas.getByRole("meter", { name: "KV reads: 61% used, Amber" })).toHaveAttribute("value", "61")
     await expect(canvas.getByRole("meter", { name: "Claude API: 0% used, £0" })).toBeVisible()
-    await expect(canvas.getAllByRole("listitem")).toHaveLength(4)
+    const list = canvas.getByRole("list", { name: "Budgets before the wall" })
+    await expect(list).toHaveAttribute("tabindex", "0")
+    await expect(within(list).getAllByRole("listitem")).toHaveLength(4)
   },
 }
 
@@ -245,6 +249,7 @@ export const AskForAPlan: Story = {
     const canvas = within(canvasElement)
     await expect(canvas.getByRole("complementary", { name: "Needs you" })).toBeVisible()
     const box = canvas.getByRole("textbox", { name: "Tell the Foreman" })
+    await expect(box).toHaveAccessibleDescription("Plans use only catalogued actions. Every write asks for your passkey.")
     await userEvent.click(canvas.getByRole("button", { name: "Unstick everything held over 30 min" }))
     await expect(box).toHaveValue("Unstick everything held over 30 min")
     await userEvent.click(canvas.getByRole("button", { name: "Make a plan" }))
@@ -254,7 +259,8 @@ export const AskForAPlan: Story = {
     await expect(steps[0]).toHaveTextContent("Write · passkey")
     await expect(steps[1]).toHaveTextContent("Yours")
     await expect(steps[2]).toHaveTextContent("Not available yet")
-    // The plan numbers itself.
-    await expect(getComputedStyle(steps[2], "::before").content).toBe("counter(plan)")
+    // The plan numbers itself: each step increments the plan counter, so the third shows 3.
+    await expect(getComputedStyle(steps[2]).counterIncrement).toBe("plan 1")
+    await expect(getComputedStyle(plan).counterReset).toBe("plan 0")
   },
 }

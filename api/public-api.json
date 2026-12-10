@@ -217,8 +217,9 @@
     "aria-invalid:border-destructive",
     "aria-invalid:ring-3",
     "aria-invalid:ring-[color-mix(in_oklab,var(--destructive),transparent_70%)]",
-    "aria-pressed:ring-2",
-    "aria-pressed:ring-ring",
+    "aria-pressed:-outline-offset-4",
+    "aria-pressed:outline-2",
+    "aria-pressed:outline-ring",
     "auto-cols-[minmax(9rem,1fr)]",
     "auto-cols-fr",
     "auto-rows-min",
@@ -875,7 +876,8 @@
     "timeline-title",
     "uncertainty-meter",
     "work-token",
-    "work-token-mark"
+    "work-token-mark",
+    "work-token-state"
   ],
   "recipes": [
     "components-alert--variants",

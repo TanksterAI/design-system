@@ -137,7 +137,7 @@ const EVERY_COMPONENT = (
           <FloorStation name="Heal" meta="Not running yet" running={false} />
           <FloorLine name="Software" state="1 held" />
           <FloorCell note="Busy">
-            <WorkToken repo="ci-control-room" number="#7" status="Held 38 min" state="held" station="Verify" selected />
+            <WorkToken repo="ci-control-room" number="#7" status="38 min" state="held" station="Verify" selected />
           </FloorCell>
           <FloorCell running={false} note="never shown" />
         </FloorGrid>
@@ -554,7 +554,7 @@ describe("the approval card's parts", () => {
   test("the floor's parts say every state in words, and a dark station shows nothing", () => {
     const token = /<button[^>]*data-slot="work-token"[^>]*>[\s\S]*?<\/button>/.exec(html)![0]
     expect(attributes(token, /<button[^>]*>/)).toMatchObject({ type: "button", "aria-pressed": "true", "data-state": "held" })
-    expect(token).toContain('<span class="sr-only">Held: </span>')
+    expect(token).toMatch(/data-slot="work-token-state"[^>]*>Held<\/span>/)
     expect(token).toContain(">at Verify<")
     expect(token).toMatch(/data-slot="work-token-mark"[^>]*aria-hidden="true"|aria-hidden="true"[^>]*data-slot="work-token-mark"/)
     expect(html).toContain("Held gate: ")
@@ -562,7 +562,8 @@ describe("the approval card's parts", () => {
     expect(attributes(html, /<div[^>]*data-slot="floor"[^>]*>/)).toMatchObject({ role: "region", tabindex: "0", "aria-label": "The floor" })
     expect(html).toContain('aria-label="KV reads: 61% used, Amber"')
     expect(attributes(html, /<input[^>]*type="range"[^>]*>/)).toMatchObject({ "aria-valuetext": "14:20" })
-    expect(attributes(html, /<form[^>]*data-slot="command-bar"[^>]*>/)).toMatchObject({ role: "search" })
+    expect(attributes(html, /<form[^>]*data-slot="command-bar"[^>]*>/)).not.toHaveProperty("role")
+    expect(html).toMatch(/<input[^>]*aria-describedby="[^"]*-hint"/)
     expect(html).toContain("Write · passkey")
     expect(html).toContain("Not available yet")
     expect(html).not.toMatch(/data-slot="(floor|work-token|plan-step|context-pane|budget-item|scrubber)[^"]*"[^>]*style=/)

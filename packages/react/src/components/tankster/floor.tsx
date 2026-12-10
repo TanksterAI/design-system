@@ -1,6 +1,7 @@
 import * as React from "react"
 
 import { cn } from "../../lib/utils.ts"
+import { Button } from "../ui/button.tsx"
 import { Meter } from "../ui/meter.tsx"
 
 /*
@@ -111,7 +112,7 @@ function FloorStation({
         </span>
       ) : null}
       {agents && agents.length > 0 ? (
-        <ul data-slot="floor-agents" aria-label="Agents here" className="m-0 flex list-none flex-col gap-0.5 p-0 text-muted-foreground">
+        <ul data-slot="floor-agents" role="list" aria-label="Agents here" className="m-0 flex list-none flex-col gap-0.5 p-0 text-muted-foreground">
           {agents.map((agent, i) => (
             <li key={i} className="inline-flex items-center gap-1">
               <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-signal" />
@@ -184,8 +185,8 @@ const TOKEN_STATE_WORDS = {
 
 /**
  * One item on the floor (a pull request, a run): a real button that opens its details, pressed while
- * they are shown. It says what it is (`repo`, then `number`), its state in words before anything else
- * a screen reader hears (`Held:`), and its status ("Held 38 min"). A held item has a square amber mark
+ * they are shown. Its state is a visible word on its first line ("Held"), read first by a screen
+ * reader too, then what it is (`repo`, `number`) and its status ("38 min"); the mark only repeats it. A held item has a square amber mark
  * and an amber edge; an agent working on it, a signal ring. `station` names where it is for screen
  * readers, since the grid's column is only seen.
  */
@@ -203,7 +204,7 @@ function WorkToken({
   repo: React.ReactNode
   /** Its number, when it has one: "#7". */
   number?: React.ReactNode
-  /** Its status in words: "Held 38 min", "Shipped 15:20". */
+  /** Its status in words, after the state word: "38 min", "15:20". */
   status?: React.ReactNode
   state?: "moving" | "working" | "held" | "waiting" | "done"
   /** The station it is at, said to screen readers only. */
@@ -218,10 +219,11 @@ function WorkToken({
       data-state={state}
       aria-pressed={selected ? "true" : "false"}
       className={cn(
-        "flex w-full min-w-0 items-start gap-1.5 rounded-lg border border-border bg-popover px-2 py-1.5 text-start text-xs text-foreground",
+        "flex w-full min-w-0 items-start gap-1.5 rounded-lg border border-input bg-popover px-2 py-1.5 text-start text-xs text-foreground",
         "transition-[border-color,box-shadow] duration-150 outline-none",
         "data-[state=held]:border-warning data-[state=working]:border-signal",
-        "hover:border-ring focus-visible:ring-3 focus-visible:ring-ring aria-pressed:ring-2 aria-pressed:ring-ring",
+        "hover:border-ring focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        "aria-pressed:outline-2 aria-pressed:-outline-offset-4 aria-pressed:outline-ring",
         className,
       )}
       {...props}
@@ -237,10 +239,10 @@ function WorkToken({
         )}
       />
       <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="font-semibold [overflow-wrap:break-word]">
-          <span className="sr-only">{`${TOKEN_STATE_WORDS[state]}: `}</span>
-          {repo}
+        <span data-slot="work-token-state" className="font-semibold">
+          {TOKEN_STATE_WORDS[state]}
         </span>
+        <span className="font-semibold [overflow-wrap:break-word]">{repo}</span>
         {number || status ? (
           <span className="text-muted-foreground">
             {number ? <strong className="font-semibold text-foreground">{number}</strong> : null}
@@ -312,7 +314,14 @@ function BudgetRibbon({
         </h2>
         {wall ? <p className="m-0 text-sm">{wall}</p> : null}
       </div>
-      <ul className="m-0 grid list-none auto-cols-[minmax(9rem,1fr)] grid-flow-col gap-3 overflow-x-auto p-0">{children}</ul>
+      <ul
+        role="list"
+        tabIndex={0}
+        aria-labelledby={id}
+        className="m-0 grid list-none auto-cols-[minmax(9rem,1fr)] grid-flow-col gap-3 overflow-x-auto rounded-lg p-0 outline-none focus-visible:ring-3 focus-visible:ring-ring"
+      >
+        {children}
+      </ul>
     </section>
   )
 }
@@ -364,7 +373,7 @@ function Scrubber({
   max = 100,
   step = 1,
   ...props
-}: Omit<React.ComponentProps<"input">, "type" | "style" | "children"> & {
+}: Omit<React.ComponentProps<"input">, "type" | "style" | "children" | "id"> & {
   label: React.ReactNode
   /** The time the input stands at, in words: "14:20". */
   valueText: string
@@ -376,7 +385,7 @@ function Scrubber({
         <label htmlFor={id} className="text-muted-foreground">
           {label}
         </label>
-        <output htmlFor={id} className="font-semibold tabular-nums">
+        <output htmlFor={id} aria-hidden="true" className="font-semibold tabular-nums">
           {valueText}
         </output>
       </span>
@@ -419,8 +428,9 @@ function CommandBar({
   inputProps?: Omit<React.ComponentProps<"input">, "style" | "id" | "type">
 }) {
   const id = React.useId()
+  const hintId = `${id}-hint`
   return (
-    <form data-slot="command-bar" role="search" className={cn("flex flex-col gap-2.5", className)} {...props}>
+    <form data-slot="command-bar" className={cn("flex flex-col gap-2.5", className)} {...props}>
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex min-w-0 flex-[1_1_20rem] flex-col gap-1.5">
           <label htmlFor={id} className="text-sm font-semibold">
@@ -432,20 +442,21 @@ function CommandBar({
             data-slot="input"
             autoComplete="off"
             placeholder={placeholder}
+            aria-describedby={hint ? hintId : undefined}
             className="h-11 w-full min-w-0 rounded-xl border border-input bg-inset px-3.5 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring"
             {...inputProps}
           />
         </div>
-        <button
-          type="submit"
-          data-slot="button"
-          className="inline-flex h-11 shrink-0 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors duration-150 outline-none hover:bg-primary-hover focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-        >
+        <Button type="submit" size="lg" className="h-11 shrink-0">
           {submitLabel}
-        </button>
+        </Button>
       </div>
       {children ? <div className="flex flex-wrap items-center gap-2">{children}</div> : null}
-      {hint ? <p className="m-0 text-xs text-muted-foreground">{hint}</p> : null}
+      {hint ? (
+        <p id={hintId} className="m-0 text-xs text-muted-foreground">
+          {hint}
+        </p>
+      ) : null}
     </form>
   )
 }
@@ -459,7 +470,7 @@ const PLAN_KIND_WORDS = {
 
 /** An agent's plan: numbered steps, in the order they run. */
 function Plan({ className, ...props }: Omit<React.ComponentProps<"ol">, "style">) {
-  return <ol data-slot="plan" className={cn("m-0 flex list-none flex-col gap-2 p-0 [counter-reset:plan]", className)} {...props} />
+  return <ol data-slot="plan" role="list" className={cn("m-0 flex list-none flex-col gap-2 p-0 [counter-reset:plan]", className)} {...props} />
 }
 
 /**
