@@ -62,6 +62,8 @@ describe("dependency overrides", () => {
     expect(overrideProblems({}, rows, "2026-11-01")).toEqual([
       "glob: in the table but not an override in package.json",
       "ws: in the table but not an override in package.json",
+      "semver@^6.0.0: in the table but not an override in package.json",
+      "semver@^7.0.0: in the table but not an override in package.json",
     ])
   })
 })
