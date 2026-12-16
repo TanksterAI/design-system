@@ -495,6 +495,14 @@ export const FAMILIES = [
     summary: "Someone else's words, labelled as a claim: the agent's reason for asking, or that it gave none.",
   },
   {
+    name: "Site frame", src: "tankster/site.tsx",
+    parts: ["SiteHeader", "SiteBrand", "SiteNav", "SiteNavLink", "SiteFooter", "SiteFooterText", "SiteFooterLinks", "SiteFooterLink", "PageHeader", "PageEyebrow", "PageTitle", "PageLede"],
+    group: "Tankster", height: 300,
+    stories: [{ file: "tankster/site.stories.tsx", name: "Header" }, { file: "tankster/site.stories.tsx", name: "Footer" }],
+    summary: "The frame of a public page: a header whose links fold into a Menu button on a phone, the footer, and the heading that opens a page.",
+    rules: ["A page has one `SiteNav`: its menu is a native popover with a fixed id, so it works with no script.", "The current link is `current` (`aria-current=\"page\"`): heavier and underlined, never colour alone.", "One `PageTitle` (`h1`) per page."],
+  },
+  {
     name: "RichText", src: "tankster/rich-text.tsx", parts: ["RichText"], group: "Tankster", height: 300,
     stories: [{ file: "tankster/rich-text.stories.tsx", name: "NumberedList" }],
     summary: "Words with structure: paragraphs, numbered and bulleted lists, bold and inline code, for a value that is more than one line.",
