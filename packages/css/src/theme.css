@@ -306,7 +306,11 @@
   [data-slot="floor"]:focus-visible,
   [data-slot="budget-list"]:focus-visible,
   [data-slot="work-token"]:focus-visible,
-  [data-slot="scrubber-input"]:focus-visible {
+  [data-slot="scrubber-input"]:focus-visible,
+  [data-slot="site-brand"]:focus-visible,
+  [data-slot="site-menu-button"]:focus-visible,
+  [data-slot="site-nav-link"]:focus-visible,
+  [data-slot="site-footer-link"]:focus-visible {
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }
@@ -340,6 +344,18 @@
   [data-slot="nav-link"][aria-current="page"]::after {
     forced-color-adjust: none;
     background-color: Highlight;
+  }
+  /* The menu panel and the current page keep an edge and an outline, since their fill and tint are dropped. */
+  [data-slot="site-menu"] {
+    border: 1px solid CanvasText;
+  }
+  [data-slot="site-nav-link"][data-current="true"] {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
+  }
+  [data-slot="site-nav-link"][data-current="true"]:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
   }
   /* An invalid control's edge cannot change colour here, so it gets heavier. */
   [aria-invalid="true"]:is([data-slot="input"], input, textarea, select) {

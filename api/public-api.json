@@ -150,6 +150,7 @@
     "[&::-webkit-meter-suboptimum-value]:bg-none",
     "[&::-webkit-meter-suboptimum-value]:rounded-full",
     "[&>*+*]:mt-2",
+    "[&>a]:text-foreground",
     "[&>a]:underline",
     "[&>a]:underline-offset-4",
     "[&>svg]:pointer-events-none",
@@ -307,7 +308,12 @@
     "data-[current=true]:[&_svg]:text-brand-text",
     "data-[current=true]:after:bg-brand-text",
     "data-[current=true]:bg-[color-mix(in_oklab,var(--primary),transparent_88%)]",
+    "data-[current=true]:decoration-2",
+    "data-[current=true]:decoration-brand-text",
+    "data-[current=true]:font-semibold",
     "data-[current=true]:text-foreground",
+    "data-[current=true]:underline",
+    "data-[current=true]:underline-offset-8",
     "data-[disabled=true]:cursor-not-allowed",
     "data-[live=false]:fill-muted-foreground",
     "data-[live=true]:animate-signal-pulse",
@@ -403,6 +409,7 @@
     "gap-x-3",
     "gap-x-4",
     "gap-y-1",
+    "gap-y-2",
     "glass",
     "glass-inset",
     "glow-primary",
@@ -505,6 +512,7 @@
     "inline-block",
     "inline-flex",
     "inset-0",
+    "inset-x-4",
     "isolate",
     "italic",
     "items-baseline",
@@ -531,6 +539,8 @@
     "m-0",
     "m-auto",
     "max-h-[calc(100%-2rem)]",
+    "max-h-[calc(100dvh-6rem)]",
+    "max-w-5xl",
     "max-w-[300px]",
     "max-w-[420px]",
     "max-w-[680px]",
@@ -546,21 +556,38 @@
     "md:after:top-1/4",
     "md:after:w-0.5",
     "md:auto-cols-auto",
+    "md:bg-transparent",
+    "md:border-0",
+    "md:data-[current=true]:text-foreground",
     "md:data-[placement=app]:bottom-auto",
     "md:data-[placement=app]:inset-x-auto",
     "md:data-[placement=app]:self-start",
     "md:data-[placement=app]:sticky",
     "md:data-[placement=app]:top-4",
     "md:data-[placement=app]:w-56",
+    "md:flex",
     "md:flex-row",
+    "md:gap-2",
     "md:gap-2.5",
     "md:grid-flow-row",
     "md:hidden",
+    "md:hover:text-foreground",
+    "md:items-center",
     "md:justify-start",
+    "md:m-0",
+    "md:max-h-none",
+    "md:min-h-10",
+    "md:min-h-8",
     "md:ms-auto",
+    "md:overflow-visible",
+    "md:p-0",
     "md:px-3",
+    "md:rounded-none",
+    "md:shadow-none",
     "md:static",
+    "md:text-muted-foreground",
     "md:text-sm",
+    "md:w-auto",
     "min-h-11",
     "min-h-16",
     "min-h-6",
@@ -587,6 +614,7 @@
     "overflow-hidden",
     "overflow-visible",
     "overflow-x-auto",
+    "overflow-y-auto",
     "p-0",
     "p-1.5",
     "p-2",
@@ -630,6 +658,7 @@
     "py-3",
     "py-3.5",
     "py-4",
+    "py-8",
     "reduce-transparency:hidden",
     "relative",
     "resize",
@@ -649,6 +678,7 @@
     "rtl:group-data-[size=sm]/switch:peer-checked:-translate-x-3.5",
     "select-none",
     "self-start",
+    "shadow-[0_18px_48px_-12px_var(--glass-shadow)]",
     "shadow-sm",
     "shrink-0",
     "size-1.5",
@@ -673,6 +703,8 @@
     "sm:flex-wrap",
     "sm:justify-end",
     "sm:p-10",
+    "sm:px-6",
+    "sm:text-4xl",
     "sr-only",
     "start-[3px]",
     "starting:open:opacity-0",
@@ -715,9 +747,11 @@
     "top-0.5",
     "top-1/2",
     "top-3",
+    "top-[4.5rem]",
     "tracking-[0.14em]",
     "tracking-[0.18em]",
     "tracking-tight",
+    "tracking-wide",
     "tracking-widest",
     "transition-[background-color,border-color,box-shadow]",
     "transition-[background-color,border-color,color,box-shadow,scale]",
@@ -751,6 +785,7 @@
     "w-[640px]",
     "w-[960px]",
     "w-[calc(100%-2rem)]",
+    "w-auto",
     "w-fit",
     "w-full",
     "whitespace-nowrap",
@@ -834,6 +869,10 @@
     "outcome-description",
     "outcome-icon",
     "outcome-title",
+    "page-eyebrow",
+    "page-header",
+    "page-lede",
+    "page-title",
     "rich-text",
     "risk-chip",
     "scrubber",
@@ -842,6 +881,18 @@
     "setting-group",
     "setting-row",
     "short-id",
+    "site-brand",
+    "site-footer",
+    "site-footer-item",
+    "site-footer-link",
+    "site-footer-links",
+    "site-footer-text",
+    "site-header",
+    "site-menu",
+    "site-menu-button",
+    "site-nav",
+    "site-nav-item",
+    "site-nav-link",
     "skeleton",
     "sparkline",
     "sparkline-line",
@@ -958,6 +1009,9 @@
     "tankster-richtext--long-word",
     "tankster-richtext--mixed",
     "tankster-richtext--numbered-list",
+    "tankster-site--footer",
+    "tankster-site--header",
+    "tankster-site--page",
     "tankster-steps--failed",
     "tankster-steps--pairing"
   ],
@@ -1705,6 +1759,22 @@
     "outcomeIconVariants": {
       "kind": "function"
     },
+    "PageEyebrow": {
+      "kind": "component",
+      "props": {}
+    },
+    "PageHeader": {
+      "kind": "component",
+      "props": {}
+    },
+    "PageLede": {
+      "kind": "component",
+      "props": {}
+    },
+    "PageTitle": {
+      "kind": "component",
+      "props": {}
+    },
     "Plan": {
       "kind": "component",
       "props": {}
@@ -1822,6 +1892,46 @@
         },
         "value": {
           "optional": false
+        }
+      }
+    },
+    "SiteBrand": {
+      "kind": "component",
+      "props": {}
+    },
+    "SiteFooter": {
+      "kind": "component",
+      "props": {}
+    },
+    "SiteFooterLink": {
+      "kind": "component",
+      "props": {}
+    },
+    "SiteFooterLinks": {
+      "kind": "component",
+      "props": {}
+    },
+    "SiteFooterText": {
+      "kind": "component",
+      "props": {}
+    },
+    "SiteHeader": {
+      "kind": "component",
+      "props": {}
+    },
+    "SiteNav": {
+      "kind": "component",
+      "props": {
+        "menuLabel": {
+          "optional": true
+        }
+      }
+    },
+    "SiteNavLink": {
+      "kind": "component",
+      "props": {
+        "current": {
+          "optional": true
         }
       }
     },

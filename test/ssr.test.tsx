@@ -28,6 +28,8 @@ const { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent, EmptyMed
 const { Nav, NavList, NavItem, NavLink, NavInset } = ui
 const { FloorGrid, FloorCorner, FloorStation, FloorLine, FloorCell, WorkToken, LineStrip, BudgetRibbon, BudgetItem } = ui
 const { Scrubber, CommandBar, Plan, PlanStep, ContextPane } = ui
+const { SiteHeader, SiteBrand, SiteNav, SiteNavLink, SiteFooter, SiteFooterText, SiteFooterLinks, SiteFooterLink } = ui
+const { PageHeader, PageEyebrow, PageTitle, PageLede } = ui
 
 const OCID = "ocid1.instance.oc1.uk-london-1.anwgiljrz6zkcfqc4bn3xvp5qmdr7wuyhlk2tqfxnj4y3o2ek2q7a"
 
@@ -220,6 +222,26 @@ const EVERY_COMPONENT = (
           </NavList>
         </Nav>
         <NavInset />
+        <PageHeader>
+          <PageEyebrow>About</PageEyebrow>
+          <PageTitle>What we build</PageTitle>
+          <PageLede>Who we are, in plain words.</PageLede>
+        </PageHeader>
+        <SiteHeader>
+          <SiteBrand href="/">Tankster AI</SiteBrand>
+          <SiteNav aria-label="Site">
+            <SiteNavLink href="/about" current>
+              About
+            </SiteNavLink>
+            <SiteNavLink href="/products">Products</SiteNavLink>
+          </SiteNav>
+        </SiteHeader>
+        <SiteFooter>
+          <SiteFooterText>Registered in England and Wales.</SiteFooterText>
+          <SiteFooterLinks>
+            <SiteFooterLink href="/privacy">Privacy policy</SiteFooterLink>
+          </SiteFooterLinks>
+        </SiteFooter>
       </CardContent>
       <CardFooter>Footer</CardFooter>
     </Card>
@@ -266,6 +288,16 @@ describe("server rendering", () => {
     const nameHead = /<th data-slot="table-head"[^>]*>Name<\/th>/.exec(html)?.[0] ?? ""
     expect(nameHead).not.toBe("")
     expect(nameHead).not.toContain("aria-sort")
+  })
+
+  test("the site menu works without script: a native popover opened by its button, with no style attribute", () => {
+    const button = attributes(html, /<button[^>]*data-slot="site-menu-button"[^>]*>/)
+    expect(button).toMatchObject({ type: "button", popovertarget: "site-menu" })
+    const menu = attributes(html, /<ul[^>]*data-slot="site-menu"[^>]*>/)
+    expect(menu).toMatchObject({ id: "site-menu", popover: "auto", role: "list" })
+    // The current page says so, and the menu icon is decoration.
+    expect(attributes(html, /<a[^>]*data-slot="site-nav-link"[^>]*aria-current="page"[^>]*>/)).toMatchObject({ "aria-current": "page" })
+    expect(/<button[^>]*data-slot="site-menu-button"[^>]*><svg[^>]*aria-hidden="true"/.test(html)).toBe(true)
   })
 
   test("the empty state's icon is decoration", () => {
