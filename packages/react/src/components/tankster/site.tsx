@@ -79,9 +79,9 @@ function SiteNav({
         data-slot="site-menu"
         className={cn(
           // A phone: a panel on the popover surface, under the header.
-          "fixed inset-x-4 top-[4.5rem] m-0 grid max-h-[calc(100dvh-6rem)] w-auto list-none gap-1 overflow-y-auto rounded-2xl border border-border bg-popover p-2 text-popover-foreground shadow-[0_18px_48px_-12px_var(--glass-shadow)]",
+          "fixed inset-x-4 top-[4.5rem] m-0 max-h-[calc(100dvh-6rem)] w-auto list-none gap-1 overflow-y-auto [&:popover-open]:grid rounded-2xl border border-border bg-popover p-2 text-popover-foreground shadow-[0_18px_48px_-12px_var(--glass-shadow)]",
           // From md: no panel, the links in a row on the page.
-          "md:static md:m-0 md:flex md:max-h-none md:w-auto md:flex-row md:items-center md:gap-2 md:overflow-visible md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none",
+          "md:static md:m-0 md:flex md:[&:popover-open]:flex md:max-h-none md:w-auto md:flex-row md:items-center md:gap-2 md:overflow-visible md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none",
         )}
       >
         {children}
