@@ -48,6 +48,9 @@ describe.each(svgs)("%s", (file) => {
   test(file.includes("-animated") ? "stops under reduced motion" : "does not move", () => {
     const moves = /<animate/.test(text)
     expect(moves).toBe(file.includes("-animated"))
+    // Timings keep their precision: rounding keyTimes to a tenth of the loop once turned the letter-by-letter
+    // electrocution into jumps of almost a second.
+    if (moves) expect(text).toMatch(/keyTimes="[^"]*\d\.\d{3}/)
     if (moves) expect(text).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.mo\s*\{\s*display:\s*none\s*\}\s*\}/)
   })
   test("stays within its size budget", () => {
