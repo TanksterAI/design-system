@@ -1,0 +1,56 @@
+// The Tankster AI logo kit, on the built @tanksterai/css (dist/brand). Every file is listed in index.json with
+// its use; nothing runs script or reaches the network; stills never move; every moving file stops under
+// prefers-reduced-motion and falls back to its still; sizes stay small enough for a page or an <img>.
+import { readdirSync, readFileSync, statSync } from "node:fs"
+import path from "node:path"
+
+import { describe, expect, test } from "vitest"
+
+const DIST = path.resolve(import.meta.dirname, "../packages/css/dist/brand")
+
+function walk(dir: string, base = dir): string[] {
+  return readdirSync(dir)
+    .sort()
+    .flatMap((name) => {
+      const full = path.join(dir, name)
+      return statSync(full).isDirectory() ? walk(full, base) : [path.relative(base, full).split(path.sep).join("/")]
+    })
+}
+
+const all = walk(DIST)
+const svgs = all.filter((f) => f.endsWith(".svg"))
+const index: Record<string, string> = JSON.parse(readFileSync(path.join(DIST, "index.json"), "utf8"))
+
+test("index.json lists every SVG, and every listed file exists", () => {
+  const listed = Object.keys(index).map((f) => `svg/${f}`)
+  expect(listed.sort()).toEqual(svgs.sort())
+  for (const use of Object.values(index)) expect(use.length).toBeGreaterThan(0)
+})
+
+test("the kit has the master's parts and all twelve products", () => {
+  for (const f of ["mark", "tile", "avatar-square", "avatar-circle", "lockup", "stacked"]) expect(svgs).toContain(`svg/master/${f}.svg`)
+  const products = new Set(svgs.filter((f) => f.startsWith("svg/products/")).map((f) => f.split("/")[2]))
+  expect(products.size).toBe(12)
+  for (const p of products)
+    for (const f of ["symbol", "symbol-animated", "lockup", "lockup-animated"]) expect(svgs).toContain(`svg/products/${p}/${f}.svg`)
+  for (const f of ["favicon-16", "favicon-32", "apple-touch-icon-180", "icon-192", "icon-512", "og-1200x630"]) expect(all).toContain(`png/${f}.png`)
+})
+
+describe.each(svgs)("%s", (file) => {
+  const text = readFileSync(path.join(DIST, file), "utf8")
+  test("is a self-contained SVG: no script, event handler, style attribute or outside reference", () => {
+    expect(text.startsWith("<svg ")).toBe(true)
+    expect(text).not.toMatch(/<script|<foreignObject/i)
+    expect(text).not.toMatch(/\son[a-z]+\s*=/i)
+    expect(text).not.toMatch(/\sstyle="/)
+    expect(text).not.toMatch(/(?:href|src)="(?:https?:)?\/\//)
+  })
+  test(file.includes("-animated") ? "stops under reduced motion" : "does not move", () => {
+    const moves = /<animate/.test(text)
+    expect(moves).toBe(file.includes("-animated"))
+    if (moves) expect(text).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.mo\s*\{\s*display:\s*none\s*\}\s*\}/)
+  })
+  test("stays within its size budget", () => {
+    expect(statSync(path.join(DIST, file)).size).toBeLessThanOrEqual(file.includes("-animated") ? 900_000 : 40_000)
+  })
+})

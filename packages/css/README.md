@@ -15,3 +15,21 @@ Tankster UI · Ember Glass as one pre-compiled stylesheet. Products need neither
 | `dist/SHA256SUMS` | Hashes of everything in `dist/` |
 
 Private, on GitHub Packages. Source-available, not open source: see LICENSE and NOTICE (the fonts: SIL OFL 1.1).
+
+## The logo kit
+
+`@tanksterai/css/brand/*` holds the Tankster AI logo and the twelve product logos. `brand/index.json` lists every
+file and what it is for.
+
+- `brand/svg/master/`: the lightning T (`mark.svg`, plus one-colour `mark-ember`, `mark-white`, `mark-black`), the
+  lockup with the T as the first letter (`lockup.svg`), `stacked.svg`, the two tile-as-T extras, the dark glass
+  `tile.svg`, and the avatars (`avatar-square.svg`, circle-safe; `avatar-circle.svg`).
+- `brand/svg/products/<product>/`: `symbol.svg` (the product's symbol on the tile) and `lockup.svg` (symbol, then
+  TANKSTER with the lightning T, over the product name).
+- Every still has an `-animated.svg` twin where motion is wanted. Use it through `<img>`: it never runs script,
+  and under `prefers-reduced-motion` it shows the still.
+- `brand/png/`: favicons (16, 32, 48; the mark alone), `apple-touch-icon-180.png`, `icon-192.png`, `icon-512.png`,
+  the avatars at 800 px and `og-1200x630.png`.
+
+Never redraw, recolour or rearrange these: use the file whose job fits. The house line in a product lockup is
+always smaller than the product name.
