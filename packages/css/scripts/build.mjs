@@ -143,7 +143,10 @@ writeFileSync(path.join(dist, "favicon.svg"), faviconSvg(markSvg(stories.map((s)
 // 4c. The Tankster AI logo kit (src/brand): the master mark, its lockups, tile and avatars, and each product's
 //     symbol and lockup, as still and animated SVG, plus the PNG icons. Copied as they are: generated outside this
 //     repository from the approved logo rounds, and checked by test/brand.test.ts.
-cpSync(path.join(root, "src/brand"), path.join(dist, "brand"), { recursive: true })
+// The platform uploads (brand/platforms) and filmed motion (brand/motion) are for people, not products: they stay
+// in the repository and the release, out of the package, so installing it does not carry 5 MB of video.
+const forPeople = new Set(["platforms", "motion"].map((d) => path.join(root, "src/brand", d)))
+cpSync(path.join(root, "src/brand"), path.join(dist, "brand"), { recursive: true, filter: (src) => !forPeople.has(src) })
 
 // 5. Checksums of everything in dist/.
 /**

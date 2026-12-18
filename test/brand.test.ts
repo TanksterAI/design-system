@@ -92,3 +92,24 @@ describe.each(svgs)("%s", (file) => {
     );
   });
 });
+
+// The platform uploads and filmed motion are for people: kept in the repository, out of the package.
+describe("platform and motion files", () => {
+  const SRC = path.resolve(import.meta.dirname, "../packages/css/src/brand");
+  for (const [dir, ext] of [
+    ["platforms", /\.png$/],
+    ["motion", /\.(mp4|gif)$/],
+  ] as const) {
+    test(`${dir}: index.json lists every file, each has a use, and none ships in the package`, () => {
+      const files = readdirSync(path.join(SRC, dir)).filter((f) => f !== "index.json").sort();
+      const listed: Record<string, string> = JSON.parse(readFileSync(path.join(SRC, dir, "index.json"), "utf8"));
+      expect(Object.keys(listed).sort()).toEqual(files);
+      for (const f of files) {
+        expect(f).toMatch(ext);
+        expect(listed[f].length).toBeGreaterThan(0);
+        expect(statSync(path.join(SRC, dir, f)).size).toBeLessThan(1_500_000);
+      }
+      expect(all.some((f) => f.startsWith(`${dir}/`))).toBe(false);
+    });
+  }
+});

@@ -31,6 +31,11 @@ file and what it is for.
 - `brand/png/`: favicons (16, 32, 48; the mark alone), `apple-touch-icon-180.png`, `icon-192.png`, `icon-512.png`,
   the avatars at 800 px and `og-1200x630.png`.
 
+Two folders are for people uploading the logo elsewhere, not for products, so they live in this repository and are
+left out of the package: `src/brand/platforms/` (avatars and covers sized for Slack, Linear, Sentry, GitHub, Discord,
+Notion, LinkedIn, X and YouTube) and `src/brand/motion/` (the animated logos filmed as MP4, with GIFs where only GIFs
+play). Each has an `index.json` giving every file's size and use.
+
 Which to use: the bare T in browser tabs (the favicons) and wherever a name sits beside it; the tile only where the
 logo stands alone (app and home-screen icons, avatars); the circle only for avatars. Never redraw, recolour or
 rearrange these: use the file whose job fits. The house line in a product lockup is always smaller than the product name.
