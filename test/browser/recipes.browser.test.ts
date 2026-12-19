@@ -45,6 +45,8 @@ function nameOf(el: Element): string {
  *   - A dialog that offers a destructive action starts on a safe one (autofocus on a button that is
  *     not destructive), and its destructive button is a real submit, never just a close: copied
  *     without JavaScript, "Unpair" must do something "Keep it" does not.
+ *   - A live region holds no button: it is re-read whenever anything in it changes, and with the
+ *     default aria-atomic="true" of role="status" the whole region is read, controls included.
  */
 export function unwritten(root: Element): string[] {
   const problems: string[] = []
@@ -56,6 +58,11 @@ export function unwritten(root: Element): string[] {
     const control = [...field.querySelectorAll("[aria-describedby]")].find((c) => c.getAttribute("aria-describedby")!.split(/\s+/).includes(error.id))
     if (!error.id || !control) problems.push(`a field error is not referenced by its control's aria-describedby: ${error.textContent}`)
     else if (control.getAttribute("aria-invalid") !== "true") problems.push(`the control described by "${error.textContent}" is not aria-invalid="true"`)
+  }
+  for (const region of root.querySelectorAll('[role="status"], [role="alert"], [aria-live]:not([aria-live="off"])')) {
+    if (region.querySelector('button, [role="button"], input[type="button"], input[type="submit"]')) {
+      problems.push(`a live region contains a button; keep the actions outside it: ${region.outerHTML.slice(0, 100)}`)
+    }
   }
   for (const dialog of root.querySelectorAll("dialog")) {
     const destructive = [...dialog.querySelectorAll('button[data-variant^="destructive"]')]
@@ -113,6 +120,8 @@ test("the checks axe does not make catch what they are meant to catch", () => {
   expect(unwritten(html('<div data-slot="field"><input aria-invalid="true"><div data-slot="field-error" id="e">Bad</div></div>'))).toHaveLength(1)
   expect(unwritten(html('<div data-slot="field"><input aria-describedby="e2"><div data-slot="field-error" id="e2">Bad</div></div>'))).toHaveLength(1)
   expect(unwritten(html('<div data-slot="field"><input aria-invalid="true" aria-describedby="e3"><div data-slot="field-error" id="e3">Bad</div></div>'))).toEqual([])
+  expect(unwritten(html('<div role="status"><span>Online</span><button type="button">Sync</button></div>'))).toHaveLength(1)
+  expect(unwritten(html('<div role="status"><span>Online</span></div><button type="button">Sync</button>'))).toEqual([])
   const close = '<button type="button" command="close" commandfor="d" autofocus>Keep</button>'
   expect(unwritten(html(`<dialog id="d">${close}<button type="button" command="close" data-variant="destructive-solid">Unpair</button></dialog>`))).toHaveLength(1)
   expect(unwritten(html(`<dialog id="d"><form method="post">${close.replace(" autofocus", "")}<button type="submit" data-variant="destructive-solid" autofocus>Unpair</button></form></dialog>`))).toHaveLength(1)
