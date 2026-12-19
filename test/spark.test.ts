@@ -103,6 +103,20 @@ describe("createSpark", () => {
     const cores = made.filter((e) => e.attrs.class === "spark-core").map((e) => e.attrs.points)
     expect(new Set(cores).size).toBeGreaterThan(3)
   })
+  test("keeps strikes at least minGap apart: a moment inside the gap is announced as not drawn", () => {
+    stand(false)
+    const announced: { drawn: boolean }[] = []
+    const spark = createSpark({ bolts: library, announce: (m: { drawn: boolean }) => announced.push(m) })
+    spark.run(box(0), box(300))
+    spark.run(box(0), box(300))
+    vi.advanceTimersByTime(1300)
+    spark.run(box(0), box(300))
+    expect(announced.map((m) => m.drawn)).toEqual([true, false, true])
+    const free = createSpark({ bolts: library, minGap: 0, announce: (m: { drawn: boolean }) => announced.push(m) })
+    free.run(box(0), box(300))
+    free.run(box(0), box(300))
+    expect(announced.slice(3).map((m) => m.drawn)).toEqual([true, true])
+  })
   test("draws nothing under reduced motion, but still says the moment came and was not drawn", () => {
     stand(true)
     const announced: unknown[] = []

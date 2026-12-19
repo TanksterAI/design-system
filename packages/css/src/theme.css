@@ -529,7 +529,7 @@
    way to the text colour: the pure ember flickered as a saturated red, which the motion evals
    (e2e/motion.pw.ts, WCAG 2.3.1's red-flash rule) refuse. */
 [data-slot="spark-overlay"] {
-  --spark-core: color-mix(in oklab, var(--brand-text), white 70%);
+  --spark-core: color-mix(in oklab, var(--brand-text), var(--foreground) 70%);
   --spark-line: var(--brand-text);
   --spark-glow-opacity: 0.55;
 }

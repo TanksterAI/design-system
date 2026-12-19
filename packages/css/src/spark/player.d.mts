@@ -14,6 +14,8 @@ export interface SparkOptions {
   bolts: BoltLibrary
   /** Whether this visit sees the spark (default: always). */
   enabled?: () => boolean
+  /** Least milliseconds between two drawn strikes (default 1200). */
+  minGap?: number
   /** Told of every moment, drawn or not, so a product can count them. */
   announce?: (moment: { kind: string; drawn: boolean }) => void
 }
@@ -25,7 +27,7 @@ export interface Spark {
   /** Stretch and flare the sliding indicator inside a `[data-spark-scope]`. */
   stretch(scope: Element): void
   /** Watch every `[data-spark-scope]`: a change of the chosen option runs the strike and the stretch. */
-  watch(root?: ParentNode): void
+  watch(root?: ParentNode): () => void
   boxOf(el: Element): Box
   asBox(value: unknown): Box | undefined
 }

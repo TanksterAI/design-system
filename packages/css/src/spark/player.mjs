@@ -49,11 +49,12 @@ const valid = (lib) =>
  *   bolts: { bolts: { main: number[][], forks: { at: number, points: number[][] }[] }[] },
  *   enabled?: () => boolean,
  *   announce?: (moment: { kind: string, drawn: boolean }) => void,
+ *   minGap?: number,
  * }} options `bolts` is the library from "@tanksterai/css/spark/bolts.json". `enabled` says whether this
  * visit sees the spark (default: always); `announce` is told of every moment, drawn or not, so a product
- * can count them.
+ * can count them; `minGap` is the least time in ms between two drawn strikes (default 1200).
  */
-export function createSpark({ bolts: library, enabled = () => true, announce = () => {} }) {
+export function createSpark({ bolts: library, enabled = () => true, announce = () => {}, minGap: gap }) {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)")
   const lib = valid(library) ? library.bolts : []
   let overlay
@@ -229,9 +230,20 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
     setTimeout(() => root.remove(), T * 1.6 + 500)
   }
 
+  // Strikes are at least `minGap` ms apart (default 1200, the flash-safety spacing): a moment inside the
+  // gap is announced as not drawn, so quick key presses or a pointer sweeping across controls never stack.
+  const minGap = Number.isFinite(gap) ? gap : 1200
+  let lastDrawn = -Infinity
+  const ready = () => {
+    const now = performance.now()
+    if (now - lastDrawn < minGap) return false
+    lastDrawn = now
+    return true
+  }
+
   /** Run the strike from one box to another. `scale` shrinks it for small controls. */
   const run = (from, to, scale = 1, kind = "select") => {
-    const drawn = lib.length > 0 && !reduced.matches && enabled()
+    const drawn = lib.length > 0 && !reduced.matches && enabled() && ready()
     announce({ kind, drawn })
     if (!drawn) return
     // Draw after the frame that shows the new selection, so the click itself paints at once and the
@@ -243,7 +255,7 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
   const charging = new WeakSet()
   const charge = (el) => {
     if (charging.has(el)) return
-    const drawn = lib.length > 0 && !reduced.matches && enabled()
+    const drawn = lib.length > 0 && !reduced.matches && enabled() && ready()
     announce({ kind: "charge", drawn })
     if (!drawn) return
     charging.add(el)
@@ -281,14 +293,19 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
     )
   }
 
+  const bound = new WeakSet()
   const selected = (scope) => scope.querySelector(':is(label:has(:checked), [aria-selected="true"])')
 
   /**
    * Watch every `[data-spark-scope]` (Segmented, TabsList): when the chosen option changes, run the strike
-   * from the old one to the new one and stretch the indicator.
+   * from the old one to the new one and stretch the indicator. Scopes already watched are skipped, and the
+   * returned function stops watching the ones this call bound.
    */
   const watch = (root = document) => {
+    const stops = []
     for (const scope of root.querySelectorAll("[data-spark-scope]")) {
+      if (bound.has(scope)) continue
+      bound.add(scope)
       let last = selected(scope)
       const moved = () => {
         const now = selected(scope)
@@ -299,9 +316,16 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
         stretch(scope)
         last = now
       }
+      const observer = new MutationObserver(moved)
       scope.addEventListener("change", moved)
-      new MutationObserver(moved).observe(scope, { subtree: true, attributeFilter: ["aria-selected"] })
+      observer.observe(scope, { subtree: true, attributeFilter: ["aria-selected"] })
+      stops.push(() => {
+        scope.removeEventListener("change", moved)
+        observer.disconnect()
+        bound.delete(scope)
+      })
     }
+    return () => stops.splice(0).forEach((stop) => stop())
   }
 
   return { run, charge, stretch, watch, boxOf, asBox }
