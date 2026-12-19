@@ -300,24 +300,36 @@ export async function checkAccessibility(page, options = {}) {
   }
   // Open every <details> (lifting exclusive groups' names, given back at the end), and finish any
   // animation that ends: axe skips what it sees as hidden, and a dialog fades in from opacity 0.
-  const closed = await page.evaluate(() => {
-    // Disclosures open at once, so axe sees their content (see layoutProblems).
-    const still = new CSSStyleSheet()
-    still.replaceSync("::details-content { transition: none !important; }")
-    document.adoptedStyleSheets = [...document.adoptedStyleSheets, still]
-    for (const details of document.querySelectorAll("details")) {
-      const group = details.getAttribute("name")
-      if (group !== null) {
-        details.removeAttribute("name")
-        details.setAttribute("data-ui-checks-name", group)
-      }
-      details.open = true
-    }
-    return [...document.querySelectorAll("dialog")].flatMap((d, i) => (d.open ? [] : [i]))
-  })
-  await page.evaluate(finishAnimations)
+  // This call's pause on disclosure motion is a stylesheet held under its own key, so putting it back
+  // removes that sheet only, never one the page or another check owns.
+  const key = `ui-checks-${Math.random().toString(36).slice(2)}`
   const out = []
   try {
+    const closed = await page.evaluate((/** @type {string} */ k) => {
+      // Disclosures open at once, so axe sees their content (see layoutProblems).
+      const still = new CSSStyleSheet()
+      still.replaceSync("::details-content { transition: none !important; }")
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, still]
+      const win = /** @type {any} */ (window)
+      ;(win.__uiChecksStills ??= new Map()).set(k, still)
+      // As in layoutProblems: if the opening still animates, say so rather than check a half-open panel.
+      const moving = [...document.querySelectorAll("details")].some((d) => {
+        const t = getComputedStyle(d, "::details-content").transitionDuration
+        return t !== "" && t.split(",").some((v) => parseFloat(v) > 0)
+      })
+      if (moving) return null
+      for (const details of document.querySelectorAll("details")) {
+        const group = details.getAttribute("name")
+        if (group !== null) {
+          details.removeAttribute("name")
+          details.setAttribute("data-ui-checks-name", group)
+        }
+        details.open = true
+      }
+      return [...document.querySelectorAll("dialog")].flatMap((d, i) => (d.open ? [] : [i]))
+    }, key)
+    if (closed === null) return ["a disclosure's opening could not be switched off to measure it: the checks cannot see its content"]
+    await page.evaluate(finishAnimations)
     out.push(...(await run()))
     for (const index of closed) {
       const id = await page.evaluate((/** @type {number} */ i) => {
@@ -334,16 +346,19 @@ export async function checkAccessibility(page, options = {}) {
       }
     }
   } finally {
-    await page.evaluate(() => {
-      // The sheet added above, known by its one rule (this runs in a later evaluate, so holds no reference).
-      document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
-        (x) => !(x.cssRules.length === 1 && /details-content/.test(x.cssRules[0].cssText) && /transition: none !important/.test(x.cssRules[0].cssText)),
-      )
+    await page.evaluate((/** @type {string} */ k) => {
+      const win = /** @type {any} */ (window)
+      const still = win.__uiChecksStills?.get(k)
+      if (still) {
+        document.adoptedStyleSheets = document.adoptedStyleSheets.filter((/** @type {CSSStyleSheet} */ x) => x !== still)
+        win.__uiChecksStills.delete(k)
+        if (win.__uiChecksStills.size === 0) delete win.__uiChecksStills
+      }
       for (const details of document.querySelectorAll("details[data-ui-checks-name]")) {
         details.setAttribute("name", details.getAttribute("data-ui-checks-name") ?? "")
         details.removeAttribute("data-ui-checks-name")
       }
-    })
+    }, key)
   }
   return [...new Set(out)]
 }
