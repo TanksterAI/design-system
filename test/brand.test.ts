@@ -68,8 +68,11 @@ describe.each(svgs)("%s", (file) => {
     expect(text.startsWith("<svg ")).toBe(true);
     expect(text).not.toMatch(/<script|<foreignObject/i);
     expect(text).not.toMatch(/\son[a-z]+\s*=/i);
-    expect(text).not.toMatch(/\sstyle="/);
-    expect(text).not.toMatch(/(?:href|src)="(?:https?:)?\/\//);
+    expect(text).not.toMatch(/\sstyle\s*=/i);
+    expect(text).not.toMatch(/@import/i);
+    // Every reference stays inside the file: hrefs and url() may only point at an id in it, in any quoting.
+    for (const [, ref] of text.matchAll(/\s(?:xlink:)?(?:href|src)\s*=\s*["']?([^"'\s>]*)/gi)) expect(ref).toMatch(/^#/);
+    for (const [, ref] of text.matchAll(/url\(\s*["']?([^"')\s]*)/gi)) expect(ref).toMatch(/^#/);
   });
   test(
     file.includes("-animated") ? "stops under reduced motion" : "does not move",

@@ -1,1 +1,37 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Tankster AI"><style>@media (prefers-reduced-motion: reduce){.mo{display:none}}</style><defs><linearGradient id="gu5" gradientUnits="userSpaceOnUse" x1="92.0" y1="63.6" x2="154.0" y2="194.9"><stop offset="0" stop-color="#ffb27a"/><stop offset=".48" stop-color="#f2542d"/><stop offset="1" stop-color="#c21a1a"/></linearGradient><linearGradient id="tu5" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b1712"/><stop offset="1" stop-color="#120a08"/></linearGradient><linearGradient id="eu5" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb27a" stop-opacity=".85"/><stop offset=".5" stop-color="#f2542d" stop-opacity=".3"/><stop offset="1" stop-color="#c21a1a" stop-opacity=".8"/></linearGradient><linearGradient id="e2u5" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb27a"/><stop offset=".5" stop-color="#f2542d"/><stop offset="1" stop-color="#c21a1a"/></linearGradient><path id="mku5" d="M104.3 67.3 L198.7 67.3 L174.0 96.8 L162.0 96.8 L138.0 123.5 L153.4 123.5 L125.5 153.8 L140.8 153.8 L89.2 188.7 L108.9 163.1 L93.6 163.1 L119.1 132.8 L103.8 132.8 L125.7 96.8 L96.7 96.8 L61.2 92.8 L98.7 88.8 L99.5 86.0 L76.9 82.0 L101.5 78.0 L102.3 75.3 L57.3 71.3 Z"/><clipPath id="ku5"><rect x="9" y="9" width="238" height="238" rx="52"/></clipPath><clipPath id="mu5"><use href="#mku5"/></clipPath><mask id="ou5" maskUnits="userSpaceOnUse" x="-400" y="-400" width="1100" height="1100"><rect x="-400" y="-400" width="1100" height="1100" fill="#fff"/><use href="#mku5" fill="#000"/></mask></defs><rect x="9" y="9" width="238" height="238" rx="52" fill="url(#tu5)" stroke="url(#eu5)" stroke-width="2"/><use href="#mku5" fill="url(#gu5)"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Tankster AI">
+<style>@media (prefers-reduced-motion: reduce){.mo{display:none}}</style>
+<defs>
+<linearGradient id="gu5" gradientUnits="userSpaceOnUse" x1="92.0" y1="63.6" x2="154.0" y2="194.9">
+<stop offset="0" stop-color="#ffb27a"/>
+<stop offset=".48" stop-color="#f2542d"/>
+<stop offset="1" stop-color="#c21a1a"/>
+</linearGradient>
+<linearGradient id="tu5" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#2b1712"/>
+<stop offset="1" stop-color="#120a08"/>
+</linearGradient>
+<linearGradient id="eu5" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#ffb27a" stop-opacity=".85"/>
+<stop offset=".5" stop-color="#f2542d" stop-opacity=".3"/>
+<stop offset="1" stop-color="#c21a1a" stop-opacity=".8"/>
+</linearGradient>
+<linearGradient id="e2u5" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#ffb27a"/>
+<stop offset=".5" stop-color="#f2542d"/>
+<stop offset="1" stop-color="#c21a1a"/>
+</linearGradient>
+<path id="mku5" d="M104.3 67.3 L198.7 67.3 L174.0 96.8 L162.0 96.8 L138.0 123.5 L153.4 123.5 L125.5 153.8 L140.8 153.8 L89.2 188.7 L108.9 163.1 L93.6 163.1 L119.1 132.8 L103.8 132.8 L125.7 96.8 L96.7 96.8 L61.2 92.8 L98.7 88.8 L99.5 86.0 L76.9 82.0 L101.5 78.0 L102.3 75.3 L57.3 71.3 Z"/>
+<clipPath id="ku5">
+<rect x="9" y="9" width="238" height="238" rx="52"/>
+</clipPath>
+<clipPath id="mu5">
+<use href="#mku5"/>
+</clipPath>
+<mask id="ou5" maskUnits="userSpaceOnUse" x="-400" y="-400" width="1100" height="1100">
+<rect x="-400" y="-400" width="1100" height="1100" fill="#fff"/>
+<use href="#mku5" fill="#000"/>
+</mask>
+</defs>
+<rect x="9" y="9" width="238" height="238" rx="52" fill="url(#tu5)" stroke="url(#eu5)" stroke-width="2"/>
+<use href="#mku5" fill="url(#gu5)"/>
+</svg>

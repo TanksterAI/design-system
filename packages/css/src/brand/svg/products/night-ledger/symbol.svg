@@ -1,1 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img"><style>@media (prefers-reduced-motion: reduce){.mo{display:none}}</style><defs><linearGradient id="gu38" gradientUnits="userSpaceOnUse" x1="90.6" y1="48.4" x2="155.1" y2="210.7"><stop offset="0" stop-color="#ffb27a"/><stop offset=".48" stop-color="#f2542d"/><stop offset="1" stop-color="#c21a1a"/></linearGradient><linearGradient id="tu38" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b1712"/><stop offset="1" stop-color="#120a08"/></linearGradient><linearGradient id="eu38" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb27a" stop-opacity=".85"/><stop offset=".5" stop-color="#f2542d" stop-opacity=".3"/><stop offset="1" stop-color="#c21a1a" stop-opacity=".8"/></linearGradient><linearGradient id="e2u38" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb27a"/><stop offset=".5" stop-color="#f2542d"/><stop offset="1" stop-color="#c21a1a"/></linearGradient><path id="pu38" d="M166.0 193.0 L159.1 196.6 L151.8 199.4 L144.3 201.4 L136.6 202.6 L128.8 203.0 L121.0 202.6 L113.3 201.4 L105.8 199.4 L98.6 196.6 L91.6 193.0 L85.1 188.8 L79.0 183.9 L73.5 178.4 L68.6 172.3 L64.4 165.8 L60.9 158.9 L58.1 151.6 L56.1 144.1 L54.8 136.4 L54.4 128.6 L54.8 120.8 L56.1 113.2 L58.1 105.6 L60.9 98.4 L64.4 91.4 L68.6 84.9 L73.5 78.9 L79.0 73.3 L85.1 68.4 L91.6 64.2 L98.6 60.7 L105.8 57.9 L113.3 55.9 L121.0 54.7 L128.8 54.2 L136.6 54.7 L144.3 55.9 L151.8 57.9 L159.1 60.7 L135.8 53.0 L130.1 55.4 L124.6 58.5 L119.5 62.1 L114.7 66.2 L110.5 70.8 L106.7 75.8 L103.5 81.1 L100.8 86.8 L98.8 92.7 L97.4 98.8 L96.6 105.0 L96.5 111.3 L97.1 117.5 L98.2 123.7 L100.1 129.7 L102.5 135.4 L105.6 140.9 L109.2 146.1 L113.3 150.8 L117.8 155.0 L122.8 158.8 L128.2 162.0 L133.9 164.7 L139.8 166.7 Z M149.8 81.7 L201.6 81.7 L186.8 103.4 L195.3 103.4 L180.0 127.8 L188.4 127.8 L160.1 156.1 L170.9 135.4 L162.5 135.4 L176.5 110.9 L168.1 110.9 L180.1 81.7 Z" fill-rule="evenodd"/><clipPath id="mu38"><use href="#pu38"/></clipPath><clipPath id="ku38"><rect x="9" y="9" width="238" height="238" rx="52"/></clipPath></defs><rect x="9" y="9" width="238" height="238" rx="52" fill="url(#tu38)" stroke="url(#eu38)" stroke-width="2"/><use href="#pu38" fill="url(#gu38)" fill-rule="evenodd"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img">
+<style>@media (prefers-reduced-motion: reduce){.mo{display:none}}</style>
+<defs>
+<linearGradient id="gu38" gradientUnits="userSpaceOnUse" x1="90.6" y1="48.4" x2="155.1" y2="210.7">
+<stop offset="0" stop-color="#ffb27a"/>
+<stop offset=".48" stop-color="#f2542d"/>
+<stop offset="1" stop-color="#c21a1a"/>
+</linearGradient>
+<linearGradient id="tu38" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#2b1712"/>
+<stop offset="1" stop-color="#120a08"/>
+</linearGradient>
+<linearGradient id="eu38" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#ffb27a" stop-opacity=".85"/>
+<stop offset=".5" stop-color="#f2542d" stop-opacity=".3"/>
+<stop offset="1" stop-color="#c21a1a" stop-opacity=".8"/>
+</linearGradient>
+<linearGradient id="e2u38" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#ffb27a"/>
+<stop offset=".5" stop-color="#f2542d"/>
+<stop offset="1" stop-color="#c21a1a"/>
+</linearGradient>
+<path id="pu38" d="M166.0 193.0 L159.1 196.6 L151.8 199.4 L144.3 201.4 L136.6 202.6 L128.8 203.0 L121.0 202.6 L113.3 201.4 L105.8 199.4 L98.6 196.6 L91.6 193.0 L85.1 188.8 L79.0 183.9 L73.5 178.4 L68.6 172.3 L64.4 165.8 L60.9 158.9 L58.1 151.6 L56.1 144.1 L54.8 136.4 L54.4 128.6 L54.8 120.8 L56.1 113.2 L58.1 105.6 L60.9 98.4 L64.4 91.4 L68.6 84.9 L73.5 78.9 L79.0 73.3 L85.1 68.4 L91.6 64.2 L98.6 60.7 L105.8 57.9 L113.3 55.9 L121.0 54.7 L128.8 54.2 L136.6 54.7 L144.3 55.9 L151.8 57.9 L159.1 60.7 L135.8 53.0 L130.1 55.4 L124.6 58.5 L119.5 62.1 L114.7 66.2 L110.5 70.8 L106.7 75.8 L103.5 81.1 L100.8 86.8 L98.8 92.7 L97.4 98.8 L96.6 105.0 L96.5 111.3 L97.1 117.5 L98.2 123.7 L100.1 129.7 L102.5 135.4 L105.6 140.9 L109.2 146.1 L113.3 150.8 L117.8 155.0 L122.8 158.8 L128.2 162.0 L133.9 164.7 L139.8 166.7 Z M149.8 81.7 L201.6 81.7 L186.8 103.4 L195.3 103.4 L180.0 127.8 L188.4 127.8 L160.1 156.1 L170.9 135.4 L162.5 135.4 L176.5 110.9 L168.1 110.9 L180.1 81.7 Z" fill-rule="evenodd"/>
+<clipPath id="mu38">
+<use href="#pu38"/>
+</clipPath>
+<clipPath id="ku38">
+<rect x="9" y="9" width="238" height="238" rx="52"/>
+</clipPath>
+</defs>
+<rect x="9" y="9" width="238" height="238" rx="52" fill="url(#tu38)" stroke="url(#eu38)" stroke-width="2"/>
+<use href="#pu38" fill="url(#gu38)" fill-rule="evenodd"/>
+</svg>
