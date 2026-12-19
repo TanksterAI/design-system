@@ -524,6 +524,104 @@
   }
 }
 
+/* The spark's hot core: near-white on the dark theme, the brand's deep orange on the light one, where
+   a pale core would read as a smear. On light, the flickering lines are the ember mixed a third of the
+   way to the text colour: the pure ember flickered as a saturated red, which the motion evals
+   (e2e/motion.pw.ts, WCAG 2.3.1's red-flash rule) refuse. */
+[data-slot="spark-overlay"] {
+  --spark-core: color-mix(in oklab, var(--brand-text), var(--foreground) 70%);
+  --spark-line: var(--brand-text);
+  --spark-glow-opacity: 0.55;
+}
+@media (prefers-color-scheme: light) {
+  :root:not(.dark, [data-theme="dark"]) [data-slot="spark-overlay"] {
+    --spark-core: color-mix(in oklab, var(--brand-text), var(--foreground) 35%);
+    --spark-line: color-mix(in oklab, var(--brand-text), var(--foreground) 35%);
+    --spark-glow-opacity: 0.28;
+  }
+}
+:is(.light, [data-theme="light"]) [data-slot="spark-overlay"] {
+  --spark-core: color-mix(in oklab, var(--brand-text), var(--foreground) 35%);
+  --spark-line: color-mix(in oklab, var(--brand-text), var(--foreground) 35%);
+  --spark-glow-opacity: 0.28;
+}
+
+/* The Ember spark's drawing (@tanksterai/css/spark).
+   One overlay above the page that never takes the pointer; in forced-colours mode it is not drawn. */
+[data-slot="spark-overlay"] {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  overflow: visible;
+  view-transition-name: spark;
+}
+::view-transition-new(spark),
+::view-transition-old(spark) {
+  animation: none;
+}
+@media (forced-colors: active), (prefers-reduced-motion: reduce) {
+  [data-slot="spark-overlay"] {
+    display: none;
+  }
+}
+.spark-glow {
+  fill: none;
+  stroke: var(--spark-line);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: var(--spark-glow-opacity);
+  filter: blur(3px);
+}
+.spark-core {
+  fill: none;
+  stroke: var(--spark-core);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 3px var(--brand-text)) drop-shadow(0 0 8px var(--primary));
+}
+.spark-branch {
+  fill: none;
+  stroke: var(--spark-line);
+  stroke-width: 1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 4px var(--brand-text));
+}
+.spark-bolts-thin .spark-glow { stroke-width: 2.5; }
+.spark-bolts-thin .spark-core { stroke-width: 1; }
+.spark-head {
+  fill: var(--spark-core);
+  filter: blur(5px) drop-shadow(0 0 10px var(--brand-text));
+}
+.spark-small .spark-glow { stroke-width: 3; }
+.spark-small .spark-core { stroke-width: 1.2; }
+.spark-stop-tail { stop-color: var(--primary); stop-opacity: 0; }
+.spark-stop-mid { stop-color: var(--primary); stop-opacity: 0.6; }
+.spark-stop-head { stop-color: var(--brand-text); stop-opacity: 1; }
+.spark-streak { filter: blur(4px); }
+.spark-ghost {
+  fill: color-mix(in oklab, var(--primary), transparent 70%);
+  stroke: var(--brand-text);
+  stroke-width: 1;
+}
+.spark-flare {
+  fill: none;
+  stroke: var(--brand-text);
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+  filter: drop-shadow(0 0 6px var(--brand-text));
+}
+.spark-particle {
+  stroke: var(--spark-core);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 3px var(--brand-text));
+}
+
 /* Every animation and transition stops for people who ask for less motion. */
 @media (prefers-reduced-motion: reduce) {
   *,

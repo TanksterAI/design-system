@@ -27,6 +27,10 @@
     animation-duration: var(--duration-slow);
     animation-timing-function: var(--easing-spring);
   }
+  /* It stretches and flares on the way, the same as the sliding indicator of a Segmented or Tabs. */
+  ::view-transition-image-pair(nav-pill) {
+    animation: tk-spark-run var(--duration-slow) var(--easing-out);
+  }
   ::view-transition-old(nav-pill),
   ::view-transition-new(nav-pill) {
     block-size: 100%;
@@ -43,5 +47,23 @@
   from {
     opacity: 0;
     translate: 0 0.5rem;
+  }
+}
+@keyframes tk-spark-run {
+  0% {
+    scale: 1 1;
+    filter: brightness(1);
+  }
+  35% {
+    scale: 1.28 0.82;
+    filter: brightness(1.9) saturate(1.3) drop-shadow(0 0 0.75rem var(--brand-text));
+  }
+  70% {
+    scale: 0.96 1.04;
+    filter: brightness(1.35);
+  }
+  100% {
+    scale: 1 1;
+    filter: brightness(1);
   }
 }

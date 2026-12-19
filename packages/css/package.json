@@ -28,6 +28,11 @@
       "types": "./dist/jsonld.d.mts",
       "default": "./dist/jsonld.mjs"
     },
+    "./spark": {
+      "types": "./dist/spark.d.mts",
+      "default": "./dist/spark.mjs"
+    },
+    "./spark/bolts.json": "./dist/spark/bolts.json",
     "./ui-checks": {
       "types": "./dist/ui-checks.d.mts",
       "default": "./dist/ui-checks.mjs"
