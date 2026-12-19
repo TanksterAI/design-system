@@ -309,6 +309,8 @@
   [data-slot="scrubber-input"]:focus-visible,
   [data-slot="site-brand"]:focus-visible,
   [data-slot="site-menu-button"]:focus-visible,
+  [data-slot="site-menu-close"]:focus-visible,
+  [data-slot="site-menu-link"]:focus-visible,
   [data-slot="site-nav-link"]:focus-visible,
   [data-slot="site-footer-link"]:focus-visible {
     outline: 2px solid Highlight;
@@ -354,6 +356,15 @@
     outline-offset: -2px;
   }
   [data-slot="site-nav-link"][data-current="true"]:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+  /* The sheet menu's current page loses its fill: an outline says it instead. */
+  [data-slot="site-menu-link"][data-current="true"] {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
+  }
+  [data-slot="site-menu-link"][data-current="true"]:focus-visible {
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }
@@ -420,6 +431,27 @@
   [data-slot="switch-input"]:focus-visible ~ [data-slot="switch-track"] {
     outline: 2px solid CanvasText;
     outline-offset: 2px;
+  }
+}
+
+/* A Collapsible opens and closes by growing to its content's height. Browsers without
+   ::details-content or interpolate-size open it at once; under reduced motion it opens at once. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot="collapsible"] {
+    interpolate-size: allow-keywords;
+  }
+  [data-slot="collapsible"]::details-content {
+    block-size: 0;
+    overflow-y: clip;
+    opacity: 0;
+    transition:
+      block-size var(--duration-base) var(--easing-out),
+      opacity var(--duration-base) var(--easing-out),
+      content-visibility var(--duration-base) allow-discrete;
+  }
+  [data-slot="collapsible"][open]::details-content {
+    block-size: auto;
+    opacity: 1;
   }
 }
 

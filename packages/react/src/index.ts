@@ -68,6 +68,8 @@ export {
   SiteBrand,
   SiteNav,
   SiteNavLink,
+  SiteMenuGroup,
+  SiteMenuLink,
   SiteFooter,
   SiteFooterText,
   SiteFooterLinks,

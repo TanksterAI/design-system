@@ -28,7 +28,7 @@ const { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent, EmptyMed
 const { Nav, NavList, NavItem, NavLink, NavInset } = ui
 const { FloorGrid, FloorCorner, FloorStation, FloorLine, FloorCell, WorkToken, LineStrip, BudgetRibbon, BudgetItem } = ui
 const { Scrubber, CommandBar, Plan, PlanStep, ContextPane } = ui
-const { SiteHeader, SiteBrand, SiteNav, SiteNavLink, SiteFooter, SiteFooterText, SiteFooterLinks, SiteFooterLink } = ui
+const { SiteHeader, SiteBrand, SiteNav, SiteNavLink, SiteMenuGroup, SiteMenuLink, SiteFooter, SiteFooterText, SiteFooterLinks, SiteFooterLink } = ui
 const { PageHeader, PageEyebrow, PageTitle, PageLede } = ui
 
 const OCID = "ocid1.instance.oc1.uk-london-1.anwgiljrz6zkcfqc4bn3xvp5qmdr7wuyhlk2tqfxnj4y3o2ek2q7a"
@@ -298,6 +298,40 @@ describe("server rendering", () => {
     // The current page says so, and the menu icon is decoration.
     expect(attributes(html, /<a[^>]*data-slot="site-nav-link"[^>]*aria-current="page"[^>]*>/)).toMatchObject({ "aria-current": "page" })
     expect(/<button[^>]*data-slot="site-menu-button"[^>]*><svg[^>]*aria-hidden="true"/.test(html)).toBe(true)
+  })
+
+  test("the sheet menu works without script: a modal dialog named by its title, opened and closed by invoker commands", () => {
+    const sheet = renderToString(
+      <SiteHeader floating>
+        <SiteBrand href="/">Tankster AI</SiteBrand>
+        <SiteNav
+          aria-label="Main"
+          menu="sheet"
+          sheetBrand={<SiteBrand href="/">Tankster AI</SiteBrand>}
+          sheet={
+            <SiteMenuGroup id="g" label="What we build">
+              <SiteMenuLink href="/products" current about="Every product.">
+                Products
+              </SiteMenuLink>
+            </SiteMenuGroup>
+          }
+        >
+          <SiteNavLink href="/products" look="pill" current>
+            Products
+          </SiteNavLink>
+        </SiteNav>
+      </SiteHeader>,
+    )
+    expect(sheet).not.toMatch(/\sstyle=/)
+    expect(attributes(sheet, /<header[^>]*data-slot="site-header"[^>]*>/)).toMatchObject({ "data-floating": "true" })
+    expect(attributes(sheet, /<button[^>]*data-slot="site-menu-button"[^>]*>/)).toMatchObject({ type: "button", commandfor: "site-menu", command: "show-modal", "aria-haspopup": "dialog" })
+    expect(attributes(sheet, /<dialog[^>]*>/)).toMatchObject({ id: "site-menu", "data-slot": "site-menu", "aria-labelledby": "site-menu-title" })
+    expect(sheet).toMatch(/<h2 id="site-menu-title" class="sr-only">Menu<\/h2>/)
+    expect(attributes(sheet, /<button[^>]*data-slot="site-menu-close"[^>]*>/)).toMatchObject({ type: "button", commandfor: "site-menu", command: "close" })
+    // The group names its list; the current page says so in words in both places.
+    expect(sheet).toMatch(/<p id="g-label"[^>]*>What we build<\/p><ul role="list" aria-labelledby="g-label"/)
+    expect(attributes(sheet, /<a[^>]*data-slot="site-menu-link"[^>]*>/)).toMatchObject({ "aria-current": "page" })
+    expect(attributes(sheet, /<a[^>]*data-slot="site-nav-link"[^>]*>/)).toMatchObject({ "aria-current": "page", "data-look": "pill" })
   })
 
   test("the empty state's icon is decoration", () => {
