@@ -49,10 +49,10 @@ function element(tag: string): El {
   return el
 }
 
-function stand(reduced: boolean) {
+function stand(reduced: boolean, forced = false) {
   const body = element("body")
   vi.stubGlobal("document", { createElementNS: (_: string, tag: string) => element(tag), body })
-  vi.stubGlobal("matchMedia", () => ({ matches: reduced }))
+  vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("forced-colors") ? forced : q.includes("reduced-motion") ? reduced : false }))
   vi.stubGlobal("innerWidth", 1000)
   vi.stubGlobal("innerHeight", 800)
   vi.stubGlobal("requestAnimationFrame", (fn: () => void) => fn())
@@ -125,6 +125,46 @@ describe("createSpark", () => {
     vi.advanceTimersByTime(900)
     expect(made.filter((e) => e.tag === "polyline")).toHaveLength(0)
     expect(announced).toEqual([{ kind: "select", drawn: false }])
+  })
+  test("draws nothing in forced colours (no overlay is even created), but announces the moment as not drawn", () => {
+    const body = stand(false, true)
+    const announced: unknown[] = []
+    const spark = createSpark({ bolts: library, announce: (m: unknown) => announced.push(m) })
+    spark.run(box(0), box(300))
+    spark.charge(element("button") as never)
+    vi.advanceTimersByTime(900)
+    expect(made.filter((e) => e.tag === "polyline")).toHaveLength(0)
+    expect(made.filter((e) => e.tag === "svg")).toHaveLength(0)
+    expect(body.children).toHaveLength(0)
+    expect(announced).toEqual([{ kind: "select", drawn: false }, { kind: "charge", drawn: false }])
+  })
+  test("positive control: the same calls draw when forced colours are off", () => {
+    stand(false, false)
+    const spark = createSpark({ bolts: library })
+    spark.run(box(0), box(300))
+    vi.advanceTimersByTime(900)
+    expect(made.filter((e) => e.tag === "svg")).toHaveLength(1)
+    expect(made.filter((e) => e.tag === "polyline").length).toBeGreaterThan(6)
+  })
+  test("the indicator's stretch is also still in forced colours and under reduced motion, and runs otherwise (positive control)", () => {
+    const stretched = (reduced: boolean, forced: boolean) => {
+      stand(reduced, forced)
+      let calls = 0
+      const indicator = { animate: () => void calls++ }
+      const scope = { querySelector: (q: string) => (q.includes("spark") ? indicator : null) }
+      createSpark({ bolts: library }).stretch(scope as never)
+      return calls
+    }
+    expect(stretched(false, false)).toBe(1)
+    expect(stretched(false, true)).toBe(0)
+    expect(stretched(true, false)).toBe(0)
+  })
+  test("works without matchMedia at all", () => {
+    stand(false)
+    vi.stubGlobal("matchMedia", undefined)
+    createSpark({ bolts: library }).run(box(0), box(300))
+    vi.advanceTimersByTime(900)
+    expect(made.filter((e) => e.tag === "polyline").length).toBeGreaterThan(6)
   })
   test("draws nothing when the visit is not shown the spark, or when the library is missing or malformed", () => {
     stand(false)

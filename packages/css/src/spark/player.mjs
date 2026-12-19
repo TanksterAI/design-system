@@ -55,7 +55,11 @@ const valid = (lib) =>
  * can count them; `minGap` is the least time in ms between two drawn strikes (default 1200).
  */
 export function createSpark({ bolts: library, enabled = () => true, announce = () => {}, minGap: gap }) {
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)")
+  // The queries are made once; each call reads their live `.matches`. A missing matchMedia counts as "no preference".
+  const query = (q) => (typeof matchMedia === "function" ? matchMedia(q) : undefined)
+  const reduced = query("(prefers-reduced-motion: reduce)")
+  const forced = query("(forced-colors: active)")
+  const still = () => !!reduced?.matches || !!forced?.matches
   const lib = valid(library) ? library.bolts : []
   let overlay
   let runId = 0
@@ -243,7 +247,7 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
 
   /** Run the strike from one box to another. `scale` shrinks it for small controls. */
   const run = (from, to, scale = 1, kind = "select") => {
-    const drawn = lib.length > 0 && !reduced.matches && enabled() && ready()
+    const drawn = lib.length > 0 && !still() && enabled() && ready()
     announce({ kind, drawn })
     if (!drawn) return
     // Draw after the frame that shows the new selection, so the click itself paints at once and the
@@ -255,7 +259,7 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
   const charging = new WeakSet()
   const charge = (el) => {
     if (charging.has(el)) return
-    const drawn = lib.length > 0 && !reduced.matches && enabled() && ready()
+    const drawn = lib.length > 0 && !still() && enabled() && ready()
     announce({ kind: "charge", drawn })
     if (!drawn) return
     charging.add(el)
@@ -281,7 +285,7 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
 
   /** The sliding indicator stretches and flares as it lands (Web Animations: no style attribute). */
   const stretch = (scope) => {
-    if (reduced.matches) return
+    if (still()) return
     scope.querySelector('[data-slot="spark"]')?.animate(
       [
         { scale: "1 1", filter: "brightness(1)" },
