@@ -389,63 +389,119 @@ export async function checkAccessibility(page, options = {}) {
 /**
  * Presses Tab through the page, as a keyboard user does, and reports each stop that shows no focus
  * indicator, or one so faint that it cannot reach the 3:1 of WCAG 2.2 SC 1.4.11 (an outline or ring
- * painted at under 85% opacity). The indicator may sit on the control, a parent or a following sibling
- * (a native input behind a styled label). It measures what the browser paints, not a token: a ring drawn
- * from a role that passes contrast at 40% opacity still fails here. It cannot measure the backdrop behind
- * glass, so contrast against the surface stays with the token contract.
+ * painted at under 85% opacity). Each candidate (the control, a parent, a following sibling such as a
+ * styled label, the nearest `data-slot`) is compared before and after focus, so a permanent ring or
+ * shadow never counts: only an outline or shadow ring that focus adds, or a border whose colour changes
+ * on focus to an opaque value (a field whose border turns to the ring colour). It measures what the
+ * browser paints, not a token: a ring drawn from a role that passes contrast at 40% opacity still fails
+ * here. A colour it cannot parse fails ("unparsed"). It cannot measure the backdrop behind glass, so
+ * contrast against the surface stays with the token contract. To compare, it blurs and refocuses each
+ * stop once, so focus and blur handlers run. Stops are told apart by their position in the document;
+ * the walk ends when Tab leaves the page or comes back to a stop it has seen, and says so when it stops
+ * at `maxStops` (default 60, a positive integer) with stops left unchecked.
  * @param {UiPage} page
  * @param {{ maxStops?: number }} [options]
  * @returns {Promise<string[]>}
  */
 export async function checkFocusIndicators(page, options = {}) {
   const maxStops = options.maxStops ?? 60
+  if (!Number.isInteger(maxStops) || maxStops < 1) throw new RangeError(`checkFocusIndicators: maxStops must be a positive integer, got ${maxStops}`)
   const out = []
   await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement)?.blur())
   const seen = new Set()
+  let ended = false
   for (let i = 0; i < maxStops; i++) {
     await page.keyboard.press("Tab")
     const verdict = await page.evaluate(() => {
       const el = /** @type {HTMLElement | null} */ (document.activeElement)
       if (!el || el === document.body) return { done: true }
+      const settle = () => document.getAnimations().forEach((a) => { try { a.finish() } catch { /* endless */ } })
       const canvas = document.createElement("canvas")
       canvas.width = canvas.height = 1
       const ctx = canvas.getContext("2d", { willReadFrequently: true })
+      const MARK = "#123456"
+      /** The colour's alpha, or null when the browser cannot parse it. */
       const alpha = (/** @type {string} */ colour) => {
-        if (!ctx) return 1
-        ctx.clearRect(0, 0, 1, 1)
-        ctx.fillStyle = "#000"
+        if (!ctx) return null
+        ctx.fillStyle = MARK
         ctx.fillStyle = colour
+        if (ctx.fillStyle === MARK && colour.replace(/\s/g, "").toLowerCase() !== MARK) return null
+        ctx.clearRect(0, 0, 1, 1)
         ctx.fillRect(0, 0, 1, 1)
         return ctx.getImageData(0, 0, 1, 1).data[3] / 255
       }
       /** @param {Element} node */
-      const strongest = (node) => {
+      const read = (node) => {
         const s = getComputedStyle(node)
-        let best = 0
-        if (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0) best = Math.max(best, alpha(s.outlineColor))
+        /** @type {{ sig: string, colour: string }[]} */
+        const layers = []
+        if (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0) layers.push({ sig: `outline|${s.outlineWidth}|${s.outlineStyle}|${s.outlineColor}`, colour: s.outlineColor })
         if (s.boxShadow !== "none") {
           for (const part of s.boxShadow.split(/,(?![^(]*\))/)) {
             const spread = part.match(/(-?[\d.]+)px/g)?.map((v) => parseFloat(v)) ?? []
-            if (spread.length >= 4 && spread[3] > 0) {
-              const colour = part.match(/(?:rgba?|color|oklab|oklch|lab|lch|hsla?)\([^)]*\)/)?.[0]
-              if (colour) best = Math.max(best, alpha(colour))
-            }
+            const colour = part.match(/(?:rgba?|color|oklab|oklch|lab|lch|hsla?)\([^)]*\)/)?.[0]
+            if (spread.length >= 4 && spread[3] > 0 && colour) layers.push({ sig: `shadow|${part.trim()}`, colour })
           }
         }
-        return best
+        const sides = ["Top", "Right", "Bottom", "Left"].map((side) => ({
+          colour: /** @type {any} */ (s)[`border${side}Color`],
+          drawn: /** @type {any} */ (s)[`border${side}Style`] !== "none" && parseFloat(/** @type {any} */ (s)[`border${side}Width`]) > 0,
+        }))
+        return { layers, sides }
       }
-      const candidates = [el, el.parentElement, el.nextElementSibling, ...(el.nextElementSibling?.querySelectorAll("*") ?? []), el.closest("[data-slot]")]
-      const strength = Math.max(0, ...candidates.filter((n) => n).map((n) => strongest(/** @type {Element} */ (n))))
+      /** @param {Element} node */
+      const path = (node) => {
+        const parts = []
+        for (let n = /** @type {Element | null} */ (node); n && n !== document.documentElement; n = n.parentElement) {
+          const same = n.parentElement ? [...n.parentElement.children].filter((c) => c.tagName === n.tagName) : [n]
+          parts.push(`${n.tagName.toLowerCase()}${same.length > 1 ? `:nth-of-type(${same.indexOf(n) + 1})` : ""}`)
+        }
+        return parts.reverse().join(">")
+      }
+      const nodes = [...new Set([el, el.parentElement, el.nextElementSibling, ...(el.nextElementSibling?.querySelectorAll("*") ?? []), el.closest("[data-slot]")].filter((n) => n))].map((n) => /** @type {Element} */ (n))
+      settle()
+      const focused = nodes.map(read)
+      el.blur()
+      settle()
+      const unfocused = nodes.map(read)
+      el.focus()
+      settle()
+      let strength = 0
+      let unparsed = false
+      nodes.forEach((_, k) => {
+        const before = new Set(unfocused[k].layers.map((l) => l.sig))
+        for (const layer of focused[k].layers) {
+          if (before.has(layer.sig)) continue
+          const a = alpha(layer.colour)
+          if (a === null) unparsed = true
+          else strength = Math.max(strength, a)
+        }
+        focused[k].sides.forEach((side, j) => {
+          if (!side.drawn || side.colour === unfocused[k].sides[j].colour) return
+          const a = alpha(side.colour)
+          if (a === null) unparsed = true
+          else strength = Math.max(strength, a)
+        })
+      })
       const slot = el.closest("[data-slot]")?.getAttribute("data-slot") ?? ""
       const name = `${el.tagName.toLowerCase()}${slot ? `[data-slot=${slot}]` : ""}${el.id ? `#${el.id}` : ""}`
-      return { done: false, strength, name, key: `${name}|${el.textContent?.trim().slice(0, 24) ?? ""}` }
+      return { done: false, strength, unparsed, name, key: path(el) }
     })
-    if (verdict.done) break
-    if (seen.has(verdict.key)) continue
+    if (verdict.done) {
+      ended = true
+      break
+    }
+    if (seen.has(verdict.key)) {
+      ended = true
+      break
+    }
     seen.add(verdict.key)
-    if (verdict.strength === 0) out.push(`no visible focus indicator on ${verdict.name}`)
-    else if (verdict.strength < 0.85) out.push(`focus indicator on ${verdict.name} is painted at ${Math.round(verdict.strength * 100)}% opacity: too faint for 3:1 (SC 1.4.11)`)
+    if (verdict.strength >= 0.85) continue
+    if (verdict.unparsed) out.push(`focus indicator on ${verdict.name} has a colour the check cannot parse (unparsed)`)
+    else if (verdict.strength === 0) out.push(`no visible focus indicator on ${verdict.name}`)
+    else out.push(`focus indicator on ${verdict.name} is painted at ${Math.round(verdict.strength * 100)}% opacity: too faint for 3:1 (SC 1.4.11)`)
   }
+  if (!ended) out.push(`focus check stopped after ${maxStops} Tab stops with more left unchecked: raise maxStops`)
   return [...new Set(out)]
 }
 
@@ -459,7 +515,7 @@ export async function checkFocusIndicators(page, options = {}) {
  *
  * @param {UiTest} test Playwright's `test`
  * @param {UiExpect} expect Playwright's `expect`
- * @param {{ routes: readonly string[], widths?: readonly number[], height?: number, layout?: Parameters<typeof layoutProblems>[0], axe?: false | { tags?: readonly string[], disable?: string[] }, focus?: false | { maxStops?: number } }} config
+ * @param {{ routes: readonly string[], widths?: readonly number[], height?: number, layout?: Parameters<typeof layoutProblems>[0], axe?: false | { tags?: readonly string[], disable?: string[] }, focus?: boolean | { maxStops?: number } }} config
  */
 export function defineUiChecks(test, expect, config) {
   if (!config?.routes?.length) throw new Error("defineUiChecks needs at least one route")
@@ -472,10 +528,10 @@ export function defineUiChecks(test, expect, config) {
           await page.goto(route)
           expect(await checkLayout(page, config.layout)).toEqual([])
         })
-        if (config.focus !== false) {
+        if (config.focus) {
           test(`${route} shows a focus indicator at every Tab stop`, async ({ page }) => {
             await page.goto(route)
-            expect(await checkFocusIndicators(page, config.focus || {})).toEqual([])
+            expect(await checkFocusIndicators(page, typeof config.focus === "object" ? config.focus : {})).toEqual([])
           })
         }
         if (config.axe !== false) {

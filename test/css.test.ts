@@ -209,13 +209,21 @@ describe("ui-checks (@tanksterai/css/ui-checks)", async () => {
     await expect(checks.checkAccessibility({} as never)).rejects.toThrow(/needs @axe-core\/playwright/)
   })
 
-  test("defineUiChecks writes a layout, a focus and an axe test per route per width", () => {
+  test("defineUiChecks writes a layout and an axe test per route per width, and a focus test only when asked", () => {
     const names: string[] = []
     const uses: unknown[] = []
     const t = Object.assign((name: string) => names.push(name), { describe: (name: string, body: () => void) => (names.push(name), body()), use: (o: unknown) => uses.push(o) })
     checks.defineUiChecks(t as never, (() => ({})) as never, { routes: ["/", "/rules"], widths: [320, 1280] })
-    expect(names).toEqual(["at 320 px", "/ keeps its layout", "/ shows a focus indicator at every Tab stop", "/ has no WCAG 2.2 AA violations", "/rules keeps its layout", "/rules shows a focus indicator at every Tab stop", "/rules has no WCAG 2.2 AA violations", "at 1280 px", "/ keeps its layout", "/ shows a focus indicator at every Tab stop", "/ has no WCAG 2.2 AA violations", "/rules keeps its layout", "/rules shows a focus indicator at every Tab stop", "/rules has no WCAG 2.2 AA violations"])
+    expect(names).toEqual(["at 320 px", "/ keeps its layout", "/ has no WCAG 2.2 AA violations", "/rules keeps its layout", "/rules has no WCAG 2.2 AA violations", "at 1280 px", "/ keeps its layout", "/ has no WCAG 2.2 AA violations", "/rules keeps its layout", "/rules has no WCAG 2.2 AA violations"])
     expect(uses).toEqual([{ viewport: { width: 320, height: 900 } }, { viewport: { width: 1280, height: 900 } }])
+    names.length = 0
+    for (const focus of [true, { maxStops: 5 }]) {
+      checks.defineUiChecks(t as never, (() => ({})) as never, { routes: ["/"], widths: [320], focus })
+      expect(names, JSON.stringify(focus)).toEqual(["at 320 px", "/ keeps its layout", "/ shows a focus indicator at every Tab stop", "/ has no WCAG 2.2 AA violations"])
+      names.length = 0
+    }
+    checks.defineUiChecks(t as never, (() => ({})) as never, { routes: ["/"], widths: [320], axe: false })
+    expect(names).toEqual(["at 320 px", "/ keeps its layout"])
     names.length = 0
     checks.defineUiChecks(t as never, (() => ({})) as never, { routes: ["/"], widths: [320], axe: false, focus: false })
     expect(names).toEqual(["at 320 px", "/ keeps its layout"])

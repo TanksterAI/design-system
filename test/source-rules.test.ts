@@ -125,7 +125,9 @@ describe("colours come only from the tokens", () => {
     // The contrast contract proves the `ring` role reaches 3:1, so a ring drawn from it at 40% opacity is
     // not what was proved (it measured 1.9:1 on the light theme). A field may fade its halo because its
     // border also turns to the ring colour.
-    const FADED = /focus-visible:ring-\[color-mix\(in_oklab,var\(--ring\),transparent/
+    const FADED = /(?:focus|focus-visible|focus-within):ring-(?:ring\/\d|\[color-mix\(in_oklab,var\(--ring\),transparent)/
+    // The stylesheet and recipe sources too: a ring role at partial strength in a focus rule, written as CSS.
+    const FADED_CSS = /:focus(?:-visible|-within)?[^{]*\{[^}]*(?:color-mix\([^)]*var\(--ring\)[^)]*transparent|ring\/\d)/
     const offenders = filesUnder(REACT, /\.(tsx|ts)$/).flatMap((file) =>
       readFileSync(file, "utf8")
         .split("\n")
@@ -133,7 +135,17 @@ describe("colours come only from the tokens", () => {
         .filter(({ line }) => FADED.test(line) && !/focus-visible:border-ring/.test(line))
         .map(({ at }) => at),
     )
+    const cssOffenders = [...filesUnder(CSS, /\.css$/), ...filesUnder(path.join(CSS, "recipes"), /\.(html|json)$/)].flatMap((file) => {
+      const source = readFileSync(file, "utf8")
+      return [FADED, FADED_CSS].some((re) => re.test(source.replace(/\s+/g, " "))) ? [rel(file)] : []
+    })
     expect(offenders).toEqual([])
+    expect(cssOffenders).toEqual([])
+    // The rule catches the forms it is meant to.
+    for (const bad of ["focus-visible:ring-ring/40", "focus:ring-ring/50", "focus-within:ring-ring/30", "focus-visible:ring-[color-mix(in_oklab,var(--ring),transparent_60%)]"]) expect(FADED.test(bad), bad).toBe(true)
+    for (const ok of ["focus-visible:ring-ring", "ring-ring/40", "focus-visible:ring-[3px]"]) expect(FADED.test(ok), ok).toBe(false)
+    expect(FADED_CSS.test("a:focus-visible { box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 40%, transparent) }")).toBe(true)
+    expect(FADED_CSS.test("a:focus-visible { box-shadow: 0 0 0 3px var(--ring) }")).toBe(false)
   })
 
   test("the checks catch what they are meant to catch", () => {
