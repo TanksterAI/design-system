@@ -527,6 +527,17 @@ export const FAMILIES = [
     rules: ["The field and its value come from the request, read by the product; a claim that cites nothing real is dropped, not shown."],
   },
   {
+    name: "AskPanel", src: "tankster/ask-panel.tsx", parts: ["AskPanel"], group: "Tankster", height: 520,
+    stories: [
+      { file: "tankster/ask-panel.stories.tsx", name: "NoQuestionsYet" },
+      { file: "tankster/ask-panel.stories.tsx", name: "AnsweredAndWaiting" },
+      { file: "tankster/ask-panel.stories.tsx", name: "LimitReached" },
+      { file: "tankster/ask-panel.stories.tsx", name: "Refused" },
+    ],
+    summary: "The owner's questions to the agent under an approval: each question quoted as theirs, each answer as the agent's claim, and how many are left.",
+    rules: ["The question is a native form posted to the approval page, with no script; the page's passkey step is added through `children`.", "At the limit the field is not shown, and the words say why."],
+  },
+  {
     name: "Floor", src: "tankster/floor.tsx", parts: ["FloorGrid", "FloorCorner", "FloorStation", "FloorLine", "FloorCell", "WorkToken"], group: "Tankster", height: 420,
     stories: [{ file: "tankster/floor.stories.tsx", name: "Grid" }, { file: "tankster/floor.stories.tsx", name: "Tokens" }],
     summary: "Work moving through stations: one line per stream of work, one column per station, each item a token that opens its details.",
