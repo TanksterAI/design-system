@@ -66,3 +66,34 @@ test("one reduced-motion rule stops every animation and transition, everywhere",
   const after = css.slice(css.indexOf(blocks.at(-1)!) + blocks.at(-1)!.length)
   expect(after).not.toMatch(/animation[^;{}]*!important/)
 })
+
+/** The pseudo-elements `*, :before, :after, ::backdrop` cannot reach, by every leaf rule that moves them. */
+export function movingPseudoElements(text: string): string[] {
+  const found = new Set<string>()
+  for (const [, selectors, body] of text.matchAll(/([^{}@]+)\{([^{}]*)\}/g)) {
+    // `animation: none` moves nothing.
+    const moves = body.split(";").some((d) => /^\s*(?:transition|animation)(?:-[a-z-]+)?\s*:/.test(d) && !/:\s*none\s*$/.test(d))
+    if (!moves) continue
+    for (const selector of selectors.split(",")) {
+      for (const m of selector.matchAll(/::[a-z-]+/g)) {
+        if (!["::before", "::after", "::backdrop"].includes(m[0])) found.add(m[0])
+      }
+    }
+  }
+  return [...found].sort()
+}
+
+test("every pseudo-element that transitions or animates is in the reduced-motion rule", () => {
+  const reduced = reducedMotionBlocks(css).join("")
+  // Rules inside a no-preference block only run for people who did not ask for less motion.
+  const free = css.replace(/@media \(prefers-reduced-motion:no-preference\)\{(?:[^{}]*\{[^{}]*\})*\}/g, "")
+  const moving = movingPseudoElements(reducedMotionBlocks(free).reduce((t, b) => t.replace(b, ""), free))
+  // Positive control: the Meter's fill is one, so the scan cannot pass by finding nothing.
+  expect(moving).toContain("::-webkit-meter-optimum-value")
+  const uncovered = moving.filter((name) => !new RegExp(`(?:^|[{},])${name}(?=[,{])`).test(reduced))
+  expect(uncovered, `not stopped under prefers-reduced-motion: ${uncovered.join(", ")}`).toEqual([])
+  // The Meter's sibling fills are covered too, whether or not a component moves them today.
+  for (const name of ["::-webkit-meter-bar", "::-webkit-meter-optimum-value", "::-webkit-meter-suboptimum-value", "::-webkit-meter-even-less-good-value", "::-moz-meter-bar"]) {
+    expect(reduced).toContain(name)
+  }
+})

@@ -634,4 +634,21 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+  /* The universal selector does not reach a meter's fill (the Meter transitions its width). Each
+     pseudo-element is its own rule: a browser drops a whole selector list for one it does not know. */
+  ::-webkit-meter-bar {
+    transition-duration: 0.01ms !important;
+  }
+  ::-webkit-meter-optimum-value {
+    transition-duration: 0.01ms !important;
+  }
+  ::-webkit-meter-suboptimum-value {
+    transition-duration: 0.01ms !important;
+  }
+  ::-webkit-meter-even-less-good-value {
+    transition-duration: 0.01ms !important;
+  }
+  ::-moz-meter-bar {
+    transition-duration: 0.01ms !important;
+  }
 }

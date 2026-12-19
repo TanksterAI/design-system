@@ -57,7 +57,8 @@ export const RelayPopupOnline: Story = {
   render: () => (
     <main className="glass flex w-[360px] flex-col gap-3 rounded-2xl p-4">
       <PopupHeader />
-      <div className="glass-inset rounded-xl px-4 py-3.5" role="status">
+      {/* aria-atomic="false": a change to the wake line is read alone, not the whole card again. Never put buttons inside a live region. */}
+      <div className="glass-inset rounded-xl px-4 py-3.5" role="status" aria-atomic="false">
         <StatusIndicator tone="live" title="Online" detail="Instant wake-up on · syncing on in Claude" />
       </div>
       <SettingGroup>
