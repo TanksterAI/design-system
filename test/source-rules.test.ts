@@ -121,6 +121,21 @@ describe("colours come only from the tokens", () => {
     expect(readFileSync(file, "utf8")).not.toMatch(/color-mix\(\s*in[\s_]+oklch/)
   })
 
+  test("focus rings are the full ring role: a faded ring fails 3:1 on light and is only allowed beside a ring-coloured border", () => {
+    // The contrast contract proves the `ring` role reaches 3:1, so a ring drawn from it at 40% opacity is
+    // not what was proved (it measured 1.9:1 on the light theme). A field may fade its halo because its
+    // border also turns to the ring colour.
+    const FADED = /focus-visible:ring-\[color-mix\(in_oklab,var\(--ring\),transparent/
+    const offenders = filesUnder(REACT, /\.(tsx|ts)$/).flatMap((file) =>
+      readFileSync(file, "utf8")
+        .split("\n")
+        .map((line, i) => ({ line, at: `${rel(file)}:${i + 1}` }))
+        .filter(({ line }) => FADED.test(line) && !/focus-visible:border-ring/.test(line))
+        .map(({ at }) => at),
+    )
+    expect(offenders).toEqual([])
+  })
+
   test("the checks catch what they are meant to catch", () => {
     expect(PALETTE_CLASS.test('className="bg-black/50"')).toBe(true)
     expect(PALETTE_CLASS.test('className="text-red-500"')).toBe(true)
