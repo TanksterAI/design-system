@@ -24,6 +24,8 @@ export { Separator } from "./components/ui/separator.tsx"
 export { Skeleton } from "./components/ui/skeleton.tsx"
 export { Spinner } from "./components/ui/spinner.tsx"
 export { Switch } from "./components/ui/switch.tsx"
+export { Segmented, SegmentedOption } from "./components/ui/segmented.tsx"
+export { Tabs, TabsList, TabsTrigger, TabsContent } from "./components/ui/tabs.tsx"
 export { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent, EmptyMedia, emptyMediaVariants } from "./components/ui/empty.tsx"
 export {
   Table,
