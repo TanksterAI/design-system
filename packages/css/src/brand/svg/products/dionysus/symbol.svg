@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img">
+<style>@media (prefers-reduced-motion: reduce){.mo{display:none}}</style>
+<defs>
+<linearGradient id="gu70" gradientUnits="userSpaceOnUse" x1="89.8" y1="69.8" x2="155.6" y2="188.4">
+<stop offset="0" stop-color="#ffb27a"/>
+<stop offset=".48" stop-color="#f2542d"/>
+<stop offset="1" stop-color="#c21a1a"/>
+</linearGradient>
+<linearGradient id="tu70" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#2b1712"/>
+<stop offset="1" stop-color="#120a08"/>
+</linearGradient>
+<linearGradient id="eu70" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#ffb27a" stop-opacity=".85"/>
+<stop offset=".5" stop-color="#f2542d" stop-opacity=".3"/>
+<stop offset="1" stop-color="#c21a1a" stop-opacity=".8"/>
+</linearGradient>
+<linearGradient id="e2u70" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#ffb27a"/>
+<stop offset=".5" stop-color="#f2542d"/>
+<stop offset="1" stop-color="#c21a1a"/>
+</linearGradient>
+<path id="pu70" d="M53.0 73.2 L203.0 73.2 L203.0 182.8 L53.0 182.8 Z M67.4 99.2 L188.6 99.2 L188.6 156.8 L67.4 156.8 Z M58.0 80.4 L68.1 80.4 L68.1 90.5 L58.0 90.5 Z M79.7 80.4 L89.8 80.4 L89.8 90.5 L79.7 90.5 Z M101.3 80.4 L111.4 80.4 L111.4 90.5 L101.3 90.5 Z M123.0 80.4 L133.0 80.4 L133.0 90.5 L123.0 90.5 Z M144.6 80.4 L154.7 80.4 L154.7 90.5 L144.6 90.5 Z M166.2 80.4 L176.3 80.4 L176.3 90.5 L166.2 90.5 Z M187.9 80.4 L198.0 80.4 L198.0 90.5 L187.9 90.5 Z M58.0 162.6 L68.1 162.6 L68.1 172.7 L58.0 172.7 Z M79.7 162.6 L89.8 162.6 L89.8 172.7 L79.7 172.7 Z M101.3 162.6 L111.4 162.6 L111.4 172.7 L101.3 172.7 Z M123.0 162.6 L133.0 162.6 L133.0 172.7 L123.0 172.7 Z M144.6 162.6 L154.7 162.6 L154.7 172.7 L144.6 172.7 Z M166.2 162.6 L176.3 162.6 L176.3 172.7 L166.2 172.7 Z M187.9 162.6 L198.0 162.6 L198.0 172.7 L187.9 172.7 Z M140.8 103.5 L132.4 117.8 L137.8 117.8 L127.9 133.9 L133.4 133.9 L115.2 152.5 L122.1 138.9 L116.7 138.9 L125.7 122.7 L120.3 122.7 L128.0 103.5 Z" fill-rule="evenodd"/>
+<clipPath id="mu70">
+<use href="#pu70"/>
+</clipPath>
+<clipPath id="ku70">
+<rect x="9" y="9" width="238" height="238" rx="52"/>
+</clipPath>
+</defs>
+<rect x="9" y="9" width="238" height="238" rx="52" fill="url(#tu70)" stroke="url(#eu70)" stroke-width="2"/>
+<use href="#pu70" fill="url(#gu70)" fill-rule="evenodd"/>
+</svg>
