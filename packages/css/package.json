@@ -1,6 +1,6 @@
 {
   "name": "@tanksterai/css",
-  "version": "1.6.0",
+  "version": "1.9.0",
   "description": "Tankster UI · Ember Glass as one pre-compiled stylesheet: tokens, glass, every component class, theme switching, self-hosted Geist fonts, HTML recipes and the agent guide. No Tailwind or React needed.",
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",
@@ -22,12 +22,18 @@
     "./tankster.css": "./dist/tankster.css",
     "./fonts.css": "./dist/fonts.css",
     "./theme.css": "./dist/theme.css",
+    "./transitions.css": "./dist/transitions.css",
     "./favicon.svg": "./dist/favicon.svg",
     "./brand/*": "./dist/brand/*",
     "./jsonld": {
       "types": "./dist/jsonld.d.mts",
       "default": "./dist/jsonld.mjs"
     },
+    "./spark": {
+      "types": "./dist/spark.d.mts",
+      "default": "./dist/spark.mjs"
+    },
+    "./spark/bolts.json": "./dist/spark/bolts.json",
     "./ui-checks": {
       "types": "./dist/ui-checks.d.mts",
       "default": "./dist/ui-checks.mjs"
@@ -53,7 +59,7 @@
     "@fontsource-variable/geist-mono": "5.3.0",
     "@tailwindcss/cli": "4.3.3",
     "@tailwindcss/vite": "4.3.3",
-    "@tanksterai/tokens": "1.6.0",
+    "@tanksterai/tokens": "1.9.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "tailwindcss": "4.3.3"

@@ -19,6 +19,7 @@ import { placeholders, recipeMarkup } from "../scripts/stories.mjs"
 const { Alert, AlertDescription, AlertTitle, AmbientBackdrop, Badge, Button, Card, CardAction, CardContent, CardDescription } = ui
 const { CardFooter, CardHeader, CardTitle } = ui
 const { CodeDisplay, FactItem, FactList, Input, Kbd, Label, Mark, Separator, SettingGroup, SettingRow, Skeleton, Spinner } = ui
+const { Segmented, SegmentedOption, Tabs, TabsList, TabsTrigger, TabsContent } = ui
 const { StatusIndicator, Switch, Meter, Steps, Step, Field, FieldLabel, FieldDescription, FieldError } = ui
 const { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription, DialogClose } = ui
 const { Outcome, ActionCard, ActionCardHeader, ActionCardTitle, ActionFacts, ActionFact, AiCheck, ClaimQuote, Evidence, RichText, RiskChip, UncertaintyMeter } = ui
@@ -28,7 +29,7 @@ const { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent, EmptyMed
 const { Nav, NavList, NavItem, NavLink, NavInset } = ui
 const { FloorGrid, FloorCorner, FloorStation, FloorLine, FloorCell, WorkToken, LineStrip, BudgetRibbon, BudgetItem } = ui
 const { Scrubber, CommandBar, Plan, PlanStep, ContextPane } = ui
-const { SiteHeader, SiteBrand, SiteNav, SiteNavLink, SiteFooter, SiteFooterText, SiteFooterLinks, SiteFooterLink } = ui
+const { SiteHeader, SiteBrand, SiteNav, SiteNavLink, SiteMenuGroup, SiteMenuLink, SiteFooter, SiteFooterText, SiteFooterLinks, SiteFooterLink } = ui
 const { PageHeader, PageEyebrow, PageTitle, PageLede } = ui
 
 const OCID = "ocid1.instance.oc1.uk-london-1.anwgiljrz6zkcfqc4bn3xvp5qmdr7wuyhlk2tqfxnj4y3o2ek2q7a"
@@ -298,6 +299,40 @@ describe("server rendering", () => {
     // The current page says so, and the menu icon is decoration.
     expect(attributes(html, /<a[^>]*data-slot="site-nav-link"[^>]*aria-current="page"[^>]*>/)).toMatchObject({ "aria-current": "page" })
     expect(/<button[^>]*data-slot="site-menu-button"[^>]*><svg[^>]*aria-hidden="true"/.test(html)).toBe(true)
+  })
+
+  test("the sheet menu works without script: a modal dialog named by its title, opened and closed by invoker commands", () => {
+    const sheet = renderToString(
+      <SiteHeader floating>
+        <SiteBrand href="/">Tankster AI</SiteBrand>
+        <SiteNav
+          aria-label="Main"
+          menu="sheet"
+          sheetBrand={<SiteBrand href="/">Tankster AI</SiteBrand>}
+          sheet={
+            <SiteMenuGroup id="g" label="What we build">
+              <SiteMenuLink href="/products" current about="Every product.">
+                Products
+              </SiteMenuLink>
+            </SiteMenuGroup>
+          }
+        >
+          <SiteNavLink href="/products" look="pill" current>
+            Products
+          </SiteNavLink>
+        </SiteNav>
+      </SiteHeader>,
+    )
+    expect(sheet).not.toMatch(/\sstyle=/)
+    expect(attributes(sheet, /<header[^>]*data-slot="site-header"[^>]*>/)).toMatchObject({ "data-floating": "true" })
+    expect(attributes(sheet, /<button[^>]*data-slot="site-menu-button"[^>]*>/)).toMatchObject({ type: "button", commandfor: "site-menu", command: "show-modal", "aria-haspopup": "dialog" })
+    expect(attributes(sheet, /<dialog[^>]*>/)).toMatchObject({ id: "site-menu", "data-slot": "site-menu", "aria-labelledby": "site-menu-title" })
+    expect(sheet).toMatch(/<h2 id="site-menu-title" class="sr-only">Menu<\/h2>/)
+    expect(attributes(sheet, /<button[^>]*data-slot="site-menu-close"[^>]*>/)).toMatchObject({ type: "button", commandfor: "site-menu", command: "close" })
+    // The group names its list; the current page says so in words in both places.
+    expect(sheet).toMatch(/<p id="g-label"[^>]*>What we build<\/p><ul role="list" aria-labelledby="g-label"/)
+    expect(attributes(sheet, /<a[^>]*data-slot="site-menu-link"[^>]*>/)).toMatchObject({ "aria-current": "page" })
+    expect(attributes(sheet, /<a[^>]*data-slot="site-nav-link"[^>]*>/)).toMatchObject({ "aria-current": "page", "data-look": "pill" })
   })
 
   test("the empty state's icon is decoration", () => {
@@ -736,3 +771,38 @@ describe("HTML recipes", () => {
 
 // The JSX above as text, so the coverage test can see which components it renders.
 const EVERY_COMPONENT_SOURCE = (await import("node:fs")).readFileSync(new URL(import.meta.url), "utf8")
+
+describe("Segmented and Tabs", () => {
+  test("Segmented renders a named radio group with the indicator and no inline style", () => {
+    const html = renderToString(
+      <Segmented legend="Show products for">
+        <SegmentedOption name="for" value="all" defaultChecked>
+          Everyone
+        </SegmentedOption>
+        <SegmentedOption name="for" value="owners">
+          Owners
+        </SegmentedOption>
+      </Segmented>
+    )
+    expect(html).toContain('data-slot="spark"')
+    expect(html).toContain("Show products for")
+    expect(html).toContain('type="radio"')
+    expect(html).not.toContain("style=")
+  })
+  test("Tabs renders the first panel chosen, wired to its tab, with no inline style", () => {
+    const html = renderToString(
+      <Tabs defaultValue="a">
+        <TabsList aria-label="Sections">
+          <TabsTrigger value="a">A</TabsTrigger>
+          <TabsTrigger value="b">B</TabsTrigger>
+        </TabsList>
+        <TabsContent value="a">One</TabsContent>
+        <TabsContent value="b">Two</TabsContent>
+      </Tabs>
+    )
+    expect(html).toContain('aria-selected="true"')
+    expect(html).toContain('role="tabpanel"')
+    expect(html).toMatch(/<div[^>]*role="tabpanel"[^>]*hidden/)
+    expect(html).not.toContain("style=")
+  })
+})

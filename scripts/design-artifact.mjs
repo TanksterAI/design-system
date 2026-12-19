@@ -413,6 +413,18 @@ export const FAMILIES = [
     rules: ["Name it with a `<label>` like any input. It submits with its form and works without JavaScript. For a labelled row with a description, use `SettingRow`."],
   },
   {
+    name: "Segmented", src: "ui/segmented.tsx", parts: ["Segmented", "SegmentedOption"], group: "Components", height: 260,
+    stories: [{ file: "ui/segmented.stories.tsx", name: "Default" }, { file: "ui/segmented.stories.tsx", name: "Disabled" }],
+    summary: "A choice between a few options as one glass pill, with an indicator that slides to the chosen one: native radio buttons.",
+    rules: ["Give it a `legend` that names the group (it is not shown) and give every option the same `name`. It submits with its form and works without JavaScript."],
+  },
+  {
+    name: "Tabs", src: "ui/tabs.tsx", parts: ["Tabs", "TabsList", "TabsTrigger", "TabsContent"], group: "Components", height: 320,
+    stories: [{ file: "ui/tabs.stories.tsx", name: "Default" }],
+    summary: "One panel of several at a time, with an indicator that slides to the chosen tab.",
+    rules: ["Give `TabsList` an `aria-label`. Arrow keys, Home and End move between tabs. The first tab is chosen on the server, so its panel is there before any script runs."],
+  },
+  {
     name: "Table", src: "ui/table.tsx", parts: ["Table", "TableHeader", "TableBody", "TableFooter", "TableHead", "TableRow", "TableCell", "TableCaption"], group: "Components", height: 420,
     stories: [{ file: "ui/table.stories.tsx", name: "Campaigns" }, { file: "ui/table.stories.tsx", name: "Wide" }],
     summary: "Rows of records (a queue, campaigns, posts) inside a named region that scrolls sideways from the keyboard.",
@@ -496,7 +508,7 @@ export const FAMILIES = [
   },
   {
     name: "Site frame", src: "tankster/site.tsx",
-    parts: ["SiteHeader", "SiteBrand", "SiteNav", "SiteNavLink", "SiteFooter", "SiteFooterText", "SiteFooterLinks", "SiteFooterLink", "PageHeader", "PageEyebrow", "PageTitle", "PageLede"],
+    parts: ["SiteHeader", "SiteBrand", "SiteNav", "SiteNavLink", "SiteMenuGroup", "SiteMenuLink", "SiteFooter", "SiteFooterText", "SiteFooterLinks", "SiteFooterLink", "PageHeader", "PageEyebrow", "PageTitle", "PageLede"],
     group: "Tankster", height: 300,
     stories: [{ file: "tankster/site.stories.tsx", name: "Header" }, { file: "tankster/site.stories.tsx", name: "Footer" }],
     summary: "The frame of a public page: a header whose links fold into a Menu button on a phone, the footer, and the heading that opens a page.",

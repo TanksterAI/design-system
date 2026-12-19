@@ -1,5 +1,36 @@
 # @tanksterai/css
 
+## 1.9.0
+
+### Minor Changes
+
+- 7cb7e42: Add the Ember spark as a package: `@tanksterai/css/spark` (a small player, `createSpark`) and `@tanksterai/css/spark/bolts.json` (twelve strikes of the approved lightning, written by the logo engine as data). The drawing's CSS (`spark-glow`, `spark-core`, streak, after-images, flare, sparks and the overlay) now lives in the theme, and the page-transition pill stretches and flares on its way. Nothing is drawn under reduced motion or in forced colours, and the player writes no style attribute.
+
+## 1.8.0
+
+### Minor Changes
+
+- 781029e: `Segmented` and `Tabs`, with an indicator that slides to the chosen option.
+  
+  - `Segmented` and `SegmentedOption`: a choice between a few options on native radio buttons, so it renders the same on the server, works without JavaScript, submits with its form and is read as a radio group. `legend` names the group.
+  - `Tabs`, `TabsList`, `TabsTrigger` and `TabsContent`: one panel of several. The first tab (or `defaultValue`) is chosen when the page is rendered, so its panel is there before any script runs. Arrow keys, Home and End move between tabs.
+  - The indicator is one element that CSS anchors to the chosen option (`data-spark-scope`, `data-slot="spark"`), so there is no inline style. Browsers without anchor positioning fill the chosen option itself; nothing moves under reduced motion; forced colours use Highlight.
+
+## 1.7.0
+
+### Minor Changes
+
+- 55e901d: The site frame for a marketing site, and motion for pages and disclosures:
+  
+  - `SiteHeader floating`: a glass pill that stays at the top as the page scrolls, carried unchanged across page transitions.
+  - `SiteNav menu="sheet"`: on a phone, a full-screen sheet on the native modal `<dialog>`, opened and closed by invoker commands with no script. It keeps keyboard focus inside it, makes the page behind it inert, closes on Escape and returns focus to Menu. Menu and Close sit in the same place. It is named by a hidden `site-menu-title` heading. `sheet` and `sheetBrand` set what it shows; the default `menu="panel"` is unchanged. Its bar and links sit on glass over the page's glow. Invoker commands need Chrome 135, Firefox 144 or Safari 26.2: a product that uses the sheet ships the invokers polyfill under its own CSP nonce, or keeps the panel. Mark one link per page `current`: two pills cancel a page transition.
+  - `SiteMenuGroup` (a labelled list) and `SiteMenuLink` (a large link with a line on what it holds) fill the sheet.
+  - `SiteNavLink look="pill"`: the current page as a filled pill, with `view-transition-name: nav-pill`.
+  - `@tanksterai/css/transitions.css`, opt in: cross-document page transitions (the page cross-fades and settles; the header stays; the pill runs to the new page). A file of its own, so an app's screens never animate between pages unless it asks.
+  - `Collapsible` opens and closes by growing to its content's height where the browser supports `::details-content` and `interpolate-size`, and at once under reduced motion.
+  - `@tanksterai/css/ui-checks`: `layoutProblems`, `checkLayout` and `checkAccessibility` switch that opening off while they measure (through CSSOM, so it holds under a nonce-only CSP, and they report it if it does not take), so a disclosure just opened on a rendered page is measured, and checked by axe, at its full height rather than as still closed.
+  - Forced colours: the sheet's Close button and links get the system focus outline; the current sheet link keeps an outline.
+
 ## 1.6.0
 
 ### Minor Changes

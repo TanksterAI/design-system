@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import { expect, userEvent, within } from "storybook/test"
+import { expect, userEvent, waitFor, within } from "storybook/test"
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui/collapsible"
 import { ActionCard, ActionCardHeader, ActionCardTitle, ActionFact, ActionFacts } from "./action-card"
@@ -186,13 +186,17 @@ export const RequestDetails: Story = {
     const copies = canvas.getAllByRole("button", { name: `Copy ${shortenId(INSTANCE)}` })
     await expect(copies[0]).toHaveAttribute("data-copy", INSTANCE)
     await expect(canvas.getByRole("button", { name: `Copy ${shortenId(DIGEST)}` })).toHaveAttribute("data-copy", DIGEST)
-    // A selection copies the request as it is: the shortened form is not selectable.
-    const range = document.createRange()
-    range.selectNodeContents(canvasElement.querySelector("pre")!)
+    // A selection copies the request as it is: the shortened form is not selectable. The panel grows
+    // open (Collapsible's motion), so the selection is read once it has finished opening.
     const selection = window.getSelection()!
-    selection.removeAllRanges()
-    selection.addRange(range)
-    await expect(selection.toString().replace(/\s+/g, "")).toBe(`POSThttps://iaas.uk-london-1.oraclecloud.com/20160918/instances/${INSTANCE}?action=STOP`)
+    const selected = () => {
+      const range = document.createRange()
+      range.selectNodeContents(canvasElement.querySelector("pre")!)
+      selection.removeAllRanges()
+      selection.addRange(range)
+      return selection.toString().replace(/\s+/g, "")
+    }
+    await waitFor(() => expect(selected()).toBe(`POSThttps://iaas.uk-london-1.oraclecloud.com/20160918/instances/${INSTANCE}?action=STOP`))
     selection.removeAllRanges()
     await expect(canvas.getByRole("table", { name: "Headers" })).toBeInTheDocument()
     // Nothing scrolls sideways: every block wraps within the panel.

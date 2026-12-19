@@ -157,6 +157,7 @@
     "[&>svg]:pointer-events-none",
     "[&>svg]:size-3!",
     "[&>tr]:last:border-b-0",
+    "[&_*]:[view-transition-name:none]!",
     "[&_a]:underline",
     "[&_a]:underline-offset-3",
     "[&_code]:font-mono",
@@ -198,6 +199,7 @@
     "[counter-reset:step]",
     "[overflow-wrap:anywhere]",
     "[overflow-wrap:break-word]",
+    "[view-transition-name:site-header]",
     "absolute",
     "accent-primary",
     "active:not-aria-[haspopup]:scale-[0.97]",
@@ -223,11 +225,15 @@
     "aria-pressed:outline-2",
     "aria-pressed:outline-ring",
     "aria-pressed:outline-solid",
+    "aria-selected:bg-primary",
+    "aria-selected:font-medium",
+    "aria-selected:text-primary-foreground",
     "auto-cols-[minmax(9rem,1fr)]",
     "auto-cols-fr",
     "auto-rows-min",
     "backdrop:backdrop-blur-[3px]",
     "backdrop:bg-[color-mix(in_oklab,var(--background),transparent_30%)]",
+    "backdrop:bg-transparent",
     "before:absolute",
     "before:bg-border",
     "before:bottom-0",
@@ -249,6 +255,7 @@
     "bg-[color-mix(in_oklab,var(--success),var(--popover)_92%)]",
     "bg-[color-mix(in_oklab,var(--warning),transparent_88%)]",
     "bg-[color-mix(in_oklab,var(--warning),var(--popover)_92%)]",
+    "bg-[radial-gradient(120%_60%_at_0%_0%,var(--glow-1),transparent_70%)]",
     "bg-[radial-gradient(circle,var(--glow-1),transparent_68%)]",
     "bg-[radial-gradient(circle,var(--glow-1),transparent_70%)]",
     "bg-[radial-gradient(circle,var(--glow-2),transparent_68%)]",
@@ -307,8 +314,10 @@
     "cursor-pointer",
     "dark",
     "data-[current=true]:[&_svg]:text-brand-text",
+    "data-[current=true]:[view-transition-name:nav-pill]",
     "data-[current=true]:after:bg-brand-text",
     "data-[current=true]:bg-[color-mix(in_oklab,var(--primary),transparent_88%)]",
+    "data-[current=true]:bg-accent",
     "data-[current=true]:decoration-2",
     "data-[current=true]:decoration-brand-text",
     "data-[current=true]:font-semibold",
@@ -358,6 +367,7 @@
     "disabled:pointer-events-none",
     "divide-border",
     "divide-y",
+    "duration-(--duration-base)",
     "duration-150",
     "duration-200",
     "duration-300",
@@ -492,12 +502,20 @@
     "h-7",
     "h-8",
     "h-[calc(4.75rem+env(safe-area-inset-bottom))]",
+    "h-dvh",
     "h-fit",
     "has-[>svg]:gap-x-3",
     "has-[>svg]:grid-cols-[auto_1fr]",
+    "has-checked:bg-primary",
+    "has-checked:font-medium",
+    "has-checked:text-primary-foreground",
     "has-data-[slot=card-action]:grid-cols-[1fr_auto]",
     "has-data-[slot=card-description]:grid-rows-[auto_auto]",
     "has-data-[slot=card-footer]:pb-0",
+    "has-disabled:cursor-not-allowed",
+    "has-disabled:opacity-50",
+    "has-focus-visible:ring-3",
+    "has-focus-visible:ring-ring",
     "hidden",
     "hover:bg-[color-mix(in_oklab,var(--destructive),transparent_80%)]",
     "hover:bg-[color-mix(in_oklab,var(--foreground),transparent_96%)]",
@@ -541,15 +559,18 @@
     "m-auto",
     "max-h-[calc(100%-2rem)]",
     "max-h-[calc(100dvh-6rem)]",
+    "max-h-none",
     "max-w-5xl",
     "max-w-[300px]",
     "max-w-[420px]",
     "max-w-[680px]",
     "max-w-full",
     "max-w-md",
+    "max-w-none",
     "max-w-prose",
     "max-w-sm",
     "mb-1",
+    "mb-6",
     "md:[&:popover-open]:flex",
     "md:after:bottom-1/4",
     "md:after:h-auto",
@@ -590,9 +611,12 @@
     "md:text-muted-foreground",
     "md:text-sm",
     "md:w-auto",
+    "min-h-10",
     "min-h-11",
+    "min-h-14",
     "min-h-16",
     "min-h-6",
+    "min-h-9",
     "min-h-dvh",
     "min-w-0",
     "min-w-5",
@@ -602,10 +626,13 @@
     "mt-0.5",
     "mt-1",
     "mt-1.5",
+    "mt-4",
+    "mx-3",
     "mx-auto",
     "no-underline",
     "opacity-0",
     "opacity-60",
+    "open:flex",
     "open:grid",
     "open:opacity-100",
     "open:translate-y-0",
@@ -617,6 +644,7 @@
     "overflow-visible",
     "overflow-x-auto",
     "overflow-y-auto",
+    "overscroll-contain",
     "p-0",
     "p-1.5",
     "p-2",
@@ -625,8 +653,10 @@
     "p-6",
     "pb-1.5",
     "pb-2",
+    "pb-24",
     "pb-4",
     "pe-1",
+    "pe-1.5",
     "pe-8",
     "peer",
     "peer-checked:bg-primary",
@@ -667,6 +697,7 @@
     "right-[-15%]",
     "ring",
     "rounded-2xl",
+    "rounded-3xl",
     "rounded-[2px]",
     "rounded-b-[inherit]",
     "rounded-full",
@@ -699,18 +730,35 @@
     "size-[55%]",
     "size-[65%]",
     "size-[70%]",
+    "size-full",
     "sm:basis-full",
     "sm:flex-1",
     "sm:flex-row",
     "sm:flex-wrap",
     "sm:justify-end",
+    "sm:mx-6",
     "sm:p-10",
+    "sm:px-4",
     "sm:px-6",
     "sm:text-4xl",
+    "spark-bolts-thin",
+    "spark-branch",
+    "spark-core",
+    "spark-flare",
+    "spark-ghost",
+    "spark-glow",
+    "spark-head",
+    "spark-particle",
+    "spark-small",
+    "spark-stop-head",
+    "spark-stop-mid",
+    "spark-stop-tail",
+    "spark-streak",
     "sr-only",
     "start-[3px]",
     "starting:open:opacity-0",
     "starting:open:translate-y-2",
+    "starting:open:translate-y-3",
     "static",
     "sticky",
     "table",
@@ -745,6 +793,7 @@
     "text-start",
     "text-success",
     "text-warning",
+    "text-xl",
     "text-xs",
     "top-0.5",
     "top-1/2",
@@ -755,6 +804,7 @@
     "tracking-tight",
     "tracking-wide",
     "tracking-widest",
+    "transition",
     "transition-[background-color,border-color,box-shadow]",
     "transition-[background-color,border-color,color,box-shadow,scale]",
     "transition-[background-color,border-color,color,box-shadow]",
@@ -766,6 +816,7 @@
     "transition-discrete",
     "transition-transform",
     "translate-y-2",
+    "translate-y-3",
     "truncate",
     "underline",
     "underline-offset-3",
@@ -792,7 +843,8 @@
     "w-full",
     "whitespace-nowrap",
     "whitespace-pre-wrap",
-    "z-10"
+    "z-10",
+    "z-40"
   ],
   "slots": [
     "action-card",
@@ -879,6 +931,9 @@
     "risk-chip",
     "scrubber",
     "scrubber-input",
+    "segmented",
+    "segmented-input",
+    "segmented-option",
     "separator",
     "setting-group",
     "setting-row",
@@ -891,11 +946,18 @@
     "site-footer-text",
     "site-header",
     "site-menu",
+    "site-menu-body",
     "site-menu-button",
+    "site-menu-close",
+    "site-menu-group",
+    "site-menu-item",
+    "site-menu-link",
     "site-nav",
     "site-nav-item",
     "site-nav-link",
+    "site-nav-list",
     "skeleton",
+    "spark",
     "sparkline",
     "sparkline-line",
     "spinner",
@@ -922,6 +984,10 @@
     "table-header",
     "table-row",
     "table-sort",
+    "tabs",
+    "tabs-content",
+    "tabs-list",
+    "tabs-trigger",
     "timeline",
     "timeline-detail",
     "timeline-item",
@@ -956,11 +1022,14 @@
     "components-form-and-primitives--primitives",
     "components-meter--default",
     "components-meter--tones",
+    "components-segmented--default",
+    "components-segmented--disabled",
     "components-switch--labelled",
     "components-switch--right-to-left",
     "components-switch--states",
     "components-table--campaigns",
     "components-table--wide",
+    "components-tabs--default",
     "document",
     "foundations-colors--glass",
     "foundations-colors--roles",
@@ -1011,6 +1080,7 @@
     "tankster-richtext--long-word",
     "tankster-richtext--mixed",
     "tankster-richtext--numbered-list",
+    "tankster-site--floating-with-sheet",
     "tankster-site--footer",
     "tankster-site--header",
     "tankster-site--page",
@@ -1826,6 +1896,22 @@
         }
       }
     },
+    "Segmented": {
+      "kind": "component",
+      "props": {
+        "legend": {
+          "optional": false
+        }
+      }
+    },
+    "SegmentedOption": {
+      "kind": "component",
+      "props": {
+        "children": {
+          "optional": false
+        }
+      }
+    },
     "Separator": {
       "kind": "component",
       "props": {
@@ -1919,12 +2005,54 @@
     },
     "SiteHeader": {
       "kind": "component",
-      "props": {}
+      "props": {
+        "floating": {
+          "optional": true
+        }
+      }
+    },
+    "SiteMenuGroup": {
+      "kind": "component",
+      "props": {
+        "id": {
+          "optional": false
+        },
+        "label": {
+          "optional": false
+        }
+      }
+    },
+    "SiteMenuLink": {
+      "kind": "component",
+      "props": {
+        "about": {
+          "optional": true
+        },
+        "current": {
+          "optional": true
+        }
+      }
     },
     "SiteNav": {
       "kind": "component",
       "props": {
+        "closeLabel": {
+          "optional": true
+        },
+        "menu": {
+          "optional": true,
+          "values": [
+            "panel",
+            "sheet"
+          ]
+        },
         "menuLabel": {
+          "optional": true
+        },
+        "sheet": {
+          "optional": true
+        },
+        "sheetBrand": {
           "optional": true
         }
       }
@@ -1934,6 +2062,13 @@
       "props": {
         "current": {
           "optional": true
+        },
+        "look": {
+          "optional": true,
+          "values": [
+            "pill",
+            "underline"
+          ]
         }
       }
     },
@@ -2121,6 +2256,40 @@
     "TableRow": {
       "kind": "component",
       "props": {}
+    },
+    "Tabs": {
+      "kind": "component",
+      "props": {
+        "defaultValue": {
+          "optional": false
+        },
+        "onValueChange": {
+          "optional": true
+        },
+        "value": {
+          "optional": true
+        }
+      }
+    },
+    "TabsContent": {
+      "kind": "component",
+      "props": {
+        "value": {
+          "optional": false
+        }
+      }
+    },
+    "TabsList": {
+      "kind": "component",
+      "props": {}
+    },
+    "TabsTrigger": {
+      "kind": "component",
+      "props": {
+        "value": {
+          "optional": false
+        }
+      }
     },
     "Timeline": {
       "kind": "component",

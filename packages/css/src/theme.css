@@ -309,8 +309,13 @@
   [data-slot="scrubber-input"]:focus-visible,
   [data-slot="site-brand"]:focus-visible,
   [data-slot="site-menu-button"]:focus-visible,
+  [data-slot="site-menu-close"]:focus-visible,
+  [data-slot="site-menu-link"]:focus-visible,
   [data-slot="site-nav-link"]:focus-visible,
-  [data-slot="site-footer-link"]:focus-visible {
+  [data-slot="site-footer-link"]:focus-visible,
+  [data-slot="segmented-input"]:focus-visible,
+  [data-slot="tabs-trigger"]:focus-visible,
+  [data-slot="tabs-content"]:focus-visible {
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }
@@ -354,6 +359,15 @@
     outline-offset: -2px;
   }
   [data-slot="site-nav-link"][data-current="true"]:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+  /* The sheet menu's current page loses its fill: an outline says it instead. */
+  [data-slot="site-menu-link"][data-current="true"] {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
+  }
+  [data-slot="site-menu-link"][data-current="true"]:focus-visible {
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }
@@ -421,6 +435,191 @@
     outline: 2px solid CanvasText;
     outline-offset: 2px;
   }
+}
+
+/* A Collapsible opens and closes by growing to its content's height. Browsers without
+   ::details-content or interpolate-size open it at once; under reduced motion it opens at once. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot="collapsible"]::details-content {
+    /* Inherited by what is inside the panel, which animates to or from auto only if it declares
+       its own size transition: nothing in this design system does. */
+    interpolate-size: allow-keywords;
+    block-size: 0;
+    overflow-y: clip;
+    /* The clip must not cut a focus ring on the last control inside the open panel. */
+    overflow-clip-margin: 0.25rem;
+    opacity: 0;
+    transition:
+      block-size var(--duration-base) var(--easing-out),
+      opacity var(--duration-base) var(--easing-out),
+      content-visibility var(--duration-base) allow-discrete;
+  }
+  [data-slot="collapsible"][open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
+}
+
+/* Segmented and Tabs: the chosen option is filled by one indicator (data-slot="spark") that a CSS anchor
+   ties to the chosen item, so it slides from the last one instead of blinking. Without anchor
+   positioning the chosen item keeps its own fill; under reduced motion the indicator does not move. */
+[data-slot="spark"] {
+  display: none;
+}
+@supports (anchor-name: --spark) {
+  [data-spark-scope] {
+    position: relative;
+    anchor-scope: --spark;
+  }
+  [data-spark-scope] :is(label:has(:checked), [aria-selected="true"]) {
+    anchor-name: --spark;
+    background-color: transparent;
+  }
+  /* The chosen item drops its resting shadow, never its focus ring. */
+  [data-spark-scope] :is(label:has(:checked):not(:has(:focus-visible)), [aria-selected="true"]:not(:focus-visible)) {
+    box-shadow: none;
+  }
+  [data-spark-scope] [data-slot="spark"] {
+    display: block;
+    position: absolute;
+    position-anchor: --spark;
+    inset-block-start: anchor(top);
+    inset-inline-start: anchor(left);
+    inline-size: anchor-size(width);
+    block-size: anchor-size(height);
+    z-index: 0;
+    pointer-events: none;
+  }
+  [data-spark-scope] :is([data-slot="segmented-option"], [role="tab"]) {
+    z-index: 1;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-spark-scope] [data-slot="spark"] {
+      transition:
+        inset-inline-start var(--duration-base) var(--easing-spring),
+        inset-block-start var(--duration-base) var(--easing-spring),
+        inline-size var(--duration-base) var(--easing-spring),
+        block-size var(--duration-base) var(--easing-spring);
+    }
+  }
+}
+@media (forced-colors: active) {
+  [data-slot="spark"] {
+    forced-color-adjust: none;
+    background-color: Highlight;
+    box-shadow: none;
+  }
+  @supports (anchor-name: --spark) {
+    [data-spark-scope] :is(label:has(:checked), [aria-selected="true"]) {
+      color: HighlightText;
+    }
+  }
+  /* Without anchor positioning there is no indicator, so the chosen item carries the fill itself. */
+  @supports not (anchor-name: --spark) {
+    [data-spark-scope] :is(label:has(:checked), [aria-selected="true"]) {
+      forced-color-adjust: none;
+      background-color: Highlight;
+      color: HighlightText;
+    }
+  }
+}
+
+/* The spark's hot core: near-white on the dark theme, the brand's deep orange on the light one, where
+   a pale core would read as a smear. On light, the flickering lines are the ember mixed a third of the
+   way to the text colour: the pure ember flickered as a saturated red, which the motion evals
+   (e2e/motion.pw.ts, WCAG 2.3.1's red-flash rule) refuse. */
+[data-slot="spark-overlay"] {
+  --spark-core: color-mix(in oklab, var(--brand-text), var(--foreground) 70%);
+  --spark-line: var(--brand-text);
+  --spark-glow-opacity: 0.55;
+}
+@media (prefers-color-scheme: light) {
+  :root:not(.dark, [data-theme="dark"]) [data-slot="spark-overlay"] {
+    --spark-core: color-mix(in oklab, var(--brand-text), var(--foreground) 35%);
+    --spark-line: color-mix(in oklab, var(--brand-text), var(--foreground) 35%);
+    --spark-glow-opacity: 0.28;
+  }
+}
+:is(.light, [data-theme="light"]) [data-slot="spark-overlay"] {
+  --spark-core: color-mix(in oklab, var(--brand-text), var(--foreground) 35%);
+  --spark-line: color-mix(in oklab, var(--brand-text), var(--foreground) 35%);
+  --spark-glow-opacity: 0.28;
+}
+
+/* The Ember spark's drawing (@tanksterai/css/spark).
+   One overlay above the page that never takes the pointer; in forced-colours mode it is not drawn. */
+[data-slot="spark-overlay"] {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  overflow: visible;
+  view-transition-name: spark;
+}
+::view-transition-new(spark),
+::view-transition-old(spark) {
+  animation: none;
+}
+@media (forced-colors: active), (prefers-reduced-motion: reduce) {
+  [data-slot="spark-overlay"] {
+    display: none;
+  }
+}
+.spark-glow {
+  fill: none;
+  stroke: var(--spark-line);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: var(--spark-glow-opacity);
+  filter: blur(3px);
+}
+.spark-core {
+  fill: none;
+  stroke: var(--spark-core);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 3px var(--brand-text)) drop-shadow(0 0 8px var(--primary));
+}
+.spark-branch {
+  fill: none;
+  stroke: var(--spark-line);
+  stroke-width: 1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 4px var(--brand-text));
+}
+.spark-bolts-thin .spark-glow { stroke-width: 2.5; }
+.spark-bolts-thin .spark-core { stroke-width: 1; }
+.spark-head {
+  fill: var(--spark-core);
+  filter: blur(5px) drop-shadow(0 0 10px var(--brand-text));
+}
+.spark-small .spark-glow { stroke-width: 3; }
+.spark-small .spark-core { stroke-width: 1.2; }
+.spark-stop-tail { stop-color: var(--primary); stop-opacity: 0; }
+.spark-stop-mid { stop-color: var(--primary); stop-opacity: 0.6; }
+.spark-stop-head { stop-color: var(--brand-text); stop-opacity: 1; }
+.spark-streak { filter: blur(4px); }
+.spark-ghost {
+  fill: color-mix(in oklab, var(--primary), transparent 70%);
+  stroke: var(--brand-text);
+  stroke-width: 1;
+}
+.spark-flare {
+  fill: none;
+  stroke: var(--brand-text);
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+  filter: drop-shadow(0 0 6px var(--brand-text));
+}
+.spark-particle {
+  stroke: var(--spark-core);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 3px var(--brand-text));
 }
 
 /* Every animation and transition stops for people who ask for less motion. */
