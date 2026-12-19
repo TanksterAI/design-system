@@ -74,6 +74,11 @@ writeFileSync(
 
 // 2b. The JSON-LD helper for the public head recipe (no dependencies; see src/jsonld.mjs).
 for (const file of ["jsonld.mjs", "jsonld.d.mts", "ui-checks.mjs", "ui-checks.d.mts"]) copyFileSync(path.join(root, "src", file), path.join(dist, file))
+// The spark: the player, its types, and the approved lightning's shapes it draws (made by the private logo engine).
+copyFileSync(path.join(root, "src", "spark", "player.mjs"), path.join(dist, "spark.mjs"))
+copyFileSync(path.join(root, "src", "spark", "player.d.mts"), path.join(dist, "spark.d.mts"))
+mkdirSync(path.join(dist, "spark"), { recursive: true })
+copyFileSync(path.join(root, "src", "spark", "bolts.json"), path.join(dist, "spark", "bolts.json"))
 
 // 3. Fonts: every normal-style subset Fontsource ships, so unicode-range picks what a page needs.
 const faces = []
