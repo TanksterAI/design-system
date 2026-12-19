@@ -858,6 +858,11 @@
     "alert-description",
     "alert-title",
     "ambient-backdrop",
+    "ask-exchanges",
+    "ask-form",
+    "ask-limit",
+    "ask-panel",
+    "ask-waiting",
     "badge",
     "budget-item",
     "budget-list",
@@ -1058,6 +1063,10 @@
     "tankster-approval-card--request-details",
     "tankster-approval-card--risk-chips",
     "tankster-approval-card--uncertainty-levels",
+    "tankster-ask-panel--answered-and-waiting",
+    "tankster-ask-panel--limit-reached",
+    "tankster-ask-panel--no-questions-yet",
+    "tankster-ask-panel--refused",
     "tankster-building-blocks--action-row",
     "tankster-building-blocks--facts",
     "tankster-building-blocks--marks",
@@ -1187,6 +1196,54 @@
     "AmbientBackdrop": {
       "kind": "component",
       "props": {}
+    },
+    "AskPanel": {
+      "kind": "component",
+      "props": {
+        "action": {
+          "optional": false
+        },
+        "answerLabel": {
+          "optional": true
+        },
+        "answerSource": {
+          "optional": true
+        },
+        "children": {
+          "optional": true
+        },
+        "error": {
+          "optional": true
+        },
+        "exchanges": {
+          "optional": false
+        },
+        "fieldLabel": {
+          "optional": true
+        },
+        "fieldName": {
+          "optional": true
+        },
+        "heading": {
+          "optional": false
+        },
+        "maxQuestion": {
+          "optional": true
+        },
+        "method": {
+          "optional": true,
+          "values": [
+            "get",
+            "post"
+          ]
+        },
+        "remaining": {
+          "optional": false
+        },
+        "submitLabel": {
+          "optional": true
+        }
+      }
     },
     "Badge": {
       "kind": "component",
