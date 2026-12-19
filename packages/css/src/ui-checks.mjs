@@ -144,10 +144,21 @@ export function layoutProblems(options = {}) {
   // A disclosure that grows open (Collapsible's ::details-content transition) has no animation that
   // getAnimations() reports, so it cannot be finished: its opening is switched off while the page is
   // measured, and put back afterwards. Otherwise a just-opened panel measures as still closed.
-  const still = document.createElement("style")
-  still.setAttribute("data-ui-checks", "still")
-  still.textContent = "::details-content { transition: none !important; }"
-  document.head.append(still)
+  // A constructable stylesheet, not a <style> element: CSSOM is not subject to a page's style-src, so
+  // this holds under a nonce-only CSP too. If the opening still animates, the checks say so rather
+  // than measure a half-open panel.
+  const still = new CSSStyleSheet()
+  still.replaceSync("::details-content { transition: none !important; }")
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, still]
+  const release = () => (document.adoptedStyleSheets = document.adoptedStyleSheets.filter((x) => x !== still))
+  const moving = [...root.querySelectorAll("details")].some((d) => {
+    const t = getComputedStyle(d, "::details-content").transitionDuration
+    return t !== "" && t.split(",").some((v) => parseFloat(v) > 0)
+  })
+  if (moving) {
+    release()
+    return ["a disclosure's opening could not be switched off to measure it: the checks cannot see its content"]
+  }
   /** @param {Element} scope */
   const openDetails = (scope) => {
     if (options.openDetails === false) return
@@ -192,7 +203,7 @@ export function layoutProblems(options = {}) {
     return problems
   } finally {
     for (const [details, group] of lifted) details.setAttribute("name", group)
-    still.remove()
+    release()
   }
 }
 
@@ -235,9 +246,9 @@ export async function checkLayout(page, options = {}) {
   const size = page.viewportSize()
   const height = await page.evaluate(() => {
     // As in layoutProblems: every disclosure opens at once while the page's height is read.
-    const still = document.createElement("style")
-    still.textContent = "::details-content { transition: none !important; }"
-    document.head.append(still)
+    const still = new CSSStyleSheet()
+    still.replaceSync("::details-content { transition: none !important; }")
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, still]
     const all = [...document.querySelectorAll("details")].map((d) => /** @type {const} */ ([d, d.open, d.getAttribute("name")]))
     for (const [d] of all) {
       d.removeAttribute("name")
@@ -248,7 +259,7 @@ export async function checkLayout(page, options = {}) {
       d.open = open
       if (group !== null) d.setAttribute("name", group)
     }
-    still.remove()
+    document.adoptedStyleSheets = document.adoptedStyleSheets.filter((x) => x !== still)
     return h
   })
   const grow = size !== null && height > size.height
@@ -291,10 +302,9 @@ export async function checkAccessibility(page, options = {}) {
   // animation that ends: axe skips what it sees as hidden, and a dialog fades in from opacity 0.
   const closed = await page.evaluate(() => {
     // Disclosures open at once, so axe sees their content (see layoutProblems).
-    const still = document.createElement("style")
-    still.setAttribute("data-ui-checks", "still-axe")
-    still.textContent = "::details-content { transition: none !important; }"
-    document.head.append(still)
+    const still = new CSSStyleSheet()
+    still.replaceSync("::details-content { transition: none !important; }")
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, still]
     for (const details of document.querySelectorAll("details")) {
       const group = details.getAttribute("name")
       if (group !== null) {
@@ -325,7 +335,10 @@ export async function checkAccessibility(page, options = {}) {
     }
   } finally {
     await page.evaluate(() => {
-      document.querySelector('style[data-ui-checks="still-axe"]')?.remove()
+      // The sheet added above, known by its one rule (this runs in a later evaluate, so holds no reference).
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
+        (x) => !(x.cssRules.length === 1 && /details-content/.test(x.cssRules[0].cssText) && /transition: none !important/.test(x.cssRules[0].cssText)),
+      )
       for (const details of document.querySelectorAll("details[data-ui-checks-name]")) {
         details.setAttribute("name", details.getAttribute("data-ui-checks-name") ?? "")
         details.removeAttribute("data-ui-checks-name")

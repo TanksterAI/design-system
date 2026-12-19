@@ -387,5 +387,29 @@ test("layoutProblems measures a just-opened Collapsible at its full height", asy
   await new Promise((r) => requestAnimationFrame(() => r(null)))
   const found = layoutProblems({})
   expect(found.some((p) => p.includes('"Inside"') && p.includes('"Touching"')), found.join("; ")).toBe(true)
-  expect(document.querySelector('style[data-ui-checks="still"]')).toBeNull()
+  // Nothing is left behind: the panel animates again once the checks are done.
+  expect(document.adoptedStyleSheets).toHaveLength(0)
+})
+
+// The same holds under a nonce-only CSP: the checks pause the opening with CSSOM, which style-src does
+// not govern, not with a <style> element, which it does.
+test("layoutProblems adds no <style> element to the page", () => {
+  document.body.innerHTML = `<details data-slot="collapsible"><summary data-slot="collapsible-trigger">One</summary><p>Two</p></details>`
+  const before = document.querySelectorAll("style").length
+  const added: Node[] = []
+  const watch = new MutationObserver((records) => records.forEach((r) => added.push(...r.addedNodes)))
+  watch.observe(document.head, { childList: true })
+  layoutProblems({})
+  watch.disconnect()
+  expect(added.filter((n) => n.nodeName === "STYLE")).toEqual([])
+  expect(document.querySelectorAll("style").length).toBe(before)
+})
+
+// The sheet repeats the row's links; the current one must give up its pill's transition name there,
+// over the current link's own, more specific rule.
+test("the default sheet strips the pill's transition name from its copy of the links", () => {
+  document.body.innerHTML = `<a data-current="true" class="data-[current=true]:[view-transition-name:nav-pill]" href="#a">Row</a><ul class="[&_*]:[view-transition-name:none]!"><li><a data-current="true" class="data-[current=true]:[view-transition-name:nav-pill]" href="#b">Sheet</a></li></ul>`
+  const [row, sheet] = [...document.querySelectorAll("a")]
+  expect(getComputedStyle(row).viewTransitionName).toBe("nav-pill")
+  expect(getComputedStyle(sheet).viewTransitionName).toBe("none")
 })

@@ -438,7 +438,8 @@
    ::details-content or interpolate-size open it at once; under reduced motion it opens at once. */
 @media (prefers-reduced-motion: no-preference) {
   [data-slot="collapsible"]::details-content {
-    /* On the panel alone, so nothing inside it starts animating to or from auto. */
+    /* Inherited by what is inside the panel, which animates to or from auto only if it declares
+       its own size transition: nothing in this design system does. */
     interpolate-size: allow-keywords;
     block-size: 0;
     overflow-y: clip;

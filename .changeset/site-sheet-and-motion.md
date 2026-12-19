@@ -12,5 +12,5 @@ The site frame for a marketing site, and motion for pages and disclosures:
 - `SiteNavLink look="pill"`: the current page as a filled pill, with `view-transition-name: nav-pill`.
 - `@tanksterai/css/transitions.css`, opt in: cross-document page transitions (the page cross-fades and settles; the header stays; the pill runs to the new page). A file of its own, so an app's screens never animate between pages unless it asks.
 - `Collapsible` opens and closes by growing to its content's height where the browser supports `::details-content` and `interpolate-size`, and at once under reduced motion.
-- `@tanksterai/css/ui-checks`: `layoutProblems`, `checkLayout` and `checkAccessibility` switch that opening off while they measure, so a disclosure just opened on a rendered page is measured, and checked by axe, at its full height rather than as still closed.
+- `@tanksterai/css/ui-checks`: `layoutProblems`, `checkLayout` and `checkAccessibility` switch that opening off while they measure (through CSSOM, so it holds under a nonce-only CSP, and they report it if it does not take), so a disclosure just opened on a rendered page is measured, and checked by axe, at its full height rather than as still closed.
 - Forced colours: the sheet's Close button and links get the system focus outline; the current sheet link keeps an outline.

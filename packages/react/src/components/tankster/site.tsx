@@ -143,9 +143,10 @@ function SiteNav({
           </div>
           <div data-slot="site-menu-body" className="glass mx-3 mt-4 mb-6 flex flex-col gap-8 rounded-3xl p-4 sm:mx-6">
             {sheet ?? (
-              // The row's links again; their pill gives up its transition name here, so a page never
-              // has two (which would cancel the transition). An id on a link would repeat: use `sheet`.
-              <ul role="list" className="m-0 flex list-none flex-col gap-2 p-0 [&_*]:[view-transition-name:none]">
+              // The row's links again; their pill gives up its transition name here (important: the
+              // current link's own rule is more specific), so a page never has two, which would cancel
+              // the transition. An id on a link would repeat: use `sheet`.
+              <ul role="list" className="m-0 flex list-none flex-col gap-2 p-0 [&_*]:[view-transition-name:none]!">
                 {children}
               </ul>
             )}

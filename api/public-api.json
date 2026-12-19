@@ -157,7 +157,7 @@
     "[&>svg]:pointer-events-none",
     "[&>svg]:size-3!",
     "[&>tr]:last:border-b-0",
-    "[&_*]:[view-transition-name:none]",
+    "[&_*]:[view-transition-name:none]!",
     "[&_a]:underline",
     "[&_a]:underline-offset-3",
     "[&_code]:font-mono",
