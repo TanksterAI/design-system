@@ -312,7 +312,10 @@
   [data-slot="site-menu-close"]:focus-visible,
   [data-slot="site-menu-link"]:focus-visible,
   [data-slot="site-nav-link"]:focus-visible,
-  [data-slot="site-footer-link"]:focus-visible {
+  [data-slot="site-footer-link"]:focus-visible,
+  [data-slot="segmented-input"]:focus-visible,
+  [data-slot="tabs-trigger"]:focus-visible,
+  [data-slot="tabs-content"]:focus-visible {
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }
@@ -471,6 +474,9 @@
   [data-spark-scope] :is(label:has(:checked), [aria-selected="true"]) {
     anchor-name: --spark;
     background-color: transparent;
+  }
+  /* The chosen item drops its resting shadow, never its focus ring. */
+  [data-spark-scope] :is(label:has(:checked):not(:has(:focus-visible)), [aria-selected="true"]:not(:focus-visible)) {
     box-shadow: none;
   }
   [data-spark-scope] [data-slot="spark"] {
@@ -503,13 +509,18 @@
     background-color: Highlight;
     box-shadow: none;
   }
-  [data-spark-scope] :is(label:has(:checked), [aria-selected="true"]) {
-    color: HighlightText;
+  @supports (anchor-name: --spark) {
+    [data-spark-scope] :is(label:has(:checked), [aria-selected="true"]) {
+      color: HighlightText;
+    }
   }
-  [data-slot="segmented-input"]:focus-visible,
-  [data-slot="tabs-trigger"]:focus-visible {
-    outline: 2px solid CanvasText;
-    outline-offset: 2px;
+  /* Without anchor positioning there is no indicator, so the chosen item carries the fill itself. */
+  @supports not (anchor-name: --spark) {
+    [data-spark-scope] :is(label:has(:checked), [aria-selected="true"]) {
+      forced-color-adjust: none;
+      background-color: Highlight;
+      color: HighlightText;
+    }
   }
 }
 

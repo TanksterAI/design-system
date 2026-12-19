@@ -15,7 +15,8 @@ const useTabs = () => {
   if (!context) throw new Error("Tabs parts must be used inside <Tabs>")
   return context
 }
-const part = (id: string, kind: "tab" | "panel", value: string) => `${id}-${kind}-${value}`
+// A value may hold spaces; an id may not, so each run of them becomes a hyphen.
+const part = (id: string, kind: "tab" | "panel", value: string) => `${id}-${kind}-${value.replace(/\s+/g, "-")}`
 
 /** The tabs and their panels. Uncontrolled with `defaultValue`, or controlled with `value` and `onValueChange`. */
 function Tabs({
