@@ -146,6 +146,19 @@ describe("createSpark", () => {
     expect(made.filter((e) => e.tag === "svg")).toHaveLength(1)
     expect(made.filter((e) => e.tag === "polyline").length).toBeGreaterThan(6)
   })
+  test("the indicator's stretch is also still in forced colours and under reduced motion, and runs otherwise (positive control)", () => {
+    const stretched = (reduced: boolean, forced: boolean) => {
+      stand(reduced, forced)
+      let calls = 0
+      const indicator = { animate: () => void calls++ }
+      const scope = { querySelector: (q: string) => (q.includes("spark") ? indicator : null) }
+      createSpark({ bolts: library }).stretch(scope as never)
+      return calls
+    }
+    expect(stretched(false, false)).toBe(1)
+    expect(stretched(false, true)).toBe(0)
+    expect(stretched(true, false)).toBe(0)
+  })
   test("works without matchMedia at all", () => {
     stand(false)
     vi.stubGlobal("matchMedia", undefined)

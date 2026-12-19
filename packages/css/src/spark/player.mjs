@@ -55,7 +55,7 @@ const valid = (lib) =>
  * can count them; `minGap` is the least time in ms between two drawn strikes (default 1200).
  */
 export function createSpark({ bolts: library, enabled = () => true, announce = () => {}, minGap: gap }) {
-  // Both are read at call time (`.matches` is live). A missing matchMedia counts as "no preference".
+  // The queries are made once; each call reads their live `.matches`. A missing matchMedia counts as "no preference".
   const query = (q) => (typeof matchMedia === "function" ? matchMedia(q) : undefined)
   const reduced = query("(prefers-reduced-motion: reduce)")
   const forced = query("(forced-colors: active)")
