@@ -19,6 +19,7 @@ import { placeholders, recipeMarkup } from "../scripts/stories.mjs"
 const { Alert, AlertDescription, AlertTitle, AmbientBackdrop, Badge, Button, Card, CardAction, CardContent, CardDescription } = ui
 const { CardFooter, CardHeader, CardTitle } = ui
 const { CodeDisplay, FactItem, FactList, Input, Kbd, Label, Mark, Separator, SettingGroup, SettingRow, Skeleton, Spinner } = ui
+const { Segmented, SegmentedOption, Tabs, TabsList, TabsTrigger, TabsContent } = ui
 const { StatusIndicator, Switch, Meter, Steps, Step, Field, FieldLabel, FieldDescription, FieldError } = ui
 const { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription, DialogClose } = ui
 const { Outcome, ActionCard, ActionCardHeader, ActionCardTitle, ActionFacts, ActionFact, AiCheck, ClaimQuote, Evidence, RichText, RiskChip, UncertaintyMeter } = ui
@@ -770,3 +771,38 @@ describe("HTML recipes", () => {
 
 // The JSX above as text, so the coverage test can see which components it renders.
 const EVERY_COMPONENT_SOURCE = (await import("node:fs")).readFileSync(new URL(import.meta.url), "utf8")
+
+describe("Segmented and Tabs", () => {
+  test("Segmented renders a named radio group with the indicator and no inline style", () => {
+    const html = renderToString(
+      <Segmented legend="Show products for">
+        <SegmentedOption name="for" value="all" defaultChecked>
+          Everyone
+        </SegmentedOption>
+        <SegmentedOption name="for" value="owners">
+          Owners
+        </SegmentedOption>
+      </Segmented>
+    )
+    expect(html).toContain('data-slot="spark"')
+    expect(html).toContain("Show products for")
+    expect(html).toContain('type="radio"')
+    expect(html).not.toContain("style=")
+  })
+  test("Tabs renders the first panel chosen, wired to its tab, with no inline style", () => {
+    const html = renderToString(
+      <Tabs defaultValue="a">
+        <TabsList aria-label="Sections">
+          <TabsTrigger value="a">A</TabsTrigger>
+          <TabsTrigger value="b">B</TabsTrigger>
+        </TabsList>
+        <TabsContent value="a">One</TabsContent>
+        <TabsContent value="b">Two</TabsContent>
+      </Tabs>
+    )
+    expect(html).toContain('aria-selected="true"')
+    expect(html).toContain('role="tabpanel"')
+    expect(html).toMatch(/<div[^>]*role="tabpanel"[^>]*hidden/)
+    expect(html).not.toContain("style=")
+  })
+})

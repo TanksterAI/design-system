@@ -457,6 +457,62 @@
   }
 }
 
+/* Segmented and Tabs: the chosen option is filled by one indicator (data-slot="spark") that a CSS anchor
+   ties to the chosen item, so it slides from the last one instead of blinking. Without anchor
+   positioning the chosen item keeps its own fill; under reduced motion the indicator does not move. */
+[data-slot="spark"] {
+  display: none;
+}
+@supports (anchor-name: --spark) {
+  [data-spark-scope] {
+    position: relative;
+    anchor-scope: --spark;
+  }
+  [data-spark-scope] :is(label:has(:checked), [aria-selected="true"]) {
+    anchor-name: --spark;
+    background-color: transparent;
+    box-shadow: none;
+  }
+  [data-spark-scope] [data-slot="spark"] {
+    display: block;
+    position: absolute;
+    position-anchor: --spark;
+    inset-block-start: anchor(top);
+    inset-inline-start: anchor(left);
+    inline-size: anchor-size(width);
+    block-size: anchor-size(height);
+    z-index: 0;
+    pointer-events: none;
+  }
+  [data-spark-scope] :is([data-slot="segmented-option"], [role="tab"]) {
+    z-index: 1;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-spark-scope] [data-slot="spark"] {
+      transition:
+        inset-inline-start var(--duration-base) var(--easing-spring),
+        inset-block-start var(--duration-base) var(--easing-spring),
+        inline-size var(--duration-base) var(--easing-spring),
+        block-size var(--duration-base) var(--easing-spring);
+    }
+  }
+}
+@media (forced-colors: active) {
+  [data-slot="spark"] {
+    forced-color-adjust: none;
+    background-color: Highlight;
+    box-shadow: none;
+  }
+  [data-spark-scope] :is(label:has(:checked), [aria-selected="true"]) {
+    color: HighlightText;
+  }
+  [data-slot="segmented-input"]:focus-visible,
+  [data-slot="tabs-trigger"]:focus-visible {
+    outline: 2px solid CanvasText;
+    outline-offset: 2px;
+  }
+}
+
 /* Every animation and transition stops for people who ask for less motion. */
 @media (prefers-reduced-motion: reduce) {
   *,

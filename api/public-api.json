@@ -225,6 +225,9 @@
     "aria-pressed:outline-2",
     "aria-pressed:outline-ring",
     "aria-pressed:outline-solid",
+    "aria-selected:bg-primary",
+    "aria-selected:font-medium",
+    "aria-selected:text-primary-foreground",
     "auto-cols-[minmax(9rem,1fr)]",
     "auto-cols-fr",
     "auto-rows-min",
@@ -503,9 +506,16 @@
     "h-fit",
     "has-[>svg]:gap-x-3",
     "has-[>svg]:grid-cols-[auto_1fr]",
+    "has-checked:bg-primary",
+    "has-checked:font-medium",
+    "has-checked:text-primary-foreground",
     "has-data-[slot=card-action]:grid-cols-[1fr_auto]",
     "has-data-[slot=card-description]:grid-rows-[auto_auto]",
     "has-data-[slot=card-footer]:pb-0",
+    "has-disabled:cursor-not-allowed",
+    "has-disabled:opacity-50",
+    "has-focus-visible:ring-3",
+    "has-focus-visible:ring-ring",
     "hidden",
     "hover:bg-[color-mix(in_oklab,var(--destructive),transparent_80%)]",
     "hover:bg-[color-mix(in_oklab,var(--foreground),transparent_96%)]",
@@ -601,6 +611,7 @@
     "md:text-muted-foreground",
     "md:text-sm",
     "md:w-auto",
+    "min-h-10",
     "min-h-11",
     "min-h-14",
     "min-h-16",
@@ -719,6 +730,7 @@
     "size-[55%]",
     "size-[65%]",
     "size-[70%]",
+    "size-full",
     "sm:basis-full",
     "sm:flex-1",
     "sm:flex-row",
@@ -726,6 +738,7 @@
     "sm:justify-end",
     "sm:mx-6",
     "sm:p-10",
+    "sm:px-4",
     "sm:px-6",
     "sm:text-4xl",
     "sr-only",
@@ -905,6 +918,9 @@
     "risk-chip",
     "scrubber",
     "scrubber-input",
+    "segmented",
+    "segmented-input",
+    "segmented-option",
     "separator",
     "setting-group",
     "setting-row",
@@ -928,6 +944,7 @@
     "site-nav-link",
     "site-nav-list",
     "skeleton",
+    "spark",
     "sparkline",
     "sparkline-line",
     "spinner",
@@ -954,6 +971,10 @@
     "table-header",
     "table-row",
     "table-sort",
+    "tabs",
+    "tabs-content",
+    "tabs-list",
+    "tabs-trigger",
     "timeline",
     "timeline-detail",
     "timeline-item",
@@ -988,11 +1009,14 @@
     "components-form-and-primitives--primitives",
     "components-meter--default",
     "components-meter--tones",
+    "components-segmented--default",
+    "components-segmented--disabled",
     "components-switch--labelled",
     "components-switch--right-to-left",
     "components-switch--states",
     "components-table--campaigns",
     "components-table--wide",
+    "components-tabs--default",
     "document",
     "foundations-colors--glass",
     "foundations-colors--roles",
@@ -1859,6 +1883,22 @@
         }
       }
     },
+    "Segmented": {
+      "kind": "component",
+      "props": {
+        "legend": {
+          "optional": false
+        }
+      }
+    },
+    "SegmentedOption": {
+      "kind": "component",
+      "props": {
+        "children": {
+          "optional": false
+        }
+      }
+    },
     "Separator": {
       "kind": "component",
       "props": {
@@ -2203,6 +2243,40 @@
     "TableRow": {
       "kind": "component",
       "props": {}
+    },
+    "Tabs": {
+      "kind": "component",
+      "props": {
+        "defaultValue": {
+          "optional": false
+        },
+        "onValueChange": {
+          "optional": true
+        },
+        "value": {
+          "optional": true
+        }
+      }
+    },
+    "TabsContent": {
+      "kind": "component",
+      "props": {
+        "value": {
+          "optional": false
+        }
+      }
+    },
+    "TabsList": {
+      "kind": "component",
+      "props": {}
+    },
+    "TabsTrigger": {
+      "kind": "component",
+      "props": {
+        "value": {
+          "optional": false
+        }
+      }
     },
     "Timeline": {
       "kind": "component",
