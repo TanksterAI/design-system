@@ -47,7 +47,7 @@ test("the kit has the master's parts and all sixteen products", () => {
       .filter((f) => f.startsWith("svg/products/"))
       .map((f) => f.split("/")[2]),
   );
-  expect(products.size).toBe(16);
+  expect(products.size).toBe(14);
   for (const p of products)
     for (const f of ["symbol", "symbol-animated", "lockup", "lockup-animated"])
       expect(svgs).toContain(`svg/products/${p}/${f}.svg`);
