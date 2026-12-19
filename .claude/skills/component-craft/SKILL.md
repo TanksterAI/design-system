@@ -33,8 +33,17 @@ Name the component's single job and the visitor mode it serves: Persuade (market
 - Stops under `prefers-reduced-motion`; essential feedback stays as a non-spatial change. JavaScript-driven motion checks the media query itself.
 - Strikes at least 1.2 s apart, no red flashing, under 25% of the worst field (flash safety).
 
+## 5b. Shape, labels and charts
+- Concentric radii: an inner radius equals the outer radius minus the padding between them, so nested corners look parallel.
+- Motion must be cancellable: a new input interrupts a running transition and the control stays responsive. Never lock input to finish an animation.
+- Compact labels (badges, chips, tabs): keep them to one line, never truncate meaning, and keep the 24 px target even when the visible mark is smaller.
+- Charts use token roles only: series, gridline and label roles, about six series, a non-hue cue (shape, dash or direct label), 3:1 for data against its surface and 4.5:1 for labels, plus a text summary.
+- Reuse order: an existing component, then a variant of it, then a composition of components, and only then a new component.
+
 ## 6. States
 Every control has default, hover (pointer only), focus-visible, pressed or selected, disabled, loading, error and success where relevant. See the `ui-states-audit` skill. Each focusable `data-slot` belongs in the forced-colours focus rule.
+
+Beyond the basics, design for pending (in flight), stale (older than expected, with its age), unavailable (failed or offline, with a retry) and zero (loaded and empty). These four are different, and a zero must never stand in for the others.
 
 ## 7. Copy hooks
 Components never ship product copy. They give the product room for it: stable slots for heading, description and action; errors tied to fields with `aria-describedby`; an `sr-only` word wherever a tone or state is shown.
@@ -45,8 +54,22 @@ Mobile-first; breakpoints from content, not devices; controls 24 px minimum and 
 ## 9. Edge cases
 Empty, one item, thousand items, very long text, missing image, offline, slow network, interrupted gesture, right-to-left, high contrast, forced colours.
 
+## 9b. Forms and errors
+Label above the control, never placeholder-only; `autocomplete` and `inputmode` accepted as props; paste allowed. An error is a message tied by `aria-describedby`, says the fix, keeps the input, and is announced; a form offers an error summary that links to each field. Required or optional is said in words once.
+
+## 9c. WCAG 2.2 in the component
+- Focus not obscured (2.4.11): a focused control scrolls clear of sticky layers (`scroll-margin`).
+- Dragging (2.5.7): any drag has a click or button alternative.
+- Target size (2.5.8): 24 px minimum.
+- Consistent help (3.2.6), redundant entry (3.3.7) and accessible authentication (3.3.8): give products the slots and never block paste.
+
 ## 10. Prove it
 Story with a play function, recipe, `ssr.test.tsx` coverage for new exports, contrast pairings, `npm run test:stories`, `test:recipes`, a changeset, and measured numbers in the PR. A gap the gates missed is a new gate.
 
+Design-system backlog: section 4 of the Ember Glass gap report (chart palette, on-roles, tonal steps, glass depth scale, motion tokens, density modes) is a list of candidate PRs, each additive with its own contrast pairings.
+
 ## Refuse list
 Gradient text, decorative glass, side-stripe borders, hard offset shadows, identical card grids as page structure, a tracked-caps eyebrow above every heading, numbered sections that are not a sequence, emoji as icons, colour picked by product category, motion on every section.
+
+---
+NOTICE: written in our own words, informed by public guidance: Impeccable (Apache-2.0), Hallmark (MIT), Vercel web-interface-guidelines, AccessLint (MIT), UI UX Pro Max (MIT), taste-skill (MIT) and interface-design (MIT). No text is copied from them.

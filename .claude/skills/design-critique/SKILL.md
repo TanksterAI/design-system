@@ -21,6 +21,33 @@ Visibility of system status; match with the real world; user control and freedom
 ## Accessibility
 Cite the WCAG 2.2 success criterion with the measured value and threshold (1.4.3, 1.4.11, 2.4.7, 2.5.8, 4.1.2). Check keyboard order, focus visibility at every stop, names and roles, forced colours, reduced motion and transparency, 200% zoom, 320 px reflow.
 
+## Review procedure
+1. Read the diff and the neighbouring screens so you judge consistency, not taste.
+2. Do the design pass, then the mechanical pass.
+3. Draft findings, then run the false-positive filter below.
+4. Rank by severity, then by impact over effort.
+
+## False-positive filter
+Drop a finding if: a ratified decision (list below) already covers it; it has no measurement and no user harm; a token, recipe or gate already produces it, so the fix belongs upstream; or you could not reproduce it in both themes at 320 and 1280 px. Keep dropped items as one-line "considered, not raised" notes.
+
+## Approval bar
+Approve when no P0 or P1 remains, the gates pass, and every new look came through the design system with its contrast pairings. Otherwise request changes and list blockers first. P3 never blocks.
+
+## WCAG 2.2 additions
+Focus not obscured (2.4.11): Tab with sticky layers showing. Dragging (2.5.7): single-pointer alternative exists. Target size (2.5.8): 24 px. Consistent help (3.2.6): same place on every screen. Redundant entry (3.3.7): never ask twice. Accessible authentication (3.3.8): no cognitive test, paste works.
+
+## Forms and errors
+Visible label, correct `autocomplete`, errors beside the field with the fix and `aria-describedby`, focus to the first error, input kept, summary linking to fields, no per-keystroke validation.
+
+## State coverage
+Check pending, stale (age shown), unavailable (reason and retry), zero (what is empty, next action), dirty, in flight and read-only. A zero shown where data is pending or unavailable is a P1 (it misleads).
+
+## Dialogs and rotation
+A dialog moves focus in, traps it, closes on Escape, and returns focus to its opener; the safe choice has initial focus. Auto-rotating content has a visible pause control, stops on focus and hover, and does not auto-advance under reduced motion.
+
+## Ratified decisions
+Keep a list of decisions already made (with reasons and date) in the PR or repo docs. Cite it instead of reopening them; reopen only with new evidence.
+
 ## Severity
 P0 blocks a task or misleads; P1 is an AA failure or broken state; P2 is friction with a workaround; P3 is polish. Order the fix list by impact over effort.
 
