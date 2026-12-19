@@ -496,7 +496,7 @@ export const FAMILIES = [
   },
   {
     name: "Site frame", src: "tankster/site.tsx",
-    parts: ["SiteHeader", "SiteBrand", "SiteNav", "SiteNavLink", "SiteFooter", "SiteFooterText", "SiteFooterLinks", "SiteFooterLink", "PageHeader", "PageEyebrow", "PageTitle", "PageLede"],
+    parts: ["SiteHeader", "SiteBrand", "SiteNav", "SiteNavLink", "SiteMenuGroup", "SiteMenuLink", "SiteFooter", "SiteFooterText", "SiteFooterLinks", "SiteFooterLink", "PageHeader", "PageEyebrow", "PageTitle", "PageLede"],
     group: "Tankster", height: 300,
     stories: [{ file: "tankster/site.stories.tsx", name: "Header" }, { file: "tankster/site.stories.tsx", name: "Footer" }],
     summary: "The frame of a public page: a header whose links fold into a Menu button on a phone, the footer, and the heading that opens a page.",

@@ -157,6 +157,7 @@
     "[&>svg]:pointer-events-none",
     "[&>svg]:size-3!",
     "[&>tr]:last:border-b-0",
+    "[&_*]:[view-transition-name:none]!",
     "[&_a]:underline",
     "[&_a]:underline-offset-3",
     "[&_code]:font-mono",
@@ -198,6 +199,7 @@
     "[counter-reset:step]",
     "[overflow-wrap:anywhere]",
     "[overflow-wrap:break-word]",
+    "[view-transition-name:site-header]",
     "absolute",
     "accent-primary",
     "active:not-aria-[haspopup]:scale-[0.97]",
@@ -228,6 +230,7 @@
     "auto-rows-min",
     "backdrop:backdrop-blur-[3px]",
     "backdrop:bg-[color-mix(in_oklab,var(--background),transparent_30%)]",
+    "backdrop:bg-transparent",
     "before:absolute",
     "before:bg-border",
     "before:bottom-0",
@@ -249,6 +252,7 @@
     "bg-[color-mix(in_oklab,var(--success),var(--popover)_92%)]",
     "bg-[color-mix(in_oklab,var(--warning),transparent_88%)]",
     "bg-[color-mix(in_oklab,var(--warning),var(--popover)_92%)]",
+    "bg-[radial-gradient(120%_60%_at_0%_0%,var(--glow-1),transparent_70%)]",
     "bg-[radial-gradient(circle,var(--glow-1),transparent_68%)]",
     "bg-[radial-gradient(circle,var(--glow-1),transparent_70%)]",
     "bg-[radial-gradient(circle,var(--glow-2),transparent_68%)]",
@@ -307,8 +311,10 @@
     "cursor-pointer",
     "dark",
     "data-[current=true]:[&_svg]:text-brand-text",
+    "data-[current=true]:[view-transition-name:nav-pill]",
     "data-[current=true]:after:bg-brand-text",
     "data-[current=true]:bg-[color-mix(in_oklab,var(--primary),transparent_88%)]",
+    "data-[current=true]:bg-accent",
     "data-[current=true]:decoration-2",
     "data-[current=true]:decoration-brand-text",
     "data-[current=true]:font-semibold",
@@ -358,6 +364,7 @@
     "disabled:pointer-events-none",
     "divide-border",
     "divide-y",
+    "duration-(--duration-base)",
     "duration-150",
     "duration-200",
     "duration-300",
@@ -492,6 +499,7 @@
     "h-7",
     "h-8",
     "h-[calc(4.75rem+env(safe-area-inset-bottom))]",
+    "h-dvh",
     "h-fit",
     "has-[>svg]:gap-x-3",
     "has-[>svg]:grid-cols-[auto_1fr]",
@@ -541,15 +549,18 @@
     "m-auto",
     "max-h-[calc(100%-2rem)]",
     "max-h-[calc(100dvh-6rem)]",
+    "max-h-none",
     "max-w-5xl",
     "max-w-[300px]",
     "max-w-[420px]",
     "max-w-[680px]",
     "max-w-full",
     "max-w-md",
+    "max-w-none",
     "max-w-prose",
     "max-w-sm",
     "mb-1",
+    "mb-6",
     "md:[&:popover-open]:flex",
     "md:after:bottom-1/4",
     "md:after:h-auto",
@@ -591,8 +602,10 @@
     "md:text-sm",
     "md:w-auto",
     "min-h-11",
+    "min-h-14",
     "min-h-16",
     "min-h-6",
+    "min-h-9",
     "min-h-dvh",
     "min-w-0",
     "min-w-5",
@@ -602,10 +615,13 @@
     "mt-0.5",
     "mt-1",
     "mt-1.5",
+    "mt-4",
+    "mx-3",
     "mx-auto",
     "no-underline",
     "opacity-0",
     "opacity-60",
+    "open:flex",
     "open:grid",
     "open:opacity-100",
     "open:translate-y-0",
@@ -617,6 +633,7 @@
     "overflow-visible",
     "overflow-x-auto",
     "overflow-y-auto",
+    "overscroll-contain",
     "p-0",
     "p-1.5",
     "p-2",
@@ -625,8 +642,10 @@
     "p-6",
     "pb-1.5",
     "pb-2",
+    "pb-24",
     "pb-4",
     "pe-1",
+    "pe-1.5",
     "pe-8",
     "peer",
     "peer-checked:bg-primary",
@@ -667,6 +686,7 @@
     "right-[-15%]",
     "ring",
     "rounded-2xl",
+    "rounded-3xl",
     "rounded-[2px]",
     "rounded-b-[inherit]",
     "rounded-full",
@@ -704,6 +724,7 @@
     "sm:flex-row",
     "sm:flex-wrap",
     "sm:justify-end",
+    "sm:mx-6",
     "sm:p-10",
     "sm:px-6",
     "sm:text-4xl",
@@ -711,6 +732,7 @@
     "start-[3px]",
     "starting:open:opacity-0",
     "starting:open:translate-y-2",
+    "starting:open:translate-y-3",
     "static",
     "sticky",
     "table",
@@ -745,6 +767,7 @@
     "text-start",
     "text-success",
     "text-warning",
+    "text-xl",
     "text-xs",
     "top-0.5",
     "top-1/2",
@@ -755,6 +778,7 @@
     "tracking-tight",
     "tracking-wide",
     "tracking-widest",
+    "transition",
     "transition-[background-color,border-color,box-shadow]",
     "transition-[background-color,border-color,color,box-shadow,scale]",
     "transition-[background-color,border-color,color,box-shadow]",
@@ -766,6 +790,7 @@
     "transition-discrete",
     "transition-transform",
     "translate-y-2",
+    "translate-y-3",
     "truncate",
     "underline",
     "underline-offset-3",
@@ -792,7 +817,8 @@
     "w-full",
     "whitespace-nowrap",
     "whitespace-pre-wrap",
-    "z-10"
+    "z-10",
+    "z-40"
   ],
   "slots": [
     "action-card",
@@ -891,10 +917,16 @@
     "site-footer-text",
     "site-header",
     "site-menu",
+    "site-menu-body",
     "site-menu-button",
+    "site-menu-close",
+    "site-menu-group",
+    "site-menu-item",
+    "site-menu-link",
     "site-nav",
     "site-nav-item",
     "site-nav-link",
+    "site-nav-list",
     "skeleton",
     "sparkline",
     "sparkline-line",
@@ -1011,6 +1043,7 @@
     "tankster-richtext--long-word",
     "tankster-richtext--mixed",
     "tankster-richtext--numbered-list",
+    "tankster-site--floating-with-sheet",
     "tankster-site--footer",
     "tankster-site--header",
     "tankster-site--page",
@@ -1919,12 +1952,54 @@
     },
     "SiteHeader": {
       "kind": "component",
-      "props": {}
+      "props": {
+        "floating": {
+          "optional": true
+        }
+      }
+    },
+    "SiteMenuGroup": {
+      "kind": "component",
+      "props": {
+        "id": {
+          "optional": false
+        },
+        "label": {
+          "optional": false
+        }
+      }
+    },
+    "SiteMenuLink": {
+      "kind": "component",
+      "props": {
+        "about": {
+          "optional": true
+        },
+        "current": {
+          "optional": true
+        }
+      }
     },
     "SiteNav": {
       "kind": "component",
       "props": {
+        "closeLabel": {
+          "optional": true
+        },
+        "menu": {
+          "optional": true,
+          "values": [
+            "panel",
+            "sheet"
+          ]
+        },
         "menuLabel": {
+          "optional": true
+        },
+        "sheet": {
+          "optional": true
+        },
+        "sheetBrand": {
           "optional": true
         }
       }
@@ -1934,6 +2009,13 @@
       "props": {
         "current": {
           "optional": true
+        },
+        "look": {
+          "optional": true,
+          "values": [
+            "pill",
+            "underline"
+          ]
         }
       }
     },

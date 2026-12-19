@@ -3,7 +3,7 @@
 // that already passed here.
 import axe from "axe-core"
 import { afterEach, expect, test } from "vitest"
-import { page } from "vitest/browser"
+import { page, userEvent } from "vitest/browser"
 
 import "@tanksterai/css/fonts.css"
 import "@tanksterai/css/tankster.css"
@@ -203,7 +203,7 @@ test.each(popup.recipes)("%s fits the extension popup", async (id) => {
 // function, so a recipe that passes here passes in a product, and a fix to the rule reaches both.
 // Every call measures the whole page (document.body); dialogs are measured one at a time, open.
 const crowding = (_root: Element, minGap: number) => layoutProblems({ minGap, spill: false, dialogs: false })
-const dialogsCrowding = (_root: Element, minGap: number) => layoutProblems({ minGap, spill: false }).filter((p) => p.startsWith("in dialog #"))
+const dialogsCrowding = (_root: Element, minGap: number) => layoutProblems({ minGap, spill: false }).filter((p) => p.startsWith("in dialog #") || p.startsWith("a disclosure's opening could not"))
 
 const SPACE_2 = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--space-2"))
 
@@ -334,4 +334,82 @@ test("finishAnimations ends a dialog's fade-in at once and leaves a spinner spin
   } finally {
     dialog.close()
   }
+})
+
+// SiteNav's sheet menu on a phone (the stories run at 1024 px, where Menu is gone). Opened by its
+// invoker command, it is a modal dialog: focus starts on Close, the page behind it cannot be reached
+// by pointer or keyboard, and Close and Escape both put focus back on Menu.
+test("the sheet menu holds focus on a phone and gives it back to Menu", async () => {
+  await page.viewport(400, 800)
+  try {
+    document.documentElement.lang = "en-GB"
+    document.body.innerHTML = `${html("tankster-site--floating-with-sheet.html").replaceAll("{{dialog-id}}", "site-menu")}<main><a id="behind" href="#behind">A link behind the sheet</a></main>`
+    await document.fonts.ready
+    const menu = document.querySelector<HTMLButtonElement>('[data-slot="site-menu-button"]')!
+    const sheet = document.querySelector<HTMLDialogElement>('dialog[data-slot="site-menu"]')!
+    expect(getComputedStyle(menu).display).not.toBe("none")
+    // The button sits inside the floating header, even at a phone's width.
+    const header = document.querySelector('[data-slot="site-header"]')!.getBoundingClientRect()
+    expect(menu.getBoundingClientRect().right).toBeLessThanOrEqual(header.right - 0.5)
+    await page.elementLocator(menu).click()
+    await expect.poll(() => sheet.open).toBe(true)
+    await expect.poll(() => (document.activeElement as HTMLElement | null)?.dataset.slot).toBe("site-menu-close")
+    // Inert behind: the point where the link behind sits now hits the sheet, and Tab never reaches it.
+    const behind = document.getElementById("behind")!.getBoundingClientRect()
+    expect(sheet.contains(document.elementFromPoint(behind.left + 2, behind.top + 2))).toBe(true)
+    for (let i = 0; i < 8; i++) {
+      await userEvent.keyboard("{Tab}")
+      expect(document.activeElement?.id).not.toBe("behind")
+    }
+    expect(sheet.querySelector('[aria-current="page"]')?.textContent).toMatch(/^Products/)
+    await page.elementLocator(sheet.querySelector('[data-slot="site-menu-close"]')!).click()
+    await expect.poll(() => sheet.open).toBe(false)
+    await expect.poll(() => document.activeElement).toBe(menu)
+    await page.elementLocator(menu).click()
+    await expect.poll(() => sheet.open).toBe(true)
+    await userEvent.keyboard("{Escape}")
+    await expect.poll(() => sheet.open).toBe(false)
+    await expect.poll(() => document.activeElement).toBe(menu)
+    // The checks measure the sheet open, and find nothing wrong in it.
+    expect(layoutProblems({ root: 'dialog[data-slot="site-menu"]' })).toEqual([])
+  } finally {
+    await page.viewport(1024, 768)
+  }
+})
+
+// A Collapsible grows open, and its panel's opening is no animation getAnimations() can finish. The
+// layout checks switch it off while they measure, so a panel just opened on a rendered page is measured
+// at its full height: here the two buttons inside it touch, and the checks must see that.
+test("layoutProblems measures a just-opened Collapsible at its full height", async () => {
+  document.body.innerHTML = `<details data-slot="collapsible"><summary data-slot="collapsible-trigger">One</summary><div style="padding-top:16px"><button type="button">Inside</button><button type="button">Touching</button></div></details>`
+  // Rendered closed first, as a product's page is: only then does opening it transition.
+  await new Promise((r) => requestAnimationFrame(() => r(null)))
+  await new Promise((r) => requestAnimationFrame(() => r(null)))
+  const found = layoutProblems({})
+  expect(found.some((p) => p.includes('"Inside"') && p.includes('"Touching"')), found.join("; ")).toBe(true)
+  // Nothing is left behind: the panel animates again once the checks are done.
+  expect(document.adoptedStyleSheets).toHaveLength(0)
+})
+
+// The same holds under a nonce-only CSP: the checks pause the opening with CSSOM, which style-src does
+// not govern, not with a <style> element, which it does.
+test("layoutProblems adds no <style> element to the page", () => {
+  document.body.innerHTML = `<details data-slot="collapsible"><summary data-slot="collapsible-trigger">One</summary><p>Two</p></details>`
+  const before = document.querySelectorAll("style").length
+  const added: Node[] = []
+  const watch = new MutationObserver((records) => records.forEach((r) => added.push(...r.addedNodes)))
+  watch.observe(document.head, { childList: true })
+  layoutProblems({})
+  watch.disconnect()
+  expect(added.filter((n) => n.nodeName === "STYLE")).toEqual([])
+  expect(document.querySelectorAll("style").length).toBe(before)
+})
+
+// The sheet repeats the row's links; the current one must give up its pill's transition name there,
+// over the current link's own, more specific rule.
+test("the default sheet strips the pill's transition name from its copy of the links", () => {
+  document.body.innerHTML = `<a data-current="true" class="data-[current=true]:[view-transition-name:nav-pill]" href="#a">Row</a><ul class="[&_*]:[view-transition-name:none]!"><li><a data-current="true" class="data-[current=true]:[view-transition-name:nav-pill]" href="#b">Sheet</a></li></ul>`
+  const [row, sheet] = [...document.querySelectorAll("a")]
+  expect(getComputedStyle(row).viewTransitionName).toBe("nav-pill")
+  expect(getComputedStyle(sheet).viewTransitionName).toBe("none")
 })

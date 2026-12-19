@@ -164,6 +164,11 @@ describe.each(Object.entries(THEMES))("%s theme", (_, t) => {
     // its 3:1 as a status graphic.)
   })
 
+  // SiteNav's sheet menu: the description under the current link sits on its accent fill.
+  test("muted words on the accent fill reach 4.5:1", () => {
+    expect(contrast(s.rgb("muted-foreground"), s.rgb("accent")), "muted-foreground on accent").toBeGreaterThanOrEqual(TEXT)
+  })
+
   test("control edges, the on track, focus rings, meters, status dots and outcome rings reach 3:1", () => {
     const ui = ["input", "primary", "ring", "signal", "success", "warning", "destructive", "muted-foreground"]
     const uiSurfaces: [string, Rgb[]][] = [
