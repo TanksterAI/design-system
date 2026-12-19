@@ -101,7 +101,7 @@ Geist and Geist Mono
   The fonts shipped in packages/css/dist/fonts are under the SIL Open Font License 1.1; the
   licence texts are beside them (LICENSE-Geist.txt, LICENSE-GeistMono.txt).
 
-The Tankster AI logo kit (dist/brand)
+The Tankster AI logo kit (shipped by @tanksterai/css in dist/brand)
   The logos, product symbols and lockups are Tankster AI Ltd's marks and are not covered by the
   licence for the rest of this package beyond using them to refer to Tankster AI and its products.
   The lettering is drawn from Audiowide (Astigmatic, SIL Open Font License 1.1), outlined into

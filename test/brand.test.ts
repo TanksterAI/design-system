@@ -26,9 +26,9 @@ const index: Record<string, string> = JSON.parse(
   readFileSync(path.join(DIST, "index.json"), "utf8"),
 );
 
-test("index.json lists every SVG, and every listed file exists", () => {
-  const listed = Object.keys(index).map((f) => `svg/${f}`);
-  expect(listed.sort()).toEqual(svgs.sort());
+test("index.json lists every packaged file (SVG and PNG) with its use, and nothing else", () => {
+  const packaged = all.filter((f) => f !== "index.json");
+  expect(Object.keys(index).sort()).toEqual(packaged.sort());
   for (const use of Object.values(index)) expect(use.length).toBeGreaterThan(0);
 });
 
