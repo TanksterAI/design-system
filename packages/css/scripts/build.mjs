@@ -69,7 +69,7 @@ writeFileSync(
 // 2a. Page transitions, opt in (see src/transitions.css): a file of its own, never in theme.css.
 writeFileSync(
   path.join(dist, "transitions.css"),
-  `${banner("Ember Glass page transitions: import after theme.css, for multi-page sites only")}${readFileSync(path.join(root, "src/transitions.css"), "utf8")}`,
+  `${banner("Ember Glass page transitions: import after theme.css or tankster.css, for multi-page sites only")}${readFileSync(path.join(root, "src/transitions.css"), "utf8")}`,
 )
 
 // 2b. The JSON-LD helper for the public head recipe (no dependencies; see src/jsonld.mjs).

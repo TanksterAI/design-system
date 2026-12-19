@@ -2,7 +2,7 @@
  * Page-to-page transitions for a multi-page site, with no script: the floating header (SiteHeader
  * `floating`) stays put, the page cross-fades and settles, and the current page's pill (SiteNavLink
  * `look="pill"`) runs from the old page's link to the new one's. Opt in by importing this file after
- * theme.css and naming the page's main region `view-transition-name: page`. It is a file of its own
+ * theme.css (or tankster.css) and naming the page's main region `view-transition-name: page`. It is a file of its own
  * because @view-transition applies to every navigation on the site: an app's screens (consent,
  * approval) must not animate between pages unless it asks.
  *

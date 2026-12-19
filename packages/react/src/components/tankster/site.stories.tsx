@@ -66,7 +66,8 @@ export const Header: Story = {
 
 // The floating glass header with the sheet menu: on a phone the links open in a full-screen modal
 // dialog that holds keyboard focus until it is closed (Close, or Escape), then focus returns to Menu.
-// From md up the links sit in a row as pills and the sheet is never shown.
+// From md up the links sit in a row as pills and Menu is gone. The stories run at 1024 px, so the
+// phone's behaviour is tested in test/browser/recipes.browser.test.ts at 400 px.
 export const FloatingWithSheet: Story = {
   render: () => (
     <div className="mx-auto w-full max-w-5xl bg-background px-3 pb-24 text-foreground sm:px-6">

@@ -70,6 +70,11 @@ function SiteBrand({ className, ...props }: Omit<React.ComponentProps<"a">, "sty
  *   commands with no script. Being modal, it keeps keyboard focus inside it, hides the page behind it
  *   from assistive technology, closes on Escape and returns focus to the button. `sheet` replaces the
  *   links it shows (for `SiteMenuGroup`s); `sheetBrand` sits beside its Close button.
+ *
+ *   Invoker commands are in Chrome 135, Firefox 144 and Safari 26.2. Where they are missing (iOS 18
+ *   and older) Menu does nothing, and this is a public site's only way to its pages on a phone: a
+ *   product that uses the sheet ships the invokers polyfill under its own CSP nonce, or keeps the
+ *   default panel. One link per page is `current`: two `nav-pill`s at once cancel a page transition.
  */
 function SiteNav({
   className,
@@ -93,8 +98,10 @@ function SiteNav({
 }) {
   if (menu === "sheet") {
     // Menu and Close are the same size in the same place, so the button seems to change in the hand.
+    // Its edge is the control-edge role, 3:1 on glass (Menu sits in the floating header, Close in the
+    // sheet's glass bar), as the panel's button.
     const toggle = cn(
-      "inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-glass-border px-3 text-sm font-medium text-foreground no-underline hover:bg-accent",
+      "inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-input px-3 text-sm font-medium text-foreground no-underline hover:bg-accent",
       FOCUS,
     )
     return (
@@ -111,8 +118,11 @@ function SiteNav({
           data-slot="site-menu"
           aria-labelledby={`${MENU_ID}-title`}
           className={cn(
-            // The whole screen, on the page's own surface with its glow; the page behind is inert.
-            "fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none flex-col overflow-y-auto border-0 bg-background bg-[radial-gradient(120%_60%_at_0%_0%,var(--glow-1),transparent_70%)] p-0 text-foreground open:flex md:hidden",
+            // The whole screen, the page's own background with its glow behind glass (text and controls
+            // sit only on the glass, as everywhere); the page behind is inert, and
+            // a scroll in it never moves the page. Opened on a phone, it stays open if the window
+            // widens: hiding an open modal would leave the page inert behind nothing.
+            "fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none flex-col overflow-y-auto overscroll-contain border-0 bg-background bg-[radial-gradient(120%_60%_at_0%_0%,var(--glow-1),transparent_70%)] p-0 text-foreground open:flex",
             "backdrop:bg-transparent",
             // It rises and fades in; under reduced motion it simply appears (theme.css's one rule).
             "opacity-0 translate-y-3 transition-[opacity,translate,display,overlay] transition-discrete duration-(--duration-base) ease-out open:translate-y-0 open:opacity-100 starting:open:translate-y-3 starting:open:opacity-0",
@@ -121,9 +131,9 @@ function SiteNav({
           <h2 id={`${MENU_ID}-title`} className="sr-only">
             {menuLabel}
           </h2>
-          {/* The floating header's own box and padding, so Close lands where Menu was. */}
+          {/* The floating header's own glass bar, box and padding, so Close lands where Menu was. */}
           <div className="px-3 pt-3 sm:px-6">
-            <div className="flex items-center justify-between gap-4 rounded-full border border-transparent py-1.5 ps-4 pe-1.5">
+            <div className="glass flex items-center justify-between gap-4 rounded-full py-1.5 ps-4 pe-1.5">
               {sheetBrand ?? <span />}
               <button type="button" data-slot="site-menu-close" {...command("close")} className={toggle} autoFocus>
                 <XIcon aria-hidden="true" className="size-4 shrink-0" />
@@ -131,9 +141,11 @@ function SiteNav({
               </button>
             </div>
           </div>
-          <div data-slot="site-menu-body" className="flex flex-1 flex-col gap-8 px-4 pt-6 pb-8">
+          <div data-slot="site-menu-body" className="glass mx-3 mt-4 mb-6 flex flex-col gap-8 rounded-3xl p-4 sm:mx-6">
             {sheet ?? (
-              <ul role="list" className="m-0 flex list-none flex-col gap-2 p-0">
+              // The row's links again; their pill gives up its transition name here, so a page never
+              // has two (which would cancel the transition). An id on a link would repeat: use `sheet`.
+              <ul role="list" className="m-0 flex list-none flex-col gap-2 p-0 [&_*]:[view-transition-name:none]">
                 {children}
               </ul>
             )}

@@ -1,7 +1,7 @@
 {
   "name": "@tanksterai/css",
   "version": "1.6.0",
-  "description": "Tankster UI \u00b7 Ember Glass as one pre-compiled stylesheet: tokens, glass, every component class, theme switching, self-hosted Geist fonts, HTML recipes and the agent guide. No Tailwind or React needed.",
+  "description": "Tankster UI · Ember Glass as one pre-compiled stylesheet: tokens, glass, every component class, theme switching, self-hosted Geist fonts, HTML recipes and the agent guide. No Tailwind or React needed.",
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "repository": {

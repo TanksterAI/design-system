@@ -437,10 +437,9 @@
 /* A Collapsible opens and closes by growing to its content's height. Browsers without
    ::details-content or interpolate-size open it at once; under reduced motion it opens at once. */
 @media (prefers-reduced-motion: no-preference) {
-  [data-slot="collapsible"] {
-    interpolate-size: allow-keywords;
-  }
   [data-slot="collapsible"]::details-content {
+    /* On the panel alone, so nothing inside it starts animating to or from auto. */
+    interpolate-size: allow-keywords;
     block-size: 0;
     overflow-y: clip;
     opacity: 0;

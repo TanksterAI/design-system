@@ -141,6 +141,13 @@ export function layoutProblems(options = {}) {
   }
   /** @type {[HTMLDetailsElement, string][]} */
   const lifted = []
+  // A disclosure that grows open (Collapsible's ::details-content transition) has no animation that
+  // getAnimations() reports, so it cannot be finished: its opening is switched off while the page is
+  // measured, and put back afterwards. Otherwise a just-opened panel measures as still closed.
+  const still = document.createElement("style")
+  still.setAttribute("data-ui-checks", "still")
+  still.textContent = "::details-content { transition: none !important; }"
+  document.head.append(still)
   /** @param {Element} scope */
   const openDetails = (scope) => {
     if (options.openDetails === false) return
@@ -185,6 +192,7 @@ export function layoutProblems(options = {}) {
     return problems
   } finally {
     for (const [details, group] of lifted) details.setAttribute("name", group)
+    still.remove()
   }
 }
 
@@ -226,6 +234,10 @@ export async function checkLayout(page, options = {}) {
   await page.evaluate(() => document.fonts.ready)
   const size = page.viewportSize()
   const height = await page.evaluate(() => {
+    // As in layoutProblems: every disclosure opens at once while the page's height is read.
+    const still = document.createElement("style")
+    still.textContent = "::details-content { transition: none !important; }"
+    document.head.append(still)
     const all = [...document.querySelectorAll("details")].map((d) => /** @type {const} */ ([d, d.open, d.getAttribute("name")]))
     for (const [d] of all) {
       d.removeAttribute("name")
@@ -236,6 +248,7 @@ export async function checkLayout(page, options = {}) {
       d.open = open
       if (group !== null) d.setAttribute("name", group)
     }
+    still.remove()
     return h
   })
   const grow = size !== null && height > size.height
@@ -277,6 +290,11 @@ export async function checkAccessibility(page, options = {}) {
   // Open every <details> (lifting exclusive groups' names, given back at the end), and finish any
   // animation that ends: axe skips what it sees as hidden, and a dialog fades in from opacity 0.
   const closed = await page.evaluate(() => {
+    // Disclosures open at once, so axe sees their content (see layoutProblems).
+    const still = document.createElement("style")
+    still.setAttribute("data-ui-checks", "still-axe")
+    still.textContent = "::details-content { transition: none !important; }"
+    document.head.append(still)
     for (const details of document.querySelectorAll("details")) {
       const group = details.getAttribute("name")
       if (group !== null) {
@@ -307,6 +325,7 @@ export async function checkAccessibility(page, options = {}) {
     }
   } finally {
     await page.evaluate(() => {
+      document.querySelector('style[data-ui-checks="still-axe"]')?.remove()
       for (const details of document.querySelectorAll("details[data-ui-checks-name]")) {
         details.setAttribute("name", details.getAttribute("data-ui-checks-name") ?? "")
         details.removeAttribute("data-ui-checks-name")
