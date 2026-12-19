@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img">
+<style>@media (prefers-reduced-motion: reduce){.mo{display:none}}</style>
+<defs>
+<linearGradient id="gu30" gradientUnits="userSpaceOnUse" x1="94.9" y1="48.4" x2="152.0" y2="210.7">
+<stop offset="0" stop-color="#ffb27a"/>
+<stop offset=".48" stop-color="#f2542d"/>
+<stop offset="1" stop-color="#c21a1a"/>
+</linearGradient>
+<linearGradient id="tu30" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#2b1712"/>
+<stop offset="1" stop-color="#120a08"/>
+</linearGradient>
+<linearGradient id="eu30" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#ffb27a" stop-opacity=".85"/>
+<stop offset=".5" stop-color="#f2542d" stop-opacity=".3"/>
+<stop offset="1" stop-color="#c21a1a" stop-opacity=".8"/>
+</linearGradient>
+<linearGradient id="e2u30" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#ffb27a"/>
+<stop offset=".5" stop-color="#f2542d"/>
+<stop offset="1" stop-color="#c21a1a"/>
+</linearGradient>
+<path id="pu30" d="M128.0 53.0 L193.1 89.8 L193.1 166.2 L128.0 203.0 L62.9 166.2 L62.9 89.8 Z M128.0 71.4 L176.1 99.7 L176.1 156.3 L128.0 184.6 L79.9 156.3 L79.9 99.7 Z M149.2 87.0 L135.3 110.9 L144.2 110.9 L127.9 137.9 L136.9 137.9 L106.8 169.0 L118.2 146.2 L109.3 146.2 L124.2 119.2 L115.3 119.2 L128.1 87.0 Z" fill-rule="evenodd"/>
+<clipPath id="mu30">
+<use href="#pu30"/>
+</clipPath>
+<clipPath id="ku30">
+<rect x="9" y="9" width="238" height="238" rx="52"/>
+</clipPath>
+</defs>
+<rect x="9" y="9" width="238" height="238" rx="52" fill="url(#tu30)" stroke="url(#eu30)" stroke-width="2"/>
+<use href="#pu30" fill="url(#gu30)" fill-rule="evenodd"/>
+</svg>

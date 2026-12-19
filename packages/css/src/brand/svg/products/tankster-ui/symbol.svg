@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img">
+<style>@media (prefers-reduced-motion: reduce){.mo{display:none}}</style>
+<defs>
+<linearGradient id="gu58" gradientUnits="userSpaceOnUse" x1="89.8" y1="60.6" x2="155.6" y2="198.0">
+<stop offset="0" stop-color="#ffb27a"/>
+<stop offset=".48" stop-color="#f2542d"/>
+<stop offset="1" stop-color="#c21a1a"/>
+</linearGradient>
+<linearGradient id="tu58" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#2b1712"/>
+<stop offset="1" stop-color="#120a08"/>
+</linearGradient>
+<linearGradient id="eu58" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#ffb27a" stop-opacity=".85"/>
+<stop offset=".5" stop-color="#f2542d" stop-opacity=".3"/>
+<stop offset="1" stop-color="#c21a1a" stop-opacity=".8"/>
+</linearGradient>
+<linearGradient id="e2u58" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#ffb27a"/>
+<stop offset=".5" stop-color="#f2542d"/>
+<stop offset="1" stop-color="#c21a1a"/>
+</linearGradient>
+<path id="pu58" d="M53.0 64.5 L160.1 64.5 L160.1 79.8 L68.3 79.8 L68.3 171.6 L53.0 171.6 Z M83.6 95.1 L203.0 95.1 L203.0 191.5 L83.6 191.5 Z M164.7 108.9 L152.6 129.4 L160.4 129.4 L146.3 152.5 L154.1 152.5 L128.0 179.3 L137.9 159.7 L130.2 159.7 L143.1 136.5 L135.4 136.5 L146.4 108.9 Z" fill-rule="evenodd"/>
+<clipPath id="mu58">
+<use href="#pu58"/>
+</clipPath>
+<clipPath id="ku58">
+<rect x="9" y="9" width="238" height="238" rx="52"/>
+</clipPath>
+</defs>
+<rect x="9" y="9" width="238" height="238" rx="52" fill="url(#tu58)" stroke="url(#eu58)" stroke-width="2"/>
+<use href="#pu58" fill="url(#gu58)" fill-rule="evenodd"/>
+</svg>

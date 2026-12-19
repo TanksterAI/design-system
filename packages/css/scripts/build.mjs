@@ -13,6 +13,7 @@
 //   favicon.svg     The Tankster mark as rendered by the Mark component, filled from the tokens and
 //                   following the system theme (scripts/brand-assets.mjs). Provisional until the
 //                   Tankster AI logo is final.
+//   brand/          The Tankster AI logo kit: brand/index.json lists every file and its use.
 //   jsonld.mjs      jsonLd() and jsonLdScript(): JSON-LD escaped for a <script> element, for the
 //                   public head recipe.
 //   SHA256SUMS      A hash of every file above.
@@ -20,7 +21,7 @@
 // AGENTS.md is written afterwards by scripts/agents.mjs at the repository root, from the API file.
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { copyFileSync, cpSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import path from "node:path"
 
@@ -138,6 +139,14 @@ writeFileSync(
 
 // 4b. The favicon: the first Mark any story renders, filled from the tokens (scripts/brand-assets.mjs).
 writeFileSync(path.join(dist, "favicon.svg"), faviconSvg(markSvg(stories.map((s) => s.html).join("\n")), tokensJson))
+
+// 4c. The Tankster AI logo kit (src/brand): the master mark, its lockups, tile and avatars, and each product's
+//     symbol and lockup, as still and animated SVG, plus the PNG icons. Copied as they are: generated outside this
+//     repository from the approved logo rounds, and checked by test/brand.test.ts.
+// The platform uploads (brand/platforms) and filmed motion (brand/motion) are for people, not products: they stay
+// in the repository and the release, out of the package, so installing it does not carry 5 MB of video.
+const forPeople = new Set(["platforms", "motion"].map((d) => path.join(root, "src/brand", d)))
+cpSync(path.join(root, "src/brand"), path.join(dist, "brand"), { recursive: true, filter: (src) => !forPeople.has(src) })
 
 // 5. Checksums of everything in dist/.
 /**
