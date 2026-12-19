@@ -156,8 +156,12 @@ writeFileSync(path.join(dist, "favicon.svg"), faviconSvg(markSvg(stories.map((s)
 //     repository from the approved logo rounds, and checked by test/brand.test.ts.
 // The platform uploads (brand/platforms) and filmed motion (brand/motion) are for people, not products: they stay
 // in the repository and the release, out of the package, so installing it does not carry 5 MB of video.
-const forPeople = new Set(["platforms", "motion"].map((d) => path.join(root, "src/brand", d)))
-cpSync(path.join(root, "src/brand"), path.join(dist, "brand"), { recursive: true, filter: (src) => !forPeople.has(src) })
+const brandSrc = path.join(root, "src/brand")
+const forPeople = new Set(["platforms", "motion"])
+cpSync(brandSrc, path.join(dist, "brand"), {
+  recursive: true,
+  filter: (src) => !forPeople.has(path.relative(brandSrc, src).split(path.sep)[0]),
+})
 
 // 5. Checksums of everything in dist/.
 /**
