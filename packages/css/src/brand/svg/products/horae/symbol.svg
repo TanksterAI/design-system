@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img">
+<style>@media (prefers-reduced-motion: reduce){.mo{display:none}}</style>
+<defs>
+<linearGradient id="gu62" gradientUnits="userSpaceOnUse" x1="96.9" y1="48.4" x2="150.6" y2="210.7">
+<stop offset="0" stop-color="#ffb27a"/>
+<stop offset=".48" stop-color="#f2542d"/>
+<stop offset="1" stop-color="#c21a1a"/>
+</linearGradient>
+<linearGradient id="tu62" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#2b1712"/>
+<stop offset="1" stop-color="#120a08"/>
+</linearGradient>
+<linearGradient id="eu62" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#ffb27a" stop-opacity=".85"/>
+<stop offset=".5" stop-color="#f2542d" stop-opacity=".3"/>
+<stop offset="1" stop-color="#c21a1a" stop-opacity=".8"/>
+</linearGradient>
+<linearGradient id="e2u62" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#ffb27a"/>
+<stop offset=".5" stop-color="#f2542d"/>
+<stop offset="1" stop-color="#c21a1a"/>
+</linearGradient>
+<path id="pu62" d="M66.8 203.0 L66.8 114.2 L67.9 102.3 L71.4 90.8 L77.1 80.2 L84.7 70.9 L94.0 63.3 L104.6 57.7 L116.1 54.1 L128.0 53.0 L139.9 54.1 L151.4 57.7 L162.0 63.3 L171.3 70.9 L178.9 80.2 L184.6 90.8 L188.1 102.3 L189.2 114.2 L189.2 203.0 Z M91.3 175.4 L91.3 120.3 L92.0 113.2 L94.1 106.3 L97.5 99.9 L102.1 94.4 L107.6 89.8 L113.9 86.4 L120.8 84.3 L128.0 83.6 L135.2 84.3 L142.1 86.4 L148.4 89.8 L153.9 94.4 L158.5 99.9 L161.9 106.3 L164.0 113.2 L164.7 120.3 L164.7 175.4 Z M143.2 103.5 L133.2 120.5 L139.6 120.5 L127.9 139.6 L134.4 139.6 L112.8 161.7 L121.0 145.5 L114.6 145.5 L125.3 126.3 L118.9 126.3 L128.1 103.5 Z" fill-rule="evenodd"/>
+<clipPath id="mu62">
+<use href="#pu62"/>
+</clipPath>
+<clipPath id="ku62">
+<rect x="9" y="9" width="238" height="238" rx="52"/>
+</clipPath>
+</defs>
+<rect x="9" y="9" width="238" height="238" rx="52" fill="url(#tu62)" stroke="url(#eu62)" stroke-width="2"/>
+<use href="#pu62" fill="url(#gu62)" fill-rule="evenodd"/>
+</svg>
