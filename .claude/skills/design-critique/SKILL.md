@@ -9,7 +9,7 @@ Every finding carries a measurement or a verbatim quote. Say "could not verify" 
 
 ## Two passes, kept apart
 1. **Design pass**: look at the screenshots first, before any tool output, so scan results do not anchor you. Answer: what draws the eye first, is the reading order right, what is the primary action, does the structure fit the content.
-2. **Mechanical pass**: run the gates (`npm run test:recipes`, `defineUiChecks` in products) and read their output. A clean run is a floor, not proof of good design.
+2. **Mechanical pass**: run the gates (`npm run test:recipes`, `defineUiChecks` in products) and read their output. Passing gates only rules out known failures; it says nothing about whether the design is good.
 Then reconcile and note what each pass caught alone.
 
 ## Cognitive load checklist (count the failures)
@@ -28,7 +28,7 @@ Cite the WCAG 2.2 success criterion with the measured value and threshold (1.4.3
 4. Rank by severity, then by impact over effort.
 
 ## False-positive filter
-Drop a finding if: a ratified decision (list below) already covers it; it has no measurement and no user harm; a token, recipe or gate already produces it, so the fix belongs upstream; or you could not reproduce it in both themes at 320 and 1280 px. Keep dropped items as one-line "considered, not raised" notes.
+Drop a finding if: a ratified decision already covers it; it has no measurement and no user harm; a token, recipe or gate already produces it, so the fix belongs upstream; or you could not reproduce it in both themes at 320 and 1280 px. Keep dropped items as one-line "considered, not raised" notes.
 
 ## Approval bar
 Approve when no P0 or P1 remains, the gates pass, and every new look came through the design system with its contrast pairings. Otherwise request changes and list blockers first. P3 never blocks.
@@ -46,7 +46,7 @@ Check pending, stale (age shown), unavailable (reason and retry), zero (what is 
 A dialog moves focus in, traps it, closes on Escape, and returns focus to its opener; the safe choice has initial focus. Auto-rotating content has a visible pause control, stops on focus and hover, and does not auto-advance under reduced motion.
 
 ## Ratified decisions
-Keep a list of decisions already made (with reasons and date) in the PR or repo docs. Cite it instead of reopening them; reopen only with new evidence.
+Decisions already made, with reasons and date, are recorded in the PR description or the design-system docs. Cite the record instead of reopening them; reopen only with new evidence.
 
 ## Severity
 P0 blocks a task or misleads; P1 is an AA failure or broken state; P2 is friction with a workaround; P3 is polish. Order the fix list by impact over effort.

@@ -23,7 +23,7 @@ Name the component's single job and the visitor mode it serves: Persuade (market
 - Test long strings, translation expansion (30-40%), zoom and fallback fonts.
 
 ## 4. Colour
-- Roles from tokens. Text 4.5:1, large text and control edges 3:1, focus 3:1, over the brightest glass glow, in both themes. Add pairings to `test/contrast.test.ts` whenever a variant uses a role in a new way.
+- Roles from tokens. Body text needs 4.5:1; large text, control edges and focus rings need 3:1; measure over the brightest glass glow, in both themes. Add pairings to `test/contrast.test.ts` whenever a variant uses a role in a new way.
 - Colour never carries meaning alone: add words, shape or position.
 - Dark mode is composed, not inverted. Disabled may fade; active controls may not.
 
@@ -31,7 +31,7 @@ Name the component's single job and the visitor mode it serves: Persuade (market
 - Motion explains a change or is the one authored moment. Feedback 100-150 ms, routine 150-300 ms, layout or overlay 300-500 ms, a single focal entrance 500-800 ms. Exits faster than entrances.
 - Only `transform` and `opacity` move; never `transition: all`. Hover moves a child, never the hit area.
 - Stops under `prefers-reduced-motion`; essential feedback stays as a non-spatial change. JavaScript-driven motion checks the media query itself.
-- Strikes at least 1.2 s apart, no red flashing, under 25% of the worst field (flash safety).
+- Flash safety: nothing flashes more than three times in any one second, and any flash stays under the general and red flash thresholds (WCAG 2.3.1). Measure it, do not eyeball it.
 
 ## 5b. Shape, labels and charts
 - Concentric radii: an inner radius equals the outer radius minus the padding between them, so nested corners look parallel.
@@ -66,10 +66,10 @@ Label above the control, never placeholder-only; `autocomplete` and `inputmode` 
 ## 10. Prove it
 Story with a play function, recipe, `ssr.test.tsx` coverage for new exports, contrast pairings, `npm run test:stories`, `test:recipes`, a changeset, and measured numbers in the PR. A gap the gates missed is a new gate.
 
-Design-system backlog: section 4 of the Ember Glass gap report (chart palette, on-roles, tonal steps, glass depth scale, motion tokens, density modes) is a list of candidate PRs, each additive with its own contrast pairings.
+Design-system backlog (candidate PRs, each additive with its own contrast pairings): an on-roles audit (the text role that sits on each fill); a chart palette method (series colours chosen for separation and checked against the surface); tonal steps (a graded ramp per tone, for dark mode especially); a glass depth scale (named levels of blur, tint and edge); a type role for data (tabular, compact); motion tokens (durations and easings as roles); density modes (comfortable and compact spacing).
 
 ## Refuse list
-Gradient text, decorative glass, side-stripe borders, hard offset shadows, identical card grids as page structure, a tracked-caps eyebrow above every heading, numbered sections that are not a sequence, emoji as icons, colour picked by product category, motion on every section.
+Gradient text, glass without a surface job, one-sided accent borders, sharp zero-blur offset shadows, identical card grids as page structure, a tracked-caps eyebrow above every heading, numbered sections that are not a sequence, emoji as icons, colour picked by product category, motion on every section.
 
 ---
-NOTICE: written in our own words, informed by public guidance: Impeccable (Apache-2.0), Hallmark (MIT), Vercel web-interface-guidelines, AccessLint (MIT), UI UX Pro Max (MIT), taste-skill (MIT) and interface-design (MIT). No text is copied from them.
+NOTICE: informed by public guidance: Impeccable (Apache-2.0), Hallmark (MIT), Vercel web-interface-guidelines, AccessLint (MIT), UI UX Pro Max (MIT), taste-skill (MIT) and interface-design (MIT). Ideas are public practice; wording is our own; short common phrases may coincide.
