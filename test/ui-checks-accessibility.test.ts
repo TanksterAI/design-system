@@ -34,7 +34,7 @@ class FakeSheet {
     this.cssText = text
   }
 }
-type FakeDetails = { open: boolean; duration: string; attrs: Map<string, string>; getAttribute(n: string): string | null; setAttribute(n: string, v: string): void; removeAttribute(n: string): void }
+type FakeDetails = { open: boolean; duration: string; openDuration?: string; property?: string; attrs: Map<string, string>; getAttribute(n: string): string | null; setAttribute(n: string, v: string): void; removeAttribute(n: string): void }
 const makeDetails = (name: string | null, duration = "0s"): FakeDetails => {
   const attrs = new Map<string, string>(name === null ? [] : [["name", name]])
   return { open: false, duration, attrs, getAttribute: (n) => attrs.get(n) ?? null, setAttribute: (n, v) => void attrs.set(n, v), removeAttribute: (n) => void attrs.delete(n) }
@@ -61,7 +61,7 @@ beforeEach(() => {
   vi.stubGlobal("document", doc)
   vi.stubGlobal("window", globalThis)
   vi.stubGlobal("CSSStyleSheet", FakeSheet)
-  vi.stubGlobal("getComputedStyle", (d: FakeDetails) => ({ transitionDuration: d.duration }))
+  vi.stubGlobal("getComputedStyle", (d: FakeDetails) => ({ transitionDuration: d.open && d.openDuration ? d.openDuration : d.duration, transitionProperty: d.property ?? "all" }))
 })
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -120,5 +120,30 @@ describe("checkAccessibility", () => {
   test("a list of durations with any above zero counts as moving", async () => {
     fake.details = [makeDetails(null, "0s, 0.2s")]
     expect(await checkAccessibility(page)).toHaveLength(1)
+  })
+
+  test("a transition whose property is none does not run, so it is not a failed pause", async () => {
+    const quiet = makeDetails(null, "1s")
+    quiet.property = "none"
+    fake.details = [quiet]
+    expect(await checkAccessibility(page)).toEqual([])
+    expect(axeRan.disclosuresOpen).toEqual([true])
+  })
+
+  test("durations and properties pair up in step, repeating the shorter list", async () => {
+    const mixed = makeDetails(null, "0s, 2s")
+    mixed.property = "none, opacity"
+    fake.details = [mixed]
+    expect(await checkAccessibility(page)).toHaveLength(1)
+  })
+
+  test("a rule that applies only once the disclosure is open is reported before axe runs", async () => {
+    const late = makeDetails("group")
+    late.openDuration = "10s"
+    fake.details = [late]
+    expect(await checkAccessibility(page)).toEqual(["a disclosure's opening could not be switched off to measure it: the checks cannot see its content"])
+    expect(axeRan.disclosuresOpen).toEqual([])
+    expect(late.attrs.get("name")).toBe("group")
+    expect(fake.sheets).toEqual([])
   })
 })

@@ -443,6 +443,8 @@
     interpolate-size: allow-keywords;
     block-size: 0;
     overflow-y: clip;
+    /* The clip must not cut a focus ring on the last control inside the open panel. */
+    overflow-clip-margin: 0.25rem;
     opacity: 0;
     transition:
       block-size var(--duration-base) var(--easing-out),

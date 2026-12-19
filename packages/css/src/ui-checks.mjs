@@ -151,13 +151,22 @@ export function layoutProblems(options = {}) {
   still.replaceSync("::details-content { transition: none !important; }")
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, still]
   const release = () => (document.adoptedStyleSheets = document.adoptedStyleSheets.filter((x) => x !== still))
-  const moving = [...root.querySelectorAll("details")].some((d) => {
-    const t = getComputedStyle(d, "::details-content").transitionDuration
-    return t !== "" && t.split(",").some((v) => parseFloat(v) > 0)
-  })
-  if (moving) {
+  const NOT_SETTLED = "a disclosure's opening could not be switched off to measure it: the checks cannot see its content"
+  // Whether a transition on a disclosure of `scope` can still run: a duration over zero counts only
+  // where its property (the lists cycle in step) is not `none`. Only the disclosures this call will
+  // open are looked at: the page's own, and a dialog's when dialogs are measured.
+  /** @param {Element} scope */
+  const stillMoves = (scope) =>
+    options.openDetails !== false &&
+    [...scope.querySelectorAll("details")].some((d) => {
+      if (options.dialogs === false && d.closest("dialog") && !(root instanceof HTMLDialogElement)) return false
+      const s = getComputedStyle(d, "::details-content")
+      const props = s.transitionProperty.split(",").map((v) => v.trim())
+      return s.transitionDuration.split(",").some((v, i) => parseFloat(v) > 0 && props[i % props.length] !== "none")
+    })
+  if (stillMoves(root)) {
     release()
-    return ["a disclosure's opening could not be switched off to measure it: the checks cannot see its content"]
+    return [NOT_SETTLED]
   }
   /** @param {Element} scope */
   const openDetails = (scope) => {
@@ -177,6 +186,7 @@ export function layoutProblems(options = {}) {
     if (!wasOpen) dialog.showModal()
     try {
       openDetails(dialog)
+      if (stillMoves(dialog)) return [NOT_SETTLED]
       return crowding(dialog, dialog).map((p) => `in dialog #${dialog.id || "(no id)"}: ${p}`)
     } finally {
       if (!wasOpen) dialog.close()
@@ -185,6 +195,7 @@ export function layoutProblems(options = {}) {
   try {
     if (root instanceof HTMLDialogElement) return measureDialog(root)
     openDetails(root)
+    if (stillMoves(root)) return [NOT_SETTLED]
     const problems = crowding(root, null)
     if (options.spill !== false) {
       if (document.documentElement.scrollWidth > width + 1) problems.push(`the page scrolls sideways: ${document.documentElement.scrollWidth} px in ${width} px`)
@@ -313,11 +324,14 @@ export async function checkAccessibility(page, options = {}) {
       const win = /** @type {any} */ (window)
       ;(win.__uiChecksStills ??= new Map()).set(k, still)
       // As in layoutProblems: if the opening still animates, say so rather than check a half-open panel.
-      const moving = [...document.querySelectorAll("details")].some((d) => {
-        const t = getComputedStyle(d, "::details-content").transitionDuration
-        return t !== "" && t.split(",").some((v) => parseFloat(v) > 0)
-      })
-      if (moving) return null
+      // A duration over zero counts only where its property (the lists cycle in step) is not `none`.
+      const stillMoves = () =>
+        [...document.querySelectorAll("details")].some((d) => {
+          const s = getComputedStyle(d, "::details-content")
+          const props = s.transitionProperty.split(",").map((v) => v.trim())
+          return s.transitionDuration.split(",").some((v, i) => parseFloat(v) > 0 && props[i % props.length] !== "none")
+        })
+      if (stillMoves()) return null
       for (const details of document.querySelectorAll("details")) {
         const group = details.getAttribute("name")
         if (group !== null) {
@@ -326,6 +340,8 @@ export async function checkAccessibility(page, options = {}) {
         }
         details.open = true
       }
+      // Rules that apply only to an open disclosure show now, not before.
+      if (stillMoves()) return null
       return [...document.querySelectorAll("dialog")].flatMap((d, i) => (d.open ? [] : [i]))
     }, key)
     if (closed === null) return ["a disclosure's opening could not be switched off to measure it: the checks cannot see its content"]
