@@ -186,7 +186,7 @@ export function layoutProblems(options = {}) {
     if (!wasOpen) dialog.showModal()
     try {
       openDetails(dialog)
-      if (stillMoves(dialog)) return [NOT_SETTLED]
+      if (stillMoves(dialog)) return [`in dialog #${dialog.id || "(no id)"}: ${NOT_SETTLED}`]
       return crowding(dialog, dialog).map((p) => `in dialog #${dialog.id || "(no id)"}: ${p}`)
     } finally {
       if (!wasOpen) dialog.close()
@@ -352,11 +352,18 @@ export async function checkAccessibility(page, options = {}) {
         const dialog = document.querySelectorAll("dialog")[i]
         dialog.showModal()
         for (const details of dialog.querySelectorAll("details")) details.open = true
-        return dialog.id || "(no id)"
+        // Rules that apply only once the modal is open show now: re-check the pause as for the page.
+        const moving = [...dialog.querySelectorAll("details")].some((d) => {
+          const s = getComputedStyle(d, "::details-content")
+          const props = s.transitionProperty.split(",").map((v) => v.trim())
+          return s.transitionDuration.split(",").some((v, i) => parseFloat(v) > 0 && props[i % props.length] !== "none")
+        })
+        return { id: dialog.id || "(no id)", moving }
       }, index)
       await page.evaluate(finishAnimations, "dialog:modal")
       try {
-        out.push(...(await run("dialog:modal")).map((/** @type {string} */ v) => `in dialog #${id}: ${v}`))
+        if (id.moving) out.push(`in dialog #${id.id}: a disclosure's opening could not be switched off to measure it: the checks cannot see its content`)
+        else out.push(...(await run("dialog:modal")).map((/** @type {string} */ v) => `in dialog #${id.id}: ${v}`))
       } finally {
         await page.evaluate((/** @type {number} */ i) => document.querySelectorAll("dialog")[i].close(), index)
       }

@@ -203,7 +203,7 @@ test.each(popup.recipes)("%s fits the extension popup", async (id) => {
 // function, so a recipe that passes here passes in a product, and a fix to the rule reaches both.
 // Every call measures the whole page (document.body); dialogs are measured one at a time, open.
 const crowding = (_root: Element, minGap: number) => layoutProblems({ minGap, spill: false, dialogs: false })
-const dialogsCrowding = (_root: Element, minGap: number) => layoutProblems({ minGap, spill: false }).filter((p) => p.startsWith("in dialog #"))
+const dialogsCrowding = (_root: Element, minGap: number) => layoutProblems({ minGap, spill: false }).filter((p) => p.startsWith("in dialog #") || p.startsWith("a disclosure's opening could not"))
 
 const SPACE_2 = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--space-2"))
 

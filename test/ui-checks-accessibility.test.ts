@@ -146,4 +146,18 @@ describe("checkAccessibility", () => {
     expect(late.attrs.get("name")).toBe("group")
     expect(fake.sheets).toEqual([])
   })
+
+  test("a pause that fails only once a modal is open is reported for that dialog, before axe runs on it", async () => {
+    fake.details = [makeDetails(null)]
+    const inner = [makeDetails(null)]
+    inner[0].openDuration = "10s"
+    const dialog = { open: false, id: "menu", showModal() { this.open = true }, close() { this.open = false }, querySelectorAll: () => inner }
+    const doc = (globalThis as unknown as { document: { querySelectorAll: (s: string) => unknown[] } }).document
+    const base = doc.querySelectorAll
+    doc.querySelectorAll = (s: string) => (s === "dialog" ? [dialog] : base(s))
+    const result = await checkAccessibility(page)
+    expect(result).toEqual(["in dialog #menu: a disclosure's opening could not be switched off to measure it: the checks cannot see its content"])
+    expect(axeRan.disclosuresOpen).toEqual([true])
+    expect(dialog.open).toBe(false)
+  })
 })
