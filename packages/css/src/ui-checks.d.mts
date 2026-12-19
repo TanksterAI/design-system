@@ -1,5 +1,6 @@
 // Structural stand-ins for Playwright's page, test and expect, so this needs no dependency for types.
 export interface UiPage {
+  keyboard: { press(key: string): Promise<void> }
   evaluate(fn: any, arg?: any): Promise<any>
   goto(url: string): Promise<unknown>
   viewportSize(): { width: number; height: number } | null
@@ -41,12 +42,17 @@ export declare function checkLayout(page: UiPage, options?: LayoutOptions): Prom
 /** The WCAG 2.2 AA violations axe finds on the page (every <details> open) and in each dialog, one line each. Needs @axe-core/playwright. */
 export declare function checkAccessibility(page: UiPage, options?: { tags?: readonly string[]; disable?: string[] }): Promise<string[]>
 
+/** The Tab stops on the page that show no focus indicator, or one painted below 85% opacity (too faint for 3:1). Presses Tab as a keyboard user does. */
+export declare function checkFocusIndicators(page: UiPage, options?: { maxStops?: number }): Promise<string[]>
+
 export interface UiChecksConfig {
   routes: readonly string[]
   widths?: readonly number[]
   height?: number
   layout?: LayoutOptions
   axe?: false | { tags?: readonly string[]; disable?: string[] }
+  /** Tab through the route and check every stop shows a focus indicator. Default on; false turns it off. */
+  focus?: false | { maxStops?: number }
 }
-/** Playwright tests for every route at every width: layout invariants and axe. */
+/** Playwright tests for every route at every width: layout invariants, focus indicators and axe. */
 export declare function defineUiChecks(test: UiTest, expect: UiExpect, config: UiChecksConfig): void
