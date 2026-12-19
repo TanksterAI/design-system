@@ -8,7 +8,7 @@
 // `@axe-core/playwright` installed in the product.
 //
 // The Playwright types below are structural, so this file needs no dependency, not even for types.
-/** @typedef {{ evaluate: (fn: any, arg?: any) => Promise<any>, goto: (url: string) => Promise<unknown>, viewportSize: () => { width: number, height: number } | null, setViewportSize: (size: { width: number, height: number }) => Promise<void> }} UiPage */
+/** @typedef {{ keyboard: { press: (key: string) => Promise<void> }, evaluate: (fn: any, arg?: any) => Promise<any>, goto: (url: string) => Promise<unknown>, viewportSize: () => { width: number, height: number } | null, setViewportSize: (size: { width: number, height: number }) => Promise<void> }} UiPage */
 /** @typedef {{ (name: string, body: (fixtures: { page: UiPage }) => Promise<void>): void, describe: (name: string, body: () => void) => void, use: (options: { viewport: { width: number, height: number } }) => void }} UiTest */
 /** @typedef {(actual: unknown) => { toEqual: (expected: unknown) => void }} UiExpect */
 
@@ -387,6 +387,69 @@ export async function checkAccessibility(page, options = {}) {
 }
 
 /**
+ * Presses Tab through the page, as a keyboard user does, and reports each stop that shows no focus
+ * indicator, or one so faint that it cannot reach the 3:1 of WCAG 2.2 SC 1.4.11 (an outline or ring
+ * painted at under 85% opacity). The indicator may sit on the control, a parent or a following sibling
+ * (a native input behind a styled label). It measures what the browser paints, not a token: a ring drawn
+ * from a role that passes contrast at 40% opacity still fails here. It cannot measure the backdrop behind
+ * glass, so contrast against the surface stays with the token contract.
+ * @param {UiPage} page
+ * @param {{ maxStops?: number }} [options]
+ * @returns {Promise<string[]>}
+ */
+export async function checkFocusIndicators(page, options = {}) {
+  const maxStops = options.maxStops ?? 60
+  const out = []
+  await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement)?.blur())
+  const seen = new Set()
+  for (let i = 0; i < maxStops; i++) {
+    await page.keyboard.press("Tab")
+    const verdict = await page.evaluate(() => {
+      const el = /** @type {HTMLElement | null} */ (document.activeElement)
+      if (!el || el === document.body) return { done: true }
+      const canvas = document.createElement("canvas")
+      canvas.width = canvas.height = 1
+      const ctx = canvas.getContext("2d", { willReadFrequently: true })
+      const alpha = (/** @type {string} */ colour) => {
+        if (!ctx) return 1
+        ctx.clearRect(0, 0, 1, 1)
+        ctx.fillStyle = "#000"
+        ctx.fillStyle = colour
+        ctx.fillRect(0, 0, 1, 1)
+        return ctx.getImageData(0, 0, 1, 1).data[3] / 255
+      }
+      /** @param {Element} node */
+      const strongest = (node) => {
+        const s = getComputedStyle(node)
+        let best = 0
+        if (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0) best = Math.max(best, alpha(s.outlineColor))
+        if (s.boxShadow !== "none") {
+          for (const part of s.boxShadow.split(/,(?![^(]*\))/)) {
+            const spread = part.match(/(-?[\d.]+)px/g)?.map((v) => parseFloat(v)) ?? []
+            if (spread.length >= 4 && spread[3] > 0) {
+              const colour = part.match(/(?:rgba?|color|oklab|oklch|lab|lch|hsla?)\([^)]*\)/)?.[0]
+              if (colour) best = Math.max(best, alpha(colour))
+            }
+          }
+        }
+        return best
+      }
+      const candidates = [el, el.parentElement, el.nextElementSibling, ...(el.nextElementSibling?.querySelectorAll("*") ?? []), el.closest("[data-slot]")]
+      const strength = Math.max(0, ...candidates.filter((n) => n).map((n) => strongest(/** @type {Element} */ (n))))
+      const slot = el.closest("[data-slot]")?.getAttribute("data-slot") ?? ""
+      const name = `${el.tagName.toLowerCase()}${slot ? `[data-slot=${slot}]` : ""}${el.id ? `#${el.id}` : ""}`
+      return { done: false, strength, name, key: `${name}|${el.textContent?.trim().slice(0, 24) ?? ""}` }
+    })
+    if (verdict.done) break
+    if (seen.has(verdict.key)) continue
+    seen.add(verdict.key)
+    if (verdict.strength === 0) out.push(`no visible focus indicator on ${verdict.name}`)
+    else if (verdict.strength < 0.85) out.push(`focus indicator on ${verdict.name} is painted at ${Math.round(verdict.strength * 100)}% opacity: too faint for 3:1 (SC 1.4.11)`)
+  }
+  return [...new Set(out)]
+}
+
+/**
  * Playwright tests for every route a product lists, at every width: the layout invariants and axe.
  * Routes are relative, so the Playwright config sets `use.baseURL`. In a product's e2e folder:
  *
@@ -396,7 +459,7 @@ export async function checkAccessibility(page, options = {}) {
  *
  * @param {UiTest} test Playwright's `test`
  * @param {UiExpect} expect Playwright's `expect`
- * @param {{ routes: readonly string[], widths?: readonly number[], height?: number, layout?: Parameters<typeof layoutProblems>[0], axe?: false | { tags?: readonly string[], disable?: string[] } }} config
+ * @param {{ routes: readonly string[], widths?: readonly number[], height?: number, layout?: Parameters<typeof layoutProblems>[0], axe?: false | { tags?: readonly string[], disable?: string[] }, focus?: false | { maxStops?: number } }} config
  */
 export function defineUiChecks(test, expect, config) {
   if (!config?.routes?.length) throw new Error("defineUiChecks needs at least one route")
@@ -409,6 +472,12 @@ export function defineUiChecks(test, expect, config) {
           await page.goto(route)
           expect(await checkLayout(page, config.layout)).toEqual([])
         })
+        if (config.focus !== false) {
+          test(`${route} shows a focus indicator at every Tab stop`, async ({ page }) => {
+            await page.goto(route)
+            expect(await checkFocusIndicators(page, config.focus || {})).toEqual([])
+          })
+        }
         if (config.axe !== false) {
           test(`${route} has no WCAG 2.2 AA violations`, async ({ page }) => {
             await page.goto(route)

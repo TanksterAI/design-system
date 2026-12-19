@@ -168,7 +168,7 @@ describe("ui-checks (@tanksterai/css/ui-checks)", async () => {
   test("is exported with its types, and ships with the package", () => {
     expect(pkg.exports["./ui-checks"]).toEqual({ types: "./dist/ui-checks.d.mts", default: "./dist/ui-checks.mjs" })
     expect(existsSync(new URL("../packages/css/dist/ui-checks.d.mts", import.meta.url))).toBe(true)
-    expect(Object.keys(checks).sort()).toEqual(["AXE_TAGS", "UI_CHECK_WIDTHS", "checkAccessibility", "checkLayout", "defineUiChecks", "finishAnimations", "layoutProblems"])
+    expect(Object.keys(checks).sort()).toEqual(["AXE_TAGS", "UI_CHECK_WIDTHS", "checkAccessibility", "checkFocusIndicators", "checkLayout", "defineUiChecks", "finishAnimations", "layoutProblems"])
   })
 
   test("imports nothing at load time, so it runs where Playwright sends it", () => {
@@ -209,15 +209,15 @@ describe("ui-checks (@tanksterai/css/ui-checks)", async () => {
     await expect(checks.checkAccessibility({} as never)).rejects.toThrow(/needs @axe-core\/playwright/)
   })
 
-  test("defineUiChecks writes a layout and an axe test per route per width", () => {
+  test("defineUiChecks writes a layout, a focus and an axe test per route per width", () => {
     const names: string[] = []
     const uses: unknown[] = []
     const t = Object.assign((name: string) => names.push(name), { describe: (name: string, body: () => void) => (names.push(name), body()), use: (o: unknown) => uses.push(o) })
     checks.defineUiChecks(t as never, (() => ({})) as never, { routes: ["/", "/rules"], widths: [320, 1280] })
-    expect(names).toEqual(["at 320 px", "/ keeps its layout", "/ has no WCAG 2.2 AA violations", "/rules keeps its layout", "/rules has no WCAG 2.2 AA violations", "at 1280 px", "/ keeps its layout", "/ has no WCAG 2.2 AA violations", "/rules keeps its layout", "/rules has no WCAG 2.2 AA violations"])
+    expect(names).toEqual(["at 320 px", "/ keeps its layout", "/ shows a focus indicator at every Tab stop", "/ has no WCAG 2.2 AA violations", "/rules keeps its layout", "/rules shows a focus indicator at every Tab stop", "/rules has no WCAG 2.2 AA violations", "at 1280 px", "/ keeps its layout", "/ shows a focus indicator at every Tab stop", "/ has no WCAG 2.2 AA violations", "/rules keeps its layout", "/rules shows a focus indicator at every Tab stop", "/rules has no WCAG 2.2 AA violations"])
     expect(uses).toEqual([{ viewport: { width: 320, height: 900 } }, { viewport: { width: 1280, height: 900 } }])
     names.length = 0
-    checks.defineUiChecks(t as never, (() => ({})) as never, { routes: ["/"], widths: [320], axe: false })
+    checks.defineUiChecks(t as never, (() => ({})) as never, { routes: ["/"], widths: [320], axe: false, focus: false })
     expect(names).toEqual(["at 320 px", "/ keeps its layout"])
     expect(() => checks.defineUiChecks(t as never, (() => ({})) as never, { routes: [] })).toThrow(/at least one route/)
   })
