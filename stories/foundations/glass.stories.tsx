@@ -40,10 +40,25 @@ export const Levels: Story = {
   play: async ({ canvasElement }) => {
     const panel = (id: string) => canvasElement.querySelector<HTMLElement>(`[data-level="${id}"]`)!
     const blur = (id: string) => getComputedStyle(panel(id)).backdropFilter
-    // Only the overlay levels blur, and the modal blurs at least as much as the popover.
-    await expect(blur("surface")).toBe("none")
-    await expect(blur("popover")).toContain("blur(16px)")
-    await expect(blur("modal")).toContain("blur(24px)")
+    // Solid (more contrast) and forced colours degrade every level to an opaque fill with no blur, by design.
+    const degraded = window.matchMedia("(prefers-contrast: more)").matches || window.matchMedia("(forced-colors: active)").matches
+    const opaque = (id: string) => {
+      const bg = getComputedStyle(panel(id)).backgroundColor
+      // A computed alpha comes after a slash, or as the fourth value of a four-value colour function.
+      const alpha = /\/\s*([\d.]+)\s*\)$/.exec(bg) ?? /^rgba\(.*,\s*([\d.]+)\s*\)$/.exec(bg)
+      return !alpha || Number(alpha[1]) >= 1
+    }
+    if (degraded) {
+      for (const level of LEVELS) {
+        await expect(blur(level.id), `${level.id} has no backdrop-filter`).toBe("none")
+        await expect(opaque(level.id), `${level.id} has an opaque fill, got ${getComputedStyle(panel(level.id)).backgroundColor}`).toBe(true)
+      }
+    } else {
+      // Only the overlay levels blur, and the modal blurs at least as much as the popover.
+      await expect(blur("surface")).toBe("none")
+      await expect(blur("popover")).toContain("blur(16px)")
+      await expect(blur("modal")).toContain("blur(24px)")
+    }
     for (const level of LEVELS) await expect(panel(level.id).querySelector("h3")).toHaveTextContent(level.name)
   },
 }
