@@ -231,6 +231,7 @@
 [data-density="comfortable"] {
   --density-control-h: 2.75rem;
   --density-control-px: 1.25rem;
+  --density-input-py: 0.5rem;
   --density-head-h: 3rem;
   --density-cell-py: 0.875rem;
   --density-row-min: 3.25rem;
@@ -261,7 +262,7 @@
   }
   & [data-slot="input"] {
     height: var(--density-control-h);
-    padding-block: var(--density-input-py, 0.5rem);
+    padding-block: var(--density-input-py);
   }
   & [data-slot="table-head"] {
     height: var(--density-head-h);
