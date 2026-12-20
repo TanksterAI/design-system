@@ -31,7 +31,7 @@ Name the component's single job and the visitor mode it serves: Persuade (market
 - Motion explains a change or is the one authored moment. Feedback 100-150 ms, routine 150-300 ms, layout or overlay 300-500 ms, a single focal entrance 500-800 ms. Exits faster than entrances.
 - Only `transform` and `opacity` move; never `transition: all`. Hover moves a child, never the hit area.
 - Stops under `prefers-reduced-motion`; essential feedback stays as a non-spatial change. JavaScript-driven motion checks the media query itself.
-- Flash safety: nothing flashes more than three times in any one second, and any flash stays under the general and red flash thresholds (WCAG 2.3.1). Measure it, do not eyeball it.
+- Flash safety (WCAG 2.3.1): no red flashing at all, and no more than three flashes in any one second. House rule (ours, stricter than the criterion): strikes at least 1.2 s apart. Measure it, do not eyeball it.
 
 ## 5b. Shape, labels and charts
 - Concentric radii: an inner radius equals the outer radius minus the padding between them, so nested corners look parallel.
