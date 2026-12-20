@@ -104,6 +104,8 @@ jobs:
         run: npm run test:stories
       - name: HTML recipes through axe in the same five modes
         run: npm run test:recipes
+      - name: Focus and interaction-state checks against Chromium
+        run: npm run test:ui-checks
       - name: Visual baselines exist
         run: |
           if [ -z "$(find test/browser/__screenshots__ -name '*.png' 2>/dev/null | head -1)" ]; then
