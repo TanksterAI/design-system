@@ -28,10 +28,13 @@ defaults:
 jobs:
   screenshots:
     name: Take every story's screenshot in both themes
-    # Only for the label, and only on this repository's own branches (never a fork's).
+    # Only for a person (never a bot: a bot that adds the label would rewrite the baselines unreviewed),
+    # and for the label only on this repository's own branches (never a fork's).
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.label.name == 'update-baselines' && github.event.pull_request.head.repo.full_name == github.repository)
+      github.event.sender.type != 'Bot' && (
+        github.event_name == 'workflow_dispatch' ||
+        (github.event.label.name == 'update-baselines' && github.event.pull_request.head.repo.full_name == github.repository)
+      )
     runs-on: ubuntu-latest # hosted-only: a public repository, so GitHub-hosted runners are free, and the fallback never serves public repositories
     timeout-minutes: 30
     container:
