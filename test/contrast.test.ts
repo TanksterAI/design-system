@@ -16,6 +16,8 @@ const built = JSON.parse(readFileSync(new URL("../packages/tokens/dist/tokens.js
 const strip = (vars: Record<string, string>) => Object.fromEntries(Object.entries(vars).map(([k, v]) => [k.replace(/^--/, ""), v]))
 const THEMES = { dark: strip(built.themes.dark), light: strip(built.themes.light) }
 
+const themeCss = readFileSync(new URL("../packages/css/src/theme.css", import.meta.url), "utf8")
+
 const TEXT = 4.5
 const UI = 3
 
@@ -214,6 +216,41 @@ describe.each(Object.entries(THEMES))("%s theme", (_, t) => {
       expect(value.startsWith("oklch("), `--${name} must be oklch(), got ${value}`).toBe(true)
       expect(toRgb(parseOklch(value)).inGamut, `--${name} ${value}`).toBe(true)
     }
+  })
+
+  // The glass scale (theme.css): text on each level over the brightest glow. The surface and popover
+  // levels share the glass fill; the modal level is the popover at --glass-modal-fill over whatever the
+  // scrim lets through (the background at 70% over anything on the page, as for a dialog). A recessed
+  // glass-inset row sits on each of them.
+  describe("the glass scale", () => {
+    const modalFill = Number(/--glass-modal-fill:\s*(\d+)%/.exec(themeCss)![1]) / 100
+    const modal = [...s.backdrops, ...s.dialog].map((b) => over(s.rgb("popover"), modalFill, b))
+    const modalInset = modal.map((m) => over(s.rgb("inset"), s.c("inset").alpha, m))
+    const levels: [string, Rgb[]][] = [
+      ["surface", s.glass],
+      ["popover", s.glass],
+      ["modal", modal],
+      ["glass-inset on surface and popover", s.inset],
+      ["glass-inset on modal", modalInset],
+    ]
+
+    test.each(["foreground", "muted-foreground", "brand-text", "signal", "success", "warning", "destructive"])(
+      "%s is readable on every level",
+      (role) => {
+        for (const [name, bgs] of levels) {
+          expect(worst(s.rgb(role), bgs), `${role} on ${name}`).toBeGreaterThanOrEqual(TEXT)
+        }
+      },
+    )
+
+    test("the fallbacks the levels turn to are readable too", () => {
+      // Reduced transparency, more contrast and no backdrop-filter all turn a level into --popover.
+      for (const role of ["foreground", "muted-foreground", "brand-text"]) {
+        expect(contrast(s.rgb(role), s.rgb("popover")), `${role} on the popover fallback`).toBeGreaterThanOrEqual(TEXT)
+      }
+      // More contrast swaps the edge to --input, which holds 3:1 on the fallback.
+      expect(contrast(s.rgb("input"), s.rgb("popover")), "the more-contrast edge").toBeGreaterThanOrEqual(UI)
+    })
   })
 })
 

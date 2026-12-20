@@ -139,3 +139,38 @@ describe("colours come only from the tokens", () => {
     expect(stripForcedColours("a{} @media (forced-colors: active) { b { c: Canvas; } } d{}")).toBe("a{}  d{}")
   })
 })
+
+// The glass scale (theme.css): every level keeps the same four fallbacks, so a level cannot be added
+// that stays translucent or blurred where transparency is unwanted or unsupported.
+describe("every glass level keeps its four fallbacks", () => {
+  const theme = stripCssComments(readFileSync(path.join(CSS, "theme.css"), "utf8"))
+  const body = (name: string) => {
+    const start = theme.indexOf(`@utility ${name} {`)
+    expect(start, `@utility ${name}`).toBeGreaterThanOrEqual(0)
+    let depth = 0
+    let end = theme.indexOf("{", start)
+    for (; end < theme.length; end++) {
+      if (theme[end] === "{") depth++
+      else if (theme[end] === "}" && --depth === 0) break
+    }
+    return theme.slice(start, end + 1)
+  }
+
+  test.each(["glass-surface", "glass", "glass-modal"])("%s", (level) => {
+    const rule = body(level)
+    expect(rule, "no backdrop-filter").toContain("@supports not ((backdrop-filter: blur(1px))")
+    expect(rule, "reduced transparency").toContain("@media (prefers-reduced-transparency: reduce)")
+    expect(rule, "more contrast").toContain("@media (prefers-contrast: more)")
+    expect(rule, "forced colours").toContain("@media (forced-colors: active)")
+    // Each fallback sits on the opaque popover, or on Canvas in forced colours; none keeps a blur.
+    const fallbacks = rule.slice(rule.indexOf("@supports"))
+    expect(fallbacks).not.toMatch(/^\s*(?:-webkit-)?backdrop-filter:\s*blur/m)
+    expect(fallbacks).toMatch(/background-color: var\(--popover\)/)
+    expect(fallbacks).toMatch(/background-color: Canvas/)
+    if (level !== "glass-surface") expect(fallbacks).toContain("backdrop-filter: none")
+  })
+
+  test("the surface level never blurs", () => {
+    expect(body("glass-surface")).not.toMatch(/^\s*(?:-webkit-)?backdrop-filter:/m)
+  })
+})

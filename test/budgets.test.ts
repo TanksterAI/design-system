@@ -97,3 +97,34 @@ test("every pseudo-element that transitions or animates is in the reduced-motion
     expect(reduced).toContain(name)
   }
 })
+
+// The glass scale (theme.css): blur is reserved for the levels that sit above the page, and nothing
+// blurs or saturates past the ceiling. Raise a ceiling only in a pull request that says why.
+const BLUR_CEILING_PX = 24
+const SATURATE_CEILING_PERCENT = 160
+
+test("backdrop blur and saturation stay under the glass ceiling, and only overlay levels blur", () => {
+  const vars = (name: string) => Number(new RegExp(`--${name}:\\s*([\\d.]+)(?:px|%)?`).exec(css)?.[1])
+  const blur = { popover: vars("glass-blur"), modal: vars("glass-blur-modal") }
+  const saturate = vars("glass-saturate") // written as a percentage (140%)
+  expect(blur.popover, "--glass-blur").toBeGreaterThan(0)
+  expect(blur.modal, "--glass-blur-modal").toBeGreaterThanOrEqual(blur.popover)
+  expect(blur.modal, "--glass-blur-modal").toBeLessThanOrEqual(BLUR_CEILING_PX)
+  expect(saturate, "--glass-saturate").toBeLessThanOrEqual(SATURATE_CEILING_PERCENT)
+
+  // Every backdrop-filter in the stylesheet: a literal blur is under the ceiling, and a variable is one of
+  // the two glass blurs. The surface level has none, and the rules that switch it off say none.
+  const filters = Array.from(css.matchAll(/(?<!-webkit-)backdrop-filter:([^;}]*)/g), (m) => m[1].trim())
+  expect(filters.length).toBeGreaterThan(0)
+  for (const value of filters) {
+    if (value === "none") continue
+    for (const [, arg] of value.matchAll(/blur\((var\(--[\w-]+\)|[\w.]+)\)/g)) {
+      const px = /^([\d.]+)px$/.exec(arg)
+      if (px) expect(Number(px[1]), value).toBeLessThanOrEqual(BLUR_CEILING_PX)
+      else expect(arg, value).toMatch(/^var\(--glass-blur(?:-modal)?\)$/)
+    }
+  }
+  const surface = /\.glass-surface\{[^}]*\}/g
+  for (const rule of css.match(surface) ?? []) expect(rule, rule).not.toMatch(/backdrop-filter:\s*blur/)
+  expect(css.match(surface), "glass-surface is in the stylesheet").not.toBeNull()
+})
