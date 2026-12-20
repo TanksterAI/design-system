@@ -233,6 +233,7 @@
     "auto-cols-[minmax(9rem,1fr)]",
     "auto-cols-fr",
     "auto-rows-min",
+    "backdrop-filter",
     "backdrop:backdrop-blur-[3px]",
     "backdrop:bg-[color-mix(in_oklab,var(--background),transparent_30%)]",
     "backdrop:bg-transparent",
