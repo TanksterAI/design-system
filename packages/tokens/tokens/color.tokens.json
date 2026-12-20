@@ -52,7 +52,7 @@
     "azure-520": {"$value": {"colorSpace": "oklch", "components": [0.52, 0.1, 240]}, "$description": "Light chart azure"},
     "azure-720": {"$value": {"colorSpace": "oklch", "components": [0.72, 0.1, 240]}, "$description": "Dark chart azure"},
     "red-420": {"$value": {"colorSpace": "oklch", "components": [0.42, 0.17, 25]}, "$description": "Solid danger on light, hovered"},
-    "red-480": {"$value": {"colorSpace": "oklch", "components": [0.48, 0.18, 25]}, "$description": "Danger on light"},
+    "red-480": {"$value": {"colorSpace": "oklch", "components": [0.47, 0.18, 25]}, "$description": "Danger on light"},
     "red-700": {"$value": {"colorSpace": "oklch", "components": [0.7, 0.13, 22]}, "$description": "Solid danger on dark, hovered"},
     "red-760": {"$value": {"colorSpace": "oklch", "components": [0.76, 0.13, 22]}, "$description": "Danger on dark"}
   }

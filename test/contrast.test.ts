@@ -39,7 +39,7 @@ function surfaces(t: Record<string, string>) {
   return { c, rgb, bg, backdrops, glass, inset, tint, mixed, dialog }
 }
 
-describe.each(Object.entries(THEMES))("%s theme", (themeName, t) => {
+describe.each(Object.entries(THEMES))("%s theme", (_themeName, t) => {
   const s = surfaces(t)
   const textSurfaces: [string, Rgb[]][] = [
     ["background", [s.bg]],
@@ -137,16 +137,6 @@ describe.each(Object.entries(THEMES))("%s theme", (themeName, t) => {
     ]
     for (const [fg, role, pct] of tints) {
       for (const [name, bases] of tintBases) {
-        // Known gap, recorded as an expectation rather than skipped: in the light theme the destructive
-        // button's 20% hover tint on the raised surface measures just under 4.5:1. Fixing it means moving
-        // an existing value (a major), so we assert it stays below 4.5 and this fails when it is fixed
-        // (then delete this branch and the gap goes away).
-        if (themeName === "light" && fg === "destructive" && role === "destructive" && pct === 20 && name === "surface-raised") {
-          const ratio = worst(s.rgb(fg), s.tint(role, pct, bases))
-          expect(ratio, "known gap: light destructive 20% tint on surface-raised").toBeLessThan(TEXT)
-          expect(ratio, "known gap must stay near 4.5").toBeGreaterThan(4)
-          continue
-        }
         expect(worst(s.rgb(fg), s.tint(role, pct, bases)), `${fg} text on ${role} at ${pct}% over ${name}`).toBeGreaterThanOrEqual(TEXT)
       }
     }
