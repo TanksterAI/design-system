@@ -12,9 +12,13 @@ import { SeriesMarker } from "./chart-marker"
 // renders on the server under a nonce-only CSP. The rules this pattern follows, in the order a reader meets them:
 //   1. Colour is never the only code. Each series also has its own line style and marker (or, for bars, solid
 //      against outlined), and is named at the end of its line, so nobody has to match a swatch in a legend.
-//   2. The colours are the data-visualisation roles (series-1 … series-6, in that order), each 3:1 against the
-//      surface it sits on; the series' own label text is 4.5:1. Gridlines use `gridline`, quieter than any series.
+//   2. The colours are the data-visualisation roles (series-1 … series-6, in that order). Each series, each ramp step
+//      and each diverging end is 3:1 against the surface it sits on; the series' own label text is 4.5:1. Gridlines use
+//      `gridline`, which has its own 1.5:1 floor and must be quieter than every series: it is not held to 3:1.
 //   3. A sentence says what the chart shows, and the table with every value is one tap away.
+//   4. Ids are per instance. A chart takes an `id` that must be unique on the page: its title and description are
+//      `{id}-title` and `{id}-desc`, and the svg names them with `aria-labelledby` and `aria-describedby`. Two charts on
+//      one page never share an id, and a copied recipe gives each chart its own.
 // Each series has its own marker and dash (see chart-encodings.ts); six is the limit: past that, group or filter, because the seventh colour cannot be told from the others.
 // Literal class names, so Tailwind builds them (see chart-marker.tsx).
 const STROKE = ["stroke-series-1", "stroke-series-2", "stroke-series-3"]
@@ -43,8 +47,8 @@ const x = (i: number) => LEFT + (i * (RIGHT - LEFT)) / (WEEKS.length - 1)
 const y = (v: number) => BOTTOM - (v / MAX) * (BOTTOM - TOP)
 const points = (values: number[]) => values.map((v, i) => `${x(i)},${y(v).toFixed(1)}`).join(" ")
 
-export const LineChart: Story = {
-  render: () => (
+function LineChartFigure({ id }: { id: string }) {
+  return (
     <Card className="w-[420px] max-w-full">
       <CardHeader>
         <CardTitle>
@@ -57,15 +61,16 @@ export const LineChart: Story = {
           <div className="glass-inset rounded-xl p-3">
             <svg
               role="img"
-              aria-labelledby="line-chart-title line-chart-desc"
+              aria-labelledby={`${id}-title`}
+              aria-describedby={`${id}-desc`}
               viewBox="0 0 320 190"
               className="block h-auto w-full"
               fill="none"
               strokeLinecap="round"
               strokeLinejoin="round"
             >
-              <title id="line-chart-title">Approvals each week, weeks 1 to 6</title>
-              <desc id="line-chart-desc">
+              <title id={`${id}-title`}>Approvals each week, weeks 1 to 6</title>
+              <desc id={`${id}-desc`}>
                 Approved rises from 12 to 24. Declined stays between 4 and 8. Expired stays at 3 or fewer. The table below has every value.
               </desc>
               {[0, 10, 20].map((tick) => (
@@ -136,7 +141,11 @@ export const LineChart: Story = {
         </Collapsible>
       </CardContent>
     </Card>
-  ),
+  )
+}
+
+export const LineChart: Story = {
+  render: () => <LineChartFigure id="chart-approvals-weeks" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     // The chart is named and described, every series is named in words, and the table is there.
@@ -158,8 +167,8 @@ const BAR_LEFT = 54
 const BAR_SCALE = 9 // viewBox units per approval
 const BAR_H = 14
 
-export const BarChart: Story = {
-  render: () => (
+function BarChartFigure({ id }: { id: string }) {
+  return (
     <Card className="w-[420px] max-w-full">
       <CardHeader>
         <CardTitle>
@@ -170,9 +179,9 @@ export const BarChart: Story = {
       <CardContent className="flex flex-col gap-3">
         <figure className="m-0 flex flex-col gap-3">
           <div className="glass-inset rounded-xl p-3">
-            <svg role="img" aria-labelledby="bar-chart-title bar-chart-desc" viewBox="0 0 320 150" className="block h-auto w-full" fill="none">
-              <title id="bar-chart-title">Approvals by channel, this week and last week</title>
-              <desc id="bar-chart-desc">
+            <svg role="img" aria-labelledby={`${id}-title`} aria-describedby={`${id}-desc`} viewBox="0 0 320 150" className="block h-auto w-full" fill="none">
+              <title id={`${id}-title`}>Approvals by channel, this week and last week</title>
+              <desc id={`${id}-desc`}>
                 Phone had the most, 14 this week and 11 last week. Email fell from 12 to 9. Slack rose from 5 to 6. The table below has every value.
               </desc>
               {[0, 5, 10, 15].map((tick) => (
@@ -238,7 +247,11 @@ export const BarChart: Story = {
         </Collapsible>
       </CardContent>
     </Card>
-  ),
+  )
+}
+
+export const BarChart: Story = {
+  render: () => <BarChartFigure id="chart-approvals-channel" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(canvas.getByRole("img", { name: /approvals by channel/i })).toBeInTheDocument()
