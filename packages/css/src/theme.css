@@ -201,6 +201,83 @@
   }
 }
 
+/*
+ * Density. `data-density="compact" | "comfortable"` on any element (the page's <html>, an app shell, one
+ * table) remaps the spacing and control heights of everything inside it. Without the attribute nothing
+ * here applies, so every existing page is byte-for-byte as it was; "default" states today's sizes
+ * explicitly, to switch a region back inside a compact or comfortable one. What it remaps:
+ *   Button (default and icon sizes), Input    --density-control-h, --density-control-px, --density-input-py
+ *   Table header and cells, caption           --density-head-h, --density-cell-py
+ *   list rows (SettingRow)                    --density-row-min, --density-row-py
+ *   Field                                     --density-field-gap
+ * Compact never goes under 2rem (32 px) for a control, well above the 24 px target floor, and it applies
+ * only where the primary pointer is fine: under (pointer: coarse) compact keeps the default sizes, so a
+ * touch screen is never made smaller. Comfortable is 2.75rem (44 px) for products that want that larger
+ * target everywhere. These rules are unlayered on purpose: they must beat the component utilities
+ * (h-10, py-2.5), which are in a layer, and a nested attribute beats its ancestor's through the cascade
+ * of the custom properties; an unknown value does nothing. Express variation with the attribute, never with inline styles.
+ */
+[data-density="default"],
+[data-density="compact"] {
+  --density-control-h: 2.5rem;
+  --density-control-px: 1rem;
+  --density-input-py: 0.5rem;
+  --density-head-h: 2.5rem;
+  --density-cell-py: 0.625rem;
+  --density-row-min: 2.75rem;
+  --density-row-py: 0.75rem;
+  --density-field-gap: 0.5rem;
+}
+[data-density="comfortable"] {
+  --density-control-h: 2.75rem;
+  --density-control-px: 1.25rem;
+  --density-head-h: 3rem;
+  --density-cell-py: 0.875rem;
+  --density-row-min: 3.25rem;
+  --density-row-py: 1rem;
+  --density-field-gap: 0.75rem;
+}
+@media not (pointer: coarse) {
+  [data-density="compact"] {
+    --density-control-h: 2rem;
+    --density-control-px: 0.75rem;
+    --density-input-py: 0.25rem;
+    --density-head-h: 2rem;
+    --density-cell-py: 0.375rem;
+    --density-row-min: 2.25rem;
+    --density-row-py: 0.5rem;
+    --density-field-gap: 0.25rem;
+  }
+}
+:is([data-density="default"], [data-density="compact"], [data-density="comfortable"]) {
+  & [data-slot="button"]:is([data-size="default"], [data-size="icon"]) {
+    height: var(--density-control-h);
+  }
+  & [data-slot="button"][data-size="default"] {
+    padding-inline: var(--density-control-px);
+  }
+  & [data-slot="button"][data-size="icon"] {
+    width: var(--density-control-h);
+  }
+  & [data-slot="input"] {
+    height: var(--density-control-h);
+    padding-block: var(--density-input-py, 0.5rem);
+  }
+  & [data-slot="table-head"] {
+    height: var(--density-head-h);
+  }
+  & :is([data-slot="table-cell"], [data-slot="table-caption"]) {
+    padding-block: var(--density-cell-py);
+  }
+  & [data-slot="setting-row"] {
+    min-height: var(--density-row-min);
+    padding-block: var(--density-row-py);
+  }
+  & [data-slot="field"] {
+    gap: var(--density-field-gap);
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
