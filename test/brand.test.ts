@@ -32,7 +32,7 @@ test("index.json lists every packaged file (SVG and PNG) with its use, and nothi
   for (const use of Object.values(index)) expect(use.length).toBeGreaterThan(0);
 });
 
-test("the kit has the master's parts and all sixteen products", () => {
+test("the kit has the master's parts and all fourteen products", () => {
   for (const f of [
     "mark",
     "tile",
