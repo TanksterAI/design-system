@@ -3,7 +3,16 @@
     "$type": "duration",
     "fast": { "$value": { "value": 150, "unit": "ms" }, "$description": "Hover and press feedback" },
     "base": { "$value": { "value": 250, "unit": "ms" }, "$description": "Most state changes" },
-    "slow": { "$value": { "value": 450, "unit": "ms" }, "$description": "Entrances" }
+    "slow": { "$value": { "value": 450, "unit": "ms" }, "$description": "Entrances" },
+    "feedback": { "$value": "{duration.fast}", "$description": "Role: feedback the pointer or keyboard just caused (hover, press, focus). Band 100 to 150 ms." },
+    "state": { "$value": "{duration.base}", "$description": "Role: one control or row changing state (checked, selected, expanded). Band 150 to 300 ms." },
+    "overlay": { "$value": "{duration.slow}", "$description": "Role: an overlay or a layout change (dialog, panel, page frame). Band 300 to 500 ms." },
+    "hero": { "$value": { "value": 700, "unit": "ms" }, "$description": "Role: the one hero moment on a screen (a line drawn in, the spark). Band 500 to 800 ms; use once per screen." }
+  },
+  "motion": {
+    "exit-factor": { "$type": "number", "$value": 0.6, "$description": "Exits take this share of the matching entrance: multiply a role's duration by it (calc(var(--duration-overlay) * var(--motion-exit-factor)))." },
+    "stagger-step": { "$type": "duration", "$value": { "value": 40, "unit": "ms" }, "$description": "The delay between one item and the next in a staggered entrance." },
+    "stagger-ceiling": { "$type": "duration", "$value": { "value": 320, "unit": "ms" }, "$description": "The longest total delay a staggered entrance may add: later items share it, so a long list never waits to appear." }
   },
   "easing": {
     "out": {
@@ -15,6 +24,15 @@
       "$type": "cubicBezier",
       "$value": [0.3, 0.7, 0.4, 1],
       "$description": "Movement from one place to another"
+    },
+    "feedback": { "$type": "cubicBezier", "$value": "{easing.out}", "$description": "Role: feedback. Settles quickly." },
+    "state": { "$type": "cubicBezier", "$value": "{easing.out}", "$description": "Role: state change." },
+    "overlay": { "$type": "cubicBezier", "$value": "{easing.standard}", "$description": "Role: overlay and layout change." },
+    "hero": { "$type": "cubicBezier", "$value": "{easing.spring}", "$description": "Role: the one hero moment. The linear() spring in CSS." },
+    "exit": {
+      "$type": "cubicBezier",
+      "$value": [0.5, 0, 0.8, 0.5],
+      "$description": "Anything leaving: starts gently and speeds away, so it gets out of the way."
     },
     "spring": {
       "$type": "cubicBezier",
