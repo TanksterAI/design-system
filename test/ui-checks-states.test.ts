@@ -98,6 +98,37 @@ describe.skipIf(!available)("checkInteractionStates in Chromium", { timeout: 30_
     expect(await run("button{opacity:.5}", "<button aria-disabled=true>Go</button><button disabled>Gone</button>")).toEqual([])
   })
 
+  test("the resting mouse never sits on a control: a control in the top-left corner still reads as unhovered", async () => {
+    const out = await run("button{margin:0;position:fixed;left:0;top:0;width:60px;height:30px;background:#ddd}button:hover{background:#bbb}button:active{background:#888}", "<button>Go</button>")
+    expect(out).toEqual([])
+    // Without hover CSS it still fails, so the corner did not hide a missing change.
+    expect(await run("button{margin:0;position:fixed;left:0;top:0;width:60px;height:30px;background:#ddd}", "<button>Go</button>")).toHaveLength(2)
+  })
+
+  test("a smooth-scrolling page is measured where it settles", async () => {
+    const out = await run("html{scroll-behavior:smooth}.gap{height:3000px}" + GOOD, "<div class=gap></div><button>Go</button>")
+    expect(out).toEqual([])
+  })
+
+  test("the focus trap probe leaves no focus behind to bleed into the next control", async () => {
+    // The first control shows its hover change only while nothing in the group has focus; a leftover
+    // :focus-within from the disabled control's probe would hide a missing hover change on the second.
+    const css = "button[aria-disabled=true]{opacity:.5}.g:focus-within button.b{background:#999}button.b{background:#ddd}button.b:active{background:#555}"
+    const out = await run(css, "<div class=g><button aria-disabled=true>Off</button><button class=b>On</button></div>")
+    expect(out).toEqual([expect.stringMatching(/"On": no visible change on hover/)])
+    const after = await (async () => {
+      const p = await browser.newPage()
+      try {
+        await p.setContent(doc("button[aria-disabled=true]{opacity:.5}", "<button aria-disabled=true>Off</button>"))
+        await checkInteractionStates(p as never)
+        return await p.evaluate(() => document.activeElement === document.body)
+      } finally {
+        await p.close()
+      }
+    })()
+    expect(after).toBe(true)
+  })
+
   test("maxControls ends the walk and says so; it must be a positive integer", async () => {
     const body = Array.from({ length: 4 }, (_, i) => `<button>${i}</button>`).join("")
     const out = await run(GOOD, body, { maxControls: 2 })

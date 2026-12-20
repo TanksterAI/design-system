@@ -610,7 +610,7 @@ export async function checkInteractionStates(page, options = {}) {
   try {
     for (let i = 0; i < total.count; i++) {
       const info = await page.evaluate(
-        (/** @type {{ i: number, exempt: string }} */ { i, exempt }) => {
+        async (/** @type {{ i: number, exempt: string }} */ { i, exempt }) => {
           const el = /** @type {HTMLElement | null} */ (document.querySelector(`[data-ui-checks-state="${i}"]`))
           if (!el) return null
           const name = (() => {
@@ -627,13 +627,30 @@ export async function checkInteractionStates(page, options = {}) {
             return { name, disabled: true, cursor: s.cursor, opacity: s.opacity, pointerEvents: s.pointerEvents, native: el.matches(":disabled") }
           }
           if (el.closest("details:not([open])") && !el.matches("summary")) return { name, hidden: true }
-          el.scrollIntoView({ block: "center", inline: "center" })
+          // Instant, so a smooth-scrolling page is already where it will stay; then wait for layout to settle.
+          el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" })
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(undefined))))
           const r = el.getBoundingClientRect()
           const x = Math.round(r.left + r.width / 2)
           const y = Math.round(r.top + r.height / 2)
           const hit = document.elementFromPoint(x, y)
           const covered = !hit || !(hit === el || el.contains(hit) || hit.contains(el))
-          return { name, x, y, covered, coveredBy: covered ? hit?.tagName.toLowerCase() : null, exempt: el.matches(exempt) }
+          // A resting point for the mouse that is off the control, its parent and its slot, and off every control.
+          const near = [el, el.parentElement, el.closest("[data-slot]")]
+          const INTERACTIVE = 'a[href], button, input, select, textarea, summary, label, [role], [tabindex]'
+          let rest = { x: 0, y: 0 }
+          search: for (const fy of [0.02, 0.5, 0.98, 0.25, 0.75]) {
+            for (const fx of [0.02, 0.5, 0.98, 0.25, 0.75]) {
+              const px = Math.round((innerWidth - 1) * fx)
+              const py = Math.round((innerHeight - 1) * fy)
+              const at = document.elementFromPoint(px, py)
+              if (at && !at.closest(INTERACTIVE) && !near.some((n) => n?.contains(at))) {
+                rest = { x: px, y: py }
+                break search
+              }
+            }
+          }
+          return { name, x, y, rest, covered, coveredBy: covered ? hit?.tagName.toLowerCase() : null, exempt: el.matches(exempt) }
         },
         { i, exempt },
       )
@@ -653,6 +670,11 @@ export async function checkInteractionStates(page, options = {}) {
           await page.keyboard.press("Tab")
           const stuck = await page.evaluate((/** @type {number} */ i) => document.activeElement === document.querySelector(`[data-ui-checks-state="${i}"]`), i)
           await page.keyboard.press("Shift+Tab")
+          // Put focus back on the control, so what follows starts from a known state, then clear it.
+          await page.evaluate((/** @type {number} */ i) => {
+            const el = /** @type {HTMLElement | null} */ (document.querySelector(`[data-ui-checks-state="${i}"]`))
+            if (el && document.activeElement !== el) el.focus()
+          }, i)
           if (stuck) out.push(`${info.name}: focus is trapped on a disabled control (Tab does not leave it)`)
         }
         await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement)?.blur())
@@ -663,14 +685,19 @@ export async function checkInteractionStates(page, options = {}) {
         out.push(`${info.name}: could not be hovered, covered by ${info.coveredBy ?? "nothing"} at its centre`)
         continue
       }
-      await page.mouse.move(0, 0)
+      // Start from a clean state: no focus anywhere, the mouse resting off every control.
+      await page.evaluate(() => {
+        const active = /** @type {HTMLElement | null} */ (document.activeElement)
+        active?.blur()
+      })
+      await page.mouse.move(info.rest.x, info.rest.y)
       const rest = await snapshot(i)
       await page.mouse.move(info.x, info.y)
       const hovered = await snapshot(i)
       await page.mouse.down()
       const pressed = await snapshot(i)
       await page.mouse.up()
-      await page.mouse.move(0, 0)
+      await page.mouse.move(info.rest.x, info.rest.y)
       if (!rest || !hovered || !pressed) continue
       if (!(await differs(rest, hovered))) out.push(`${info.name}: no visible change on hover`)
       if (!(await differs(hovered, pressed))) out.push(`${info.name}: no visible change on press`)
