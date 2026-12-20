@@ -506,16 +506,18 @@ export async function checkFocusIndicators(page, options = {}) {
 }
 
 /**
- * Controls whose hover and press need no visible change of their own, because the browser already shows
- * the interaction another way (a text cursor and the focus ring): text-entry fields, `select`, hidden
- * inputs, and anything a product marks with `data-hover-exempt`. A product may add selectors through the
- * `hoverExempt` option; the list is never shortened. Everything else that is interactive must change.
+ * Controls whose hover and press need no visible change of their own. Text-entry fields and textarea show
+ * the I-beam cursor and their focus ring as their interaction, so they are exempt. Range and colour inputs
+ * change their value on press, which is not a look, so they are exempt. Hidden inputs are not controls.
+ * Anything a product marks with `data-hover-exempt` is exempt too. A product may add selectors through the
+ * `hoverExempt` option; the list is never shortened. Everything else that is interactive must change, a
+ * native select included.
  */
 export const HOVER_EXEMPT = [
   'input:not([type]), input[type="text"], input[type="email"], input[type="password"], input[type="search"], input[type="tel"], input[type="url"], input[type="number"], input[type="date"], input[type="datetime-local"], input[type="month"], input[type="time"], input[type="week"]',
   'input[type="hidden"]',
   "textarea",
-  "select",
+  'input[type="range"], input[type="color"]',
   "[data-hover-exempt]",
 ]
 
@@ -529,7 +531,7 @@ export const HOVER_EXEMPT = [
  * (a faded look, `cursor: not-allowed` or `pointer-events: none`), must not show the pointer cursor, and
  * must not trap focus: a native disabled control is never focusable, and an `aria-disabled` one that can
  * be focused must let Tab move on. Controls in `HOVER_EXEMPT` (and `hoverExempt`) skip hover and press.
- * Clicks are cancelled while it runs, so nothing is submitted or followed; it does use a real mouse, so
+ * Clicks, submits and pointer and mouse down, up and double-click events are cancelled while it runs, so nothing is submitted, followed or toggled by a handler; it does use a real mouse, so
  * `:hover` and `:active` apply, and a control covered by another element at its centre is reported.
  * Stops at `maxControls` (default 200, a positive integer) and says so.
  * @param {UiPage} page
@@ -553,9 +555,9 @@ export async function checkInteractionStates(page, options = {}) {
       seen.slice(0, maxControls).forEach((el, i) => el.setAttribute("data-ui-checks-state", String(i)))
       // Cancel every click while the check presses things.
       const stop = (/** @type {Event} */ e) => { e.preventDefault(); e.stopImmediatePropagation() }
-      /** @type {any} */ (window).__uiChecksStop = stop
-      window.addEventListener("click", stop, true)
-      window.addEventListener("submit", stop, true)
+      const EVENTS = ["click", "submit", "pointerdown", "pointerup", "mousedown", "mouseup", "auxclick", "dblclick"];
+      /** @type {any} */ (window).__uiChecksStop = stop;
+      for (const name of EVENTS) window.addEventListener(name, stop, true)
       return { count: Math.min(seen.length, maxControls), more: seen.length > maxControls }
     },
     { maxControls },
@@ -565,7 +567,8 @@ export async function checkInteractionStates(page, options = {}) {
       const el = document.querySelector(`[data-ui-checks-state="${i}"]`)
       if (!el) return null
       document.getAnimations().forEach((a) => { try { a.finish() } catch { /* endless */ } })
-      const nodes = [...new Set([el, el.parentElement, el.nextElementSibling, el.closest("[data-slot]")].filter((n) => n))].map((n) => /** @type {Element} */ (n))
+      // The control, its descendants (a hover on an icon inside it is a change to the control), its parent, next sibling and slot.
+      const nodes = [...new Set([el, ...el.querySelectorAll("*"), el.parentElement, el.nextElementSibling, el.closest("[data-slot]")].filter((n) => n))].map((n) => /** @type {Element} */ (n))
       return nodes.map((node) => {
         const s = getComputedStyle(node)
         return {
@@ -581,7 +584,8 @@ export async function checkInteractionStates(page, options = {}) {
         const canvas = document.createElement("canvas")
         canvas.width = canvas.height = 1
         const ctx = canvas.getContext("2d", { willReadFrequently: true })
-        const rgba = (/** @type {string} */ c) => {
+        /** @type {(c: string) => number[] | null} */
+        const rgba = (c) => {
           if (!ctx) return null
           ctx.fillStyle = "#123456"
           ctx.fillStyle = c
@@ -591,19 +595,24 @@ export async function checkInteractionStates(page, options = {}) {
           const d = ctx.getImageData(0, 0, 1, 1).data
           return [d[0], d[1], d[2], d[3]]
         }
+        // Fails closed: a colour the canvas cannot read is "unverifiable", never a pass and never a change.
+        let unverifiable = false
         for (let n = 0; n < a.length; n++) {
-          if (a[n].other !== b[n].other) return true
+          if (a[n].other !== b[n].other) return "changed"
           for (let k = 0; k < a[n].colours.length; k++) {
             const x = a[n].colours[k]
             const y = b[n].colours[k]
             if (x === y) continue
             const px = rgba(x)
             const py = rgba(y)
-            if (!px || !py) return true
-            if (Math.max(Math.abs(px[0] - py[0]), Math.abs(px[1] - py[1]), Math.abs(px[2] - py[2]), Math.abs(px[3] - py[3])) >= 8) return true
+            if (!px || !py) {
+              unverifiable = true
+              continue
+            }
+            if (Math.max(Math.abs(px[0] - py[0]), Math.abs(px[1] - py[1]), Math.abs(px[2] - py[2]), Math.abs(px[3] - py[3])) >= 8) return "changed"
           }
         }
-        return false
+        return unverifiable ? "unverifiable" : "same"
       },
       { a, b },
     )
@@ -624,7 +633,10 @@ export async function checkInteractionStates(page, options = {}) {
           const disabled = el.matches(":disabled") || el.getAttribute("aria-disabled") === "true"
           if (disabled) {
             const s = getComputedStyle(el)
-            return { name, disabled: true, cursor: s.cursor, opacity: s.opacity, pointerEvents: s.pointerEvents, native: el.matches(":disabled") }
+            // Opacity does not inherit, so a faded ancestor (a disabled fieldset) fades the control too: multiply up the tree.
+            let effective = 1
+            for (let n = /** @type {Element | null} */ (el); n; n = n.parentElement) effective *= parseFloat(getComputedStyle(n).opacity)
+            return { name, disabled: true, cursor: s.cursor, opacity: effective, pointerEvents: s.pointerEvents, native: el.matches(":disabled") }
           }
           if (el.closest("details:not([open])") && !el.matches("summary")) return { name, hidden: true }
           // Instant, so a smooth-scrolling page is already where it will stay; then wait for layout to settle.
@@ -705,15 +717,19 @@ export async function checkInteractionStates(page, options = {}) {
       await page.mouse.up()
       await page.mouse.move(info.rest.x, info.rest.y)
       if (!rest || !hovered || !pressed) continue
-      if (!(await differs(rest, hovered))) out.push(`${info.name}: no visible change on hover`)
-      if (!(await differs(hovered, pressed))) out.push(`${info.name}: no visible change on press`)
+      const hover = await differs(rest, hovered)
+      const press = await differs(hovered, pressed)
+      if (hover === "unverifiable" || press === "unverifiable") out.push(`${info.name}: a colour could not be read, so its hover or press change is unverifiable`)
+      else {
+        if (hover === "same") out.push(`${info.name}: no visible change on hover`)
+        if (press === "same") out.push(`${info.name}: no visible change on press`)
+      }
     }
   } finally {
     await page.evaluate(() => {
       const w = /** @type {any} */ (window)
       if (w.__uiChecksStop) {
-        window.removeEventListener("click", w.__uiChecksStop, true)
-        window.removeEventListener("submit", w.__uiChecksStop, true)
+        for (const name of ["click", "submit", "pointerdown", "pointerup", "mousedown", "mouseup", "auxclick", "dblclick"]) window.removeEventListener(name, w.__uiChecksStop, true)
         delete w.__uiChecksStop
       }
       document.querySelectorAll("[data-ui-checks-state]").forEach((n) => n.removeAttribute("data-ui-checks-state"))

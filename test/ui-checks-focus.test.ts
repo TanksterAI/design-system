@@ -10,6 +10,8 @@ const { checkFocusIndicators } = await import("../packages/css/dist/ui-checks.mj
 
 const executablePath = process.env.CHROMIUM_PATH
 const available = executablePath ? existsSync(executablePath) : existsSync(chromium.executablePath())
+// CI has no Chromium in the unit job: a missing browser there is a failure, never a silent skip.
+if (!available && process.env.CI) throw new Error("ui-checks-focus: Chromium is missing and CI is set; install it (npx playwright install chromium) or set CHROMIUM_PATH")
 
 const page = (css: string, body: string) => `<!doctype html><style>body{background:#fff;margin:20px}button,input,a{margin:12px;display:block;font:16px sans-serif}${css}</style>${body}`
 

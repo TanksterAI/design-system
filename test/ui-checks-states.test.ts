@@ -10,6 +10,8 @@ const { checkInteractionStates, HOVER_EXEMPT } = await import("../packages/css/d
 
 const executablePath = process.env.CHROMIUM_PATH
 const available = executablePath ? existsSync(executablePath) : existsSync(chromium.executablePath())
+// CI has no Chromium in the unit job: a missing browser there is a failure, never a silent skip.
+if (!available && process.env.CI) throw new Error("ui-checks-states: Chromium is missing and CI is set; install it (npx playwright install chromium) or set CHROMIUM_PATH")
 
 const doc = (css: string, body: string) => `<!doctype html><style>body{background:#fff;margin:20px}button,input,a,select,textarea{margin:12px;display:block;font:16px sans-serif}${css}</style>${body}`
 const GOOD = "button{background:#ddd}button:hover{background:#bbb}button:active{background:#888}"
@@ -60,7 +62,9 @@ describe.skipIf(!available)("checkInteractionStates in Chromium", { timeout: 30_
 
   test("text-entry fields and data-hover-exempt controls are exempt; a product can add selectors", async () => {
     expect(HOVER_EXEMPT).toContain("textarea")
-    expect(await run("", "<input type=text><textarea></textarea><select><option>a</option></select><button data-hover-exempt>Go</button>")).toEqual([])
+    expect(await run("", "<input type=text><textarea></textarea><input type=range><input type=color><button data-hover-exempt>Go</button>")).toEqual([])
+    // A native select is not exempt: its look must change like any other control.
+    expect(await run("", "<select><option>a</option></select>")).toEqual([expect.stringMatching(/select "a": no visible change on hover/), expect.stringMatching(/no visible change on press/)])
     expect(await run("", "<button class=quiet>Go</button>")).toHaveLength(2)
     expect(await run("", "<button class=quiet>Go</button>", { hoverExempt: [".quiet"] })).toEqual([])
   })
@@ -117,11 +121,11 @@ describe.skipIf(!available)("checkInteractionStates in Chromium", { timeout: 30_
   })
 
   test("the focus trap probe leaves no focus behind to bleed into the next control", async () => {
-    // The first control shows its hover change only while nothing in the group has focus; a leftover
-    // :focus-within from the disabled control's probe would hide a missing hover change on the second.
-    const css = "button[aria-disabled=true]{opacity:.5}.g:focus-within button.b{background:#999}button.b{background:#ddd}button.b:active{background:#555}"
+    // The second control has a real hover and press change. If the disabled control's probe left focus
+    // inside the group, :focus-within would win over both, so the changes would vanish and the check would fail.
+    const css = "button[aria-disabled=true]{opacity:.5}.g:focus-within button.b{background:#999}button.b{background:#ddd}button.b:hover{background:#bbb}button.b:active{background:#555}"
     const out = await run(css, "<div class=g><button aria-disabled=true>Off</button><button class=b>On</button></div>")
-    expect(out).toEqual([expect.stringMatching(/"On": no visible change on hover/)])
+    expect(out).toEqual([])
     const after = await (async () => {
       const p = await browser.newPage()
       try {
@@ -133,6 +137,29 @@ describe.skipIf(!available)("checkInteractionStates in Chromium", { timeout: 30_
       }
     })()
     expect(after).toBe(true)
+  })
+
+  test("OKLCH colours are read, and a change within them counts", async () => {
+    expect(await run("button{background:oklch(0.9 0 0)}button:hover{background:oklch(0.8 0 0)}button:active{background:oklch(0.6 0 0)}", "<button>Go</button>")).toEqual([])
+    expect(await run("button{background:oklch(0.9 0 0)}button:hover{background:oklch(0.9001 0 0)}button:active{background:oklch(0.9002 0 0)}", "<button>Go</button>")).toEqual([expect.stringMatching(/no visible change on hover/), expect.stringMatching(/no visible change on press/)])
+  })
+
+  test("pointer and mouse handlers do not run while it presses, so nothing is activated", async () => {
+    let title = "?"
+    const out = await run(GOOD, `<button onpointerdown="document.title+='p'" onmousedown="document.title+='m'" onmouseup="document.title+='u'" onpointerup="document.title+='q'">Go</button>`, undefined, async (p) => {
+      title = await p.evaluate(() => document.title)
+    })
+    expect(out).toEqual([])
+    expect(title).toBe("")
+  })
+
+  test("a hover on an icon inside the control counts as a change to the control", async () => {
+    expect(await run("button .i{color:#000}button:hover .i{color:#f00}button:active .i{color:#00f}", "<button><span class=i>*</span>Go</button>")).toEqual([])
+  })
+
+  test("a control faded by a disabled fieldset is marked inactive", async () => {
+    expect(await run("fieldset:disabled{opacity:.5}", "<fieldset disabled><button>Go</button></fieldset>")).toEqual([])
+    expect(await run("", "<fieldset disabled><button>Go</button></fieldset>")).toEqual([expect.stringMatching(/not marked inactive/)])
   })
 
   test("maxControls ends the walk and says so; it must be a positive integer", async () => {

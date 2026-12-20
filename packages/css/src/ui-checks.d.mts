@@ -46,7 +46,7 @@ export declare function checkAccessibility(page: UiPage, options?: { tags?: read
 /** The Tab stops on the page that show no focus indicator, or one painted below 85% opacity (too faint for 3:1), compared before and after focus. Presses Tab as a keyboard user does; maxStops (default 60) must be a positive integer, and hitting it is reported. */
 export declare function checkFocusIndicators(page: UiPage, options?: { maxStops?: number }): Promise<string[]>
 
-/** Selectors for controls that need no visible hover or press change of their own: text-entry fields, select, hidden inputs and `[data-hover-exempt]`. */
+/** Selectors for controls that need no visible hover or press change of their own: text-entry fields and textarea (their I-beam and focus ring are the interaction), range and colour inputs (pressing changes their value) and `[data-hover-exempt]`. */
 export declare const HOVER_EXEMPT: readonly string[]
 export interface InteractionStateOptions {
   /** More selectors to exempt from the hover and press checks, added to HOVER_EXEMPT. */
@@ -54,7 +54,7 @@ export interface InteractionStateOptions {
   /** The most controls to check (default 200); a positive integer. Hitting it is reported. */
   maxControls?: number
 }
-/** Hovers and presses each interactive control with a real mouse and reports those whose look does not change; checks disabled controls (disabled or aria-disabled) are marked inactive, do not show the pointer and do not trap focus. Clicks are cancelled while it runs. */
+/** Hovers and presses each interactive control with a real mouse and reports those whose look does not change; checks disabled controls (disabled or aria-disabled) are marked inactive, do not show the pointer and do not trap focus. Clicks, submits and pointer and mouse events are cancelled while it runs. */
 export declare function checkInteractionStates(page: UiPage, options?: InteractionStateOptions): Promise<string[]>
 
 export interface UiChecksConfig {
