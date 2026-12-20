@@ -72,4 +72,38 @@ describe.skipIf(!available)("checkFocusIndicators in Chromium", () => {
     expect(out).toEqual([expect.stringMatching(/stopped after 3 Tab stops/)])
     await expect(run("", body, { maxStops: 0 })).rejects.toThrow(/positive integer/)
   })
+
+  test("exactly maxStops stops is not reported as truncated", async () => {
+    const body = Array.from({ length: 3 }, () => "<button>x</button>").join("")
+    expect(await run("button{outline:none}button:focus-visible{outline:2px solid rgb(0 100 255)}", body, { maxStops: 3 })).toEqual([])
+  })
+
+  test("a faded ancestor or element fades the indicator", async () => {
+    expect(await run("button{outline:none;opacity:.4}button:focus-visible{outline:3px solid rgb(0 100 255)}", "<button>Go</button>")).toEqual([expect.stringMatching(/painted at 40% opacity/)])
+    expect(await run("div{opacity:.4}button{outline:none}button:focus-visible{outline:3px solid rgb(0 100 255)}", "<div><button>Go</button></div>")).toEqual([expect.stringMatching(/painted at 40% opacity/)])
+  })
+
+  test("stops before an autofocused control are walked too", async () => {
+    const out = await run("button{outline:none}button.ok:focus-visible{outline:3px solid rgb(0 100 255)}", '<button id=first>A</button><button class=ok autofocus>B</button>')
+    expect(out).toEqual([expect.stringMatching(/no visible focus indicator on button#first/)])
+  })
+
+  test("a colour that serialises like a sentinel is still measured", async () => {
+    expect(await run("button{outline:none}button:focus-visible{outline:3px solid #123456}", "<button>Go</button>")).toEqual([])
+    expect(await run("button{outline:none}button:focus-visible{outline:3px solid #654321}", "<button>Go</button>")).toEqual([])
+  })
+
+  test("a repeat that is not the first stop is reported, not silently ended", async () => {
+    p = await browser.newPage()
+    try {
+      await p.setContent(page("button{outline:none}button:focus-visible{outline:2px solid rgb(0 100 255)}", "<button id=a>1</button><button id=b>2</button><button id=c>3</button><script>c.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();b.focus()}})</script>"))
+      expect(await checkFocusIndicators(p as never)).toEqual([expect.stringMatching(/Tab went back to button#b/)])
+    } finally {
+      await p.close()
+    }
+  })
+
+  test("a page without a keyboard is refused with a clear error", async () => {
+    await expect(checkFocusIndicators({ evaluate: async () => undefined } as never)).rejects.toThrow(/needs a page with a keyboard/)
+  })
 })

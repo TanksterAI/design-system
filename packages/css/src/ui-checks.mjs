@@ -8,7 +8,8 @@
 // `@axe-core/playwright` installed in the product.
 //
 // The Playwright types below are structural, so this file needs no dependency, not even for types.
-/** @typedef {{ keyboard: { press: (key: string) => Promise<void> }, evaluate: (fn: any, arg?: any) => Promise<any>, goto: (url: string) => Promise<unknown>, viewportSize: () => { width: number, height: number } | null, setViewportSize: (size: { width: number, height: number }) => Promise<void> }} UiPage */
+/** @typedef {{ keyboard?: { press: (key: string) => Promise<void> }, evaluate: (fn: any, arg?: any) => Promise<any>, goto: (url: string) => Promise<unknown>, viewportSize: () => { width: number, height: number } | null, setViewportSize: (size: { width: number, height: number }) => Promise<void> }} UiPage */
+/** A page with a keyboard: only checkFocusIndicators needs one. @typedef {UiPage & { keyboard: { press: (key: string) => Promise<void> } }} UiKeyboardPage */
 /** @typedef {{ (name: string, body: (fixtures: { page: UiPage }) => Promise<void>): void, describe: (name: string, body: () => void) => void, use: (options: { viewport: { width: number, height: number } }) => void }} UiTest */
 /** @typedef {(actual: unknown) => { toEqual: (expected: unknown) => void }} UiExpect */
 
@@ -399,18 +400,27 @@ export async function checkAccessibility(page, options = {}) {
  * stop once, so focus and blur handlers run. Stops are told apart by their position in the document;
  * the walk ends when Tab leaves the page or comes back to a stop it has seen, and says so when it stops
  * at `maxStops` (default 60, a positive integer) with stops left unchecked.
- * @param {UiPage} page
+ * @param {UiKeyboardPage} page
  * @param {{ maxStops?: number }} [options]
  * @returns {Promise<string[]>}
  */
 export async function checkFocusIndicators(page, options = {}) {
   const maxStops = options.maxStops ?? 60
   if (!Number.isInteger(maxStops) || maxStops < 1) throw new RangeError(`checkFocusIndicators: maxStops must be a positive integer, got ${maxStops}`)
+  if (!page.keyboard) throw new TypeError("checkFocusIndicators needs a page with a keyboard (Playwright's page)")
   const out = []
-  await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement)?.blur())
+  // Start before the first stop even when the page autofocused something: blur it and move the
+  // sequential-focus starting point to the top of the document.
+  await page.evaluate(() => {
+    /** @type {HTMLElement} */ (document.activeElement)?.blur()
+    const selection = getSelection()
+    selection?.removeAllRanges()
+    selection?.collapse(document.body, 0)
+  })
   const seen = new Set()
+  let first = ""
   let ended = false
-  for (let i = 0; i < maxStops; i++) {
+  for (let i = 0; i <= maxStops; i++) {
     await page.keyboard.press("Tab")
     const verdict = await page.evaluate(() => {
       const el = /** @type {HTMLElement | null} */ (document.activeElement)
@@ -419,16 +429,25 @@ export async function checkFocusIndicators(page, options = {}) {
       const canvas = document.createElement("canvas")
       canvas.width = canvas.height = 1
       const ctx = canvas.getContext("2d", { willReadFrequently: true })
-      const MARK = "#123456"
-      /** The colour's alpha, or null when the browser cannot parse it. */
+      /** The colour's alpha, or null when the browser rejects it (two different sentinels both survive). */
       const alpha = (/** @type {string} */ colour) => {
         if (!ctx) return null
-        ctx.fillStyle = MARK
+        ctx.fillStyle = "#123456"
         ctx.fillStyle = colour
-        if (ctx.fillStyle === MARK && colour.replace(/\s/g, "").toLowerCase() !== MARK) return null
+        const a = ctx.fillStyle
+        ctx.fillStyle = "#654321"
+        ctx.fillStyle = colour
+        if (a === "#123456" && ctx.fillStyle === "#654321") return null
+        ctx.fillStyle = colour
         ctx.clearRect(0, 0, 1, 1)
         ctx.fillRect(0, 0, 1, 1)
         return ctx.getImageData(0, 0, 1, 1).data[3] / 255
+      }
+      /** Opacity the node paints with: its own times every ancestor's. */
+      const opacityOf = (/** @type {Element} */ node) => {
+        let o = 1
+        for (let n = /** @type {Element | null} */ (node); n; n = n.parentElement) o *= parseFloat(getComputedStyle(n).opacity)
+        return o
       }
       /** @param {Element} node */
       const read = (node) => {
@@ -468,33 +487,41 @@ export async function checkFocusIndicators(page, options = {}) {
       settle()
       let strength = 0
       let unparsed = false
-      nodes.forEach((_, k) => {
+      nodes.forEach((node, k) => {
+        const o = opacityOf(node)
         const before = new Set(unfocused[k].layers.map((l) => l.sig))
         for (const layer of focused[k].layers) {
           if (before.has(layer.sig)) continue
           const a = alpha(layer.colour)
           if (a === null) unparsed = true
-          else strength = Math.max(strength, a)
+          else strength = Math.max(strength, a * o)
         }
         focused[k].sides.forEach((side, j) => {
           if (!side.drawn || side.colour === unfocused[k].sides[j].colour) return
           const a = alpha(side.colour)
           if (a === null) unparsed = true
-          else strength = Math.max(strength, a)
+          else strength = Math.max(strength, a * o)
         })
       })
       const slot = el.closest("[data-slot]")?.getAttribute("data-slot") ?? ""
       const name = `${el.tagName.toLowerCase()}${slot ? `[data-slot=${slot}]` : ""}${el.id ? `#${el.id}` : ""}`
       return { done: false, strength, unparsed, name, key: path(el) }
     })
+    // Right after the reset the first Tab can land on the browser's own UI rather than the page.
+    if (verdict.done && i === 0) continue
     if (verdict.done) {
       ended = true
       break
     }
     if (seen.has(verdict.key)) {
       ended = true
+      // Coming back to the first stop is the page's Tab order wrapping. Any other repeat is a focus trap
+      // or a DOM that changed under us (stops are told apart by position, not identity): say so.
+      if (verdict.key !== first) out.push(`Tab went back to ${verdict.name} before leaving the page (a focus trap, or the page changed while it was walked): later stops were not checked`)
       break
     }
+    if (i === maxStops) break
+    if (!first) first = verdict.key
     seen.add(verdict.key)
     if (verdict.strength >= 0.85) continue
     if (verdict.unparsed) out.push(`focus indicator on ${verdict.name} has a colour the check cannot parse (unparsed)`)
@@ -531,7 +558,7 @@ export function defineUiChecks(test, expect, config) {
         if (config.focus) {
           test(`${route} shows a focus indicator at every Tab stop`, async ({ page }) => {
             await page.goto(route)
-            expect(await checkFocusIndicators(page, typeof config.focus === "object" ? config.focus : {})).toEqual([])
+            expect(await checkFocusIndicators(/** @type {UiKeyboardPage} */ (page), typeof config.focus === "object" ? config.focus : {})).toEqual([])
           })
         }
         if (config.axe !== false) {

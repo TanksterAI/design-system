@@ -1,11 +1,13 @@
 // Structural stand-ins for Playwright's page, test and expect, so this needs no dependency for types.
 export interface UiPage {
-  keyboard: { press(key: string): Promise<void> }
+  keyboard?: { press(key: string): Promise<void> }
   evaluate(fn: any, arg?: any): Promise<any>
   goto(url: string): Promise<unknown>
   viewportSize(): { width: number; height: number } | null
   setViewportSize(size: { width: number; height: number }): Promise<void>
 }
+/** A page with a keyboard: only checkFocusIndicators needs one. */
+export type UiKeyboardPage = UiPage & { keyboard: { press(key: string): Promise<void> } }
 export interface UiTest {
   (name: string, body: (fixtures: { page: UiPage }) => Promise<void>): void
   describe(name: string, body: () => void): void
@@ -43,7 +45,7 @@ export declare function checkLayout(page: UiPage, options?: LayoutOptions): Prom
 export declare function checkAccessibility(page: UiPage, options?: { tags?: readonly string[]; disable?: string[] }): Promise<string[]>
 
 /** The Tab stops on the page that show no focus indicator, or one painted below 85% opacity (too faint for 3:1), compared before and after focus. Presses Tab as a keyboard user does; maxStops (default 60) must be a positive integer, and hitting it is reported. */
-export declare function checkFocusIndicators(page: UiPage, options?: { maxStops?: number }): Promise<string[]>
+export declare function checkFocusIndicators(page: UiKeyboardPage, options?: { maxStops?: number }): Promise<string[]>
 
 export interface UiChecksConfig {
   routes: readonly string[]
