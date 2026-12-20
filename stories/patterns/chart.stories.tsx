@@ -16,6 +16,9 @@ import { SeriesMarker } from "./chart-marker"
 //      surface it sits on; the series' own label text is 4.5:1. Gridlines use `gridline`, quieter than any series.
 //   3. A sentence says what the chart shows, and the table with every value is one tap away.
 // Each series has its own marker and dash (see chart-encodings.ts); six is the limit: past that, group or filter, because the seventh colour cannot be told from the others.
+// Literal class names, so Tailwind builds them (see chart-marker.tsx).
+const STROKE = ["stroke-series-1", "stroke-series-2", "stroke-series-3"]
+
 const meta = {
   title: "Patterns/Chart",
   // Each chart brings its own glass.
@@ -82,7 +85,7 @@ export const LineChart: Story = {
                 const { n, dash } = SERIES_ENCODINGS[s]
                 return (
                   <g key={n}>
-                    <polyline points={points(values)} className={`stroke-series-${n}`} strokeWidth={2.5} strokeDasharray={dash ?? undefined} />
+                    <polyline points={points(values)} className={STROKE[s]} strokeWidth={2.5} strokeDasharray={dash ?? undefined} />
                     {values.map((v, i) => (
                       <SeriesMarker key={i} series={n} cx={x(i)} cy={y(v)} />
                     ))}
