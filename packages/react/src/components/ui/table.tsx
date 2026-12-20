@@ -51,7 +51,7 @@ function TableRow({ className, ...props }: Omit<React.ComponentProps<"tr">, "sty
     <tr
       data-slot="table-row"
       className={cn(
-        "border-b border-border transition-colors duration-150 hover:bg-[color-mix(in_oklab,var(--foreground),transparent_96%)] data-[state=selected]:bg-[color-mix(in_oklab,var(--primary),transparent_90%)]",
+        "border-b border-border transition-colors duration-feedback hover:bg-[color-mix(in_oklab,var(--foreground),transparent_96%)] data-[state=selected]:bg-[color-mix(in_oklab,var(--primary),transparent_90%)]",
         className,
       )}
       {...props}

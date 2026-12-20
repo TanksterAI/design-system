@@ -97,3 +97,47 @@ test("every pseudo-element that transitions or animates is in the reduced-motion
     expect(reduced).toContain(name)
   }
 })
+
+// Motion by role: the tokens exist, sit in their bands, and nothing opts out of them.
+const TOKENS = JSON.parse(readFileSync(path.join(ROOT, "packages/tokens/dist/tokens.json"), "utf8")).shared as Record<string, string>
+const ms = (name: string) => {
+  const m = /^([\d.]+)(ms|s)$/.exec(TOKENS[name] ?? "")
+  expect(m, `${name} is missing or not a duration: ${TOKENS[name]}`).not.toBeNull()
+  return Number(m![1]) * (m![2] === "s" ? 1000 : 1)
+}
+
+test("motion tokens exist for every role and stay inside their bands", () => {
+  const bands: Record<string, [number, number]> = {
+    "--duration-feedback": [100, 150],
+    "--duration-state": [150, 300],
+    "--duration-overlay": [300, 500],
+    "--duration-hero": [500, 800],
+  }
+  for (const [name, [lo, hi]] of Object.entries(bands)) {
+    expect(ms(name), name).toBeGreaterThanOrEqual(lo)
+    expect(ms(name), name).toBeLessThanOrEqual(hi)
+  }
+  // Roles get slower as they grow.
+  const order = Object.keys(bands).map(ms)
+  expect(order).toEqual([...order].sort((a, b) => a - b))
+  for (const name of ["feedback", "state", "overlay", "hero", "exit"]) expect(TOKENS[`--easing-${name}`], name).toMatch(/^(cubic-bezier|linear)\(/)
+  const factor = Number(TOKENS["--motion-exit-factor"])
+  expect(factor).toBeGreaterThan(0)
+  expect(factor, "exits must be faster than entrances").toBeLessThan(1)
+  expect(ms("--motion-stagger-step")).toBeGreaterThan(0)
+  expect(ms("--motion-stagger-ceiling")).toBeGreaterThanOrEqual(ms("--motion-stagger-step"))
+  expect(ms("--motion-stagger-ceiling"), "a stagger must not hold the last item back for long").toBeLessThanOrEqual(500)
+  // The same names reach the compiled stylesheet and the Tailwind theme.
+  for (const name of ["--duration-feedback", "--duration-state", "--duration-overlay", "--duration-hero", "--easing-exit", "--motion-exit-factor", "--motion-stagger-ceiling"]) {
+    expect(css, name).toContain(`${name}:`)
+  }
+  expect(css).toMatch(/\.ease-state\{/)
+  expect(css).toMatch(/\.duration-feedback\{[^}]*transition-duration:var\(--duration-feedback\)\}/)
+})
+
+test("no rule transitions `all`", () => {
+  const all = css.match(/[^;{}]*\btransition(?:-property)?\s*:\s*all\b[^;{}]*/g) ?? []
+  expect(all, `transition: all hides what moves:\n${all.join("\n")}`).toEqual([])
+  // Positive control: the scan sees real transitions.
+  expect(css).toMatch(/transition-property:/)
+})
