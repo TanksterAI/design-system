@@ -379,6 +379,8 @@
     "disabled:pointer-events-none",
     "divide-border",
     "divide-y",
+    "duration-(--duration-base)",
+    "duration-150",
     "duration-200",
     "duration-300",
     "duration-feedback",
