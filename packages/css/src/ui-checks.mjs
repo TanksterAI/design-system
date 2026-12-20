@@ -443,6 +443,34 @@ export async function checkFocusIndicators(page, options = {}) {
         ctx.fillRect(0, 0, 1, 1)
         return ctx.getImageData(0, 0, 1, 1).data[3] / 255
       }
+      /** The colour as an opaque RGB triple over the surface, or null when the browser rejects it. */
+      const composite = (/** @type {string} */ colour) => {
+        if (!ctx) return null
+        ctx.fillStyle = "#123456"
+        ctx.fillStyle = colour
+        const a = ctx.fillStyle
+        ctx.fillStyle = "#654321"
+        ctx.fillStyle = colour
+        if (a === "#123456" && ctx.fillStyle === "#654321") return null
+        ctx.fillStyle = colour
+        ctx.clearRect(0, 0, 1, 1)
+        ctx.fillRect(0, 0, 1, 1)
+        const [r, g, b, al] = ctx.getImageData(0, 0, 1, 1).data
+        const t = al / 255
+        return [r * t + surface[0] * (1 - t), g * t + surface[1] * (1 - t), b * t + surface[2] * (1 - t)]
+      }
+      /** WCAG relative luminance contrast of two opaque RGB triples. */
+      const contrast = (/** @type {number[]} */ x, /** @type {number[]} */ y) => {
+        const lum = (/** @type {number[]} */ c) => {
+          const [r, g, b] = c.map((v) => {
+            const n = v / 255
+            return n <= 0.03928 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4
+          })
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b
+        }
+        const [hi, lo] = [lum(x), lum(y)].sort((p, q) => q - p)
+        return (hi + 0.05) / (lo + 0.05)
+      }
       /** Opacity the node paints with: its own times every ancestor's. */
       const opacityOf = (/** @type {Element} */ node) => {
         let o = 1
@@ -485,8 +513,22 @@ export async function checkFocusIndicators(page, options = {}) {
       const unfocused = nodes.map(read)
       el.focus()
       settle()
+      // The surface a border sits on: the nearest background that paints, over white.
+      /** @type {number[]} */
+      let surface = [255, 255, 255]
+      for (let n = /** @type {Element | null} */ (el); n; n = n.parentElement) {
+        const bg = getComputedStyle(n).backgroundColor
+        const c = ctx ? (() => { ctx.fillStyle = "#123456"; ctx.fillStyle = bg; if (ctx.fillStyle === "#123456" && bg.replace(/\s/g, "") !== "#123456") return null; ctx.clearRect(0, 0, 1, 1); ctx.fillRect(0, 0, 1, 1); return ctx.getImageData(0, 0, 1, 1).data })() : null
+        if (c && c[3] > 0) {
+          const t = c[3] / 255
+          surface = [c[0] * t + 255 * (1 - t), c[1] * t + 255 * (1 - t), c[2] * t + 255 * (1 - t)]
+          break
+        }
+      }
       let strength = 0
       let unparsed = false
+      /** @type {number | null} */
+      let weak = null
       nodes.forEach((node, k) => {
         const o = opacityOf(node)
         const before = new Set(unfocused[k].layers.map((l) => l.sig))
@@ -499,13 +541,30 @@ export async function checkFocusIndicators(page, options = {}) {
         focused[k].sides.forEach((side, j) => {
           if (!side.drawn || side.colour === unfocused[k].sides[j].colour) return
           const a = alpha(side.colour)
-          if (a === null) unparsed = true
-          else strength = Math.max(strength, a * o)
+          if (a === null) {
+            unparsed = true
+            return
+          }
+          // A border colour counts only if it reaches 3:1 against its unfocused state and the surface
+          // (WCAG 1.4.11: a state indicator needs contrast against the adjacent colours). A barely
+          // different border is reported as weak, with the ratio.
+          const now = composite(side.colour)
+          const was = composite(unfocused[k].sides[j].colour)
+          if (now === null || was === null) {
+            unparsed = true
+            return
+          }
+          const ratio = Math.min(contrast(now, was), contrast(now, surface))
+          if (ratio < 3) {
+            weak = weak === null ? ratio : Math.min(weak, ratio)
+            return
+          }
+          strength = Math.max(strength, a * o)
         })
       })
       const slot = el.closest("[data-slot]")?.getAttribute("data-slot") ?? ""
       const name = `${el.tagName.toLowerCase()}${slot ? `[data-slot=${slot}]` : ""}${el.id ? `#${el.id}` : ""}`
-      return { done: false, strength, unparsed, name, key: path(el) }
+      return { done: false, strength, unparsed, weak, name, key: path(el) }
     })
     // Right after the reset the first Tab can land on the browser's own UI rather than the page.
     if (verdict.done && i === 0) continue
@@ -525,6 +584,7 @@ export async function checkFocusIndicators(page, options = {}) {
     seen.add(verdict.key)
     if (verdict.strength >= 0.85) continue
     if (verdict.unparsed) out.push(`focus indicator on ${verdict.name} has a colour the check cannot parse (unparsed)`)
+    else if (verdict.weak !== null && verdict.strength < 0.85) out.push(`focus border on ${verdict.name} changes to a colour only ${verdict.weak.toFixed(2)}:1 from its unfocused state and surface: too weak for 3:1 (SC 1.4.11)`)
     else if (verdict.strength === 0) out.push(`no visible focus indicator on ${verdict.name}`)
     else out.push(`focus indicator on ${verdict.name} is painted at ${Math.round(verdict.strength * 100)}% opacity: too faint for 3:1 (SC 1.4.11)`)
   }
