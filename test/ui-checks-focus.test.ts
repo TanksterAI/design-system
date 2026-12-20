@@ -106,4 +106,8 @@ describe.skipIf(!available)("checkFocusIndicators in Chromium", () => {
   test("a page without a keyboard is refused with a clear error", async () => {
     await expect(checkFocusIndicators({ evaluate: async () => undefined } as never)).rejects.toThrow(/needs a page with a keyboard/)
   })
+
+  test("a page with no reachable Tab stop is reported, not passed", async () => {
+    expect(await run("", "<p>Nothing to focus here.</p>")).toEqual([expect.stringMatching(/no focusable control was reached by Tab/)])
+  })
 })

@@ -528,6 +528,7 @@ export async function checkFocusIndicators(page, options = {}) {
     else if (verdict.strength === 0) out.push(`no visible focus indicator on ${verdict.name}`)
     else out.push(`focus indicator on ${verdict.name} is painted at ${Math.round(verdict.strength * 100)}% opacity: too faint for 3:1 (SC 1.4.11)`)
   }
+  if (seen.size === 0) out.push("no focusable control was reached by Tab: nothing was checked, so the page cannot pass")
   if (!ended) out.push(`focus check stopped after ${maxStops} Tab stops with more left unchecked: raise maxStops`)
   return [...new Set(out)]
 }
