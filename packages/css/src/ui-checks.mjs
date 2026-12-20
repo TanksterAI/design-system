@@ -636,9 +636,11 @@ export async function checkInteractionStates(page, options = {}) {
           const hit = document.elementFromPoint(x, y)
           const covered = !hit || !(hit === el || el.contains(hit) || hit.contains(el))
           // A resting point for the mouse that is off the control, its parent and its slot, and off every control.
-          const near = [el, el.parentElement, el.closest("[data-slot]")]
+          // The body and html contain every point, so they never count as the control's own box.
+          const near = [el, el.parentElement, el.closest("[data-slot]")].filter((n) => n && n !== document.body && n !== document.documentElement)
           const INTERACTIVE = 'a[href], button, input, select, textarea, summary, label, [role], [tabindex]'
-          let rest = { x: 0, y: 0 }
+          /** @type {{ x: number, y: number } | null} */
+          let rest = null
           search: for (const fy of [0.02, 0.5, 0.98, 0.25, 0.75]) {
             for (const fx of [0.02, 0.5, 0.98, 0.25, 0.75]) {
               const px = Math.round((innerWidth - 1) * fx)
@@ -681,6 +683,10 @@ export async function checkInteractionStates(page, options = {}) {
         continue
       }
       if (info.exempt) continue
+      if (!info.rest) {
+        out.push(`${info.name}: no clear point to rest the mouse (every candidate is covered), so hover and press were not measured`)
+        continue
+      }
       if (info.covered) {
         out.push(`${info.name}: could not be hovered, covered by ${info.coveredBy ?? "nothing"} at its centre`)
         continue

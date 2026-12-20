@@ -105,6 +105,12 @@ describe.skipIf(!available)("checkInteractionStates in Chromium", { timeout: 30_
     expect(await run("button{margin:0;position:fixed;left:0;top:0;width:60px;height:30px;background:#ddd}", "<button>Go</button>")).toHaveLength(2)
   })
 
+  test("when every candidate resting point is covered, the control is reported, not measured at (0,0)", async () => {
+    // A transparent full-screen control is hit at every grid point, so no point is clear of controls.
+    const out = await run("button{position:fixed;inset:0;width:100vw;height:100vh;margin:0;background:transparent}", "<button>Go</button>")
+    expect(out).toEqual([expect.stringMatching(/button "Go": no clear point to rest the mouse/)])
+  })
+
   test("a smooth-scrolling page is measured where it settles", async () => {
     const out = await run("html{scroll-behavior:smooth}.gap{height:3000px}" + GOOD, "<div class=gap></div><button>Go</button>")
     expect(out).toEqual([])
