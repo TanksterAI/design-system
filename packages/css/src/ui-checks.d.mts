@@ -1,6 +1,7 @@
 // Structural stand-ins for Playwright's page, test and expect, so this needs no dependency for types.
 export interface UiPage {
   keyboard: { press(key: string): Promise<void> }
+  mouse: { move(x: number, y: number): Promise<void>; down(): Promise<void>; up(): Promise<void> }
   evaluate(fn: any, arg?: any): Promise<any>
   goto(url: string): Promise<unknown>
   viewportSize(): { width: number; height: number } | null
@@ -45,6 +46,17 @@ export declare function checkAccessibility(page: UiPage, options?: { tags?: read
 /** The Tab stops on the page that show no focus indicator, or one painted below 85% opacity (too faint for 3:1), compared before and after focus. Presses Tab as a keyboard user does; maxStops (default 60) must be a positive integer, and hitting it is reported. */
 export declare function checkFocusIndicators(page: UiPage, options?: { maxStops?: number }): Promise<string[]>
 
+/** Selectors for controls that need no visible hover or press change of their own: text-entry fields, select, hidden inputs and `[data-hover-exempt]`. */
+export declare const HOVER_EXEMPT: readonly string[]
+export interface InteractionStateOptions {
+  /** More selectors to exempt from the hover and press checks, added to HOVER_EXEMPT. */
+  hoverExempt?: string[]
+  /** The most controls to check (default 200); a positive integer. Hitting it is reported. */
+  maxControls?: number
+}
+/** Hovers and presses each interactive control with a real mouse and reports those whose look does not change; checks disabled controls (disabled or aria-disabled) are marked inactive, do not show the pointer and do not trap focus. Clicks are cancelled while it runs. */
+export declare function checkInteractionStates(page: UiPage, options?: InteractionStateOptions): Promise<string[]>
+
 export interface UiChecksConfig {
   routes: readonly string[]
   widths?: readonly number[]
@@ -53,6 +65,8 @@ export interface UiChecksConfig {
   axe?: false | { tags?: readonly string[]; disable?: string[] }
   /** Tab through the route and check every stop shows a focus indicator. Off by default; true or an options object turns it on. */
   focus?: boolean | { maxStops?: number }
+  /** Hover, press and disabled-control checks on every route. Off by default; true or an options object turns it on. */
+  states?: boolean | InteractionStateOptions
 }
-/** Playwright tests for every route at every width: layout invariants, axe and, when `focus` is set, focus indicators. */
+/** Playwright tests for every route at every width: layout invariants, axe, focus indicators when `focus` is set, and hover, press and disabled states when `states` is set. */
 export declare function defineUiChecks(test: UiTest, expect: UiExpect, config: UiChecksConfig): void

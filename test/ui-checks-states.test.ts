@@ -1,0 +1,107 @@
+// checkInteractionStates against real pages in Chromium: a control with no hover change fails, one with a
+// hover and press change passes, text fields and `data-hover-exempt` are exempt, disabled controls must be
+// marked inactive and must not trap focus, and clicks are cancelled while it runs. Uses Playwright's own
+// Chromium, or CHROMIUM_PATH; with neither the suite is skipped. No screenshots, so no baselines.
+import { existsSync } from "node:fs"
+import { afterAll, beforeAll, describe, expect, test } from "vitest"
+import { chromium, type Browser, type Page } from "playwright"
+
+const { checkInteractionStates, HOVER_EXEMPT } = await import("../packages/css/dist/ui-checks.mjs")
+
+const executablePath = process.env.CHROMIUM_PATH
+const available = executablePath ? existsSync(executablePath) : existsSync(chromium.executablePath())
+
+const doc = (css: string, body: string) => `<!doctype html><style>body{background:#fff;margin:20px}button,input,a,select,textarea{margin:12px;display:block;font:16px sans-serif}${css}</style>${body}`
+const GOOD = "button{background:#ddd}button:hover{background:#bbb}button:active{background:#888}"
+
+describe.skipIf(!available)("checkInteractionStates in Chromium", { timeout: 30_000 }, () => {
+  let browser: Browser
+  beforeAll(async () => {
+    browser = await chromium.launch(executablePath ? { executablePath } : {})
+  })
+  afterAll(async () => {
+    await browser?.close()
+  })
+  const run = async (css: string, body: string, options?: { hoverExempt?: string[]; maxControls?: number }, after?: (p: Page) => Promise<void>) => {
+    const p = await browser.newPage()
+    try {
+      await p.setContent(doc(css, body))
+      const out = await checkInteractionStates(p as never, options)
+      await after?.(p)
+      return out
+    } finally {
+      await p.close()
+    }
+  }
+
+  test("a control that changes on hover and on press passes", async () => {
+    expect(await run(GOOD, "<button>Go</button><a href=#x>Link</a>", undefined)).toEqual([expect.stringMatching(/a "Link": no visible change on hover/)]) // the browser itself reddens an active link
+    expect(await run(GOOD + "a:hover{color:red}a:active{color:blue}", "<button>Go</button><a href=#x>Link</a>")).toEqual([])
+  })
+
+  test("a control with no hover change fails, and so does one with no press change", async () => {
+    expect(await run("button{background:#ddd}", "<button>Go</button>")).toEqual([expect.stringMatching(/no visible change on hover/), expect.stringMatching(/no visible change on press/)])
+    expect(await run("button{background:#ddd}button:hover{background:#bbb}", "<button>Go</button>")).toEqual([expect.stringMatching(/button "Go": no visible change on press/)])
+  })
+
+  test("each listed property counts: shadow, outline, border, transform", async () => {
+    for (const hover of ["box-shadow:0 0 0 2px #00f", "outline:2px solid #00f", "border-color:#f00", "transform:scale(1.1)"]) {
+      expect(await run(`button{border:2px solid #999}button:hover{${hover}}button:active{${hover};background:#ccc}`, "<button>Go</button>"), hover).toEqual([])
+    }
+  })
+
+  test("a barely different colour is not a visible change", async () => {
+    expect(await run("button{background:#dddddd}button:hover{background:#dedddd}button:active{background:#dfdddd}", "<button>Go</button>")).toEqual([expect.stringMatching(/hover/), expect.stringMatching(/press/)])
+  })
+
+  test("a control styled by its wrapper counts", async () => {
+    expect(await run("label{display:block;background:#eee}label:hover{background:#ccc}label:active{background:#aaa}", "<label data-slot=x><button>Go</button></label>")).toEqual([])
+  })
+
+  test("text-entry fields and data-hover-exempt controls are exempt; a product can add selectors", async () => {
+    expect(HOVER_EXEMPT).toContain("textarea")
+    expect(await run("", "<input type=text><textarea></textarea><select><option>a</option></select><button data-hover-exempt>Go</button>")).toEqual([])
+    expect(await run("", "<button class=quiet>Go</button>")).toHaveLength(2)
+    expect(await run("", "<button class=quiet>Go</button>", { hoverExempt: [".quiet"] })).toEqual([])
+  })
+
+  test("a covered control is reported, not skipped", async () => {
+    const out = await run(GOOD + ".veil{position:fixed;inset:0;background:transparent}", "<button>Go</button><div class=veil></div>")
+    expect(out).toEqual([expect.stringMatching(/could not be hovered, covered by div/)])
+  })
+
+  test("clicks are cancelled: nothing is followed, submitted or toggled", async () => {
+    let clicks = 0
+    const out = await run(
+      GOOD + "a:hover{color:red}a:active{color:blue}",
+      "<button onclick=\"document.title='clicked'\">Go</button><a href=\"#moved\">Link</a><details><summary>More</summary>x</details>",
+      undefined,
+      async (p) => {
+        clicks = await p.evaluate(() => (document.title === "clicked" ? 1 : 0) + (location.hash ? 1 : 0) + (document.querySelector("details")!.open ? 1 : 0))
+        expect(await p.evaluate(() => document.querySelector("[data-ui-checks-state]") === null && document.activeElement === document.body)).toBe(true)
+      },
+    )
+    expect(clicks).toBe(0)
+    expect(out.every((l) => /summary/.test(l))).toBe(true)
+  })
+
+  test("a disabled control must be marked inactive, and must not show the pointer", async () => {
+    expect(await run("button{cursor:pointer}", "<button disabled>Go</button>")).toEqual([expect.stringMatching(/shows the pointer cursor/), expect.stringMatching(/not marked inactive/)])
+    expect(await run("button:disabled{opacity:.5;cursor:not-allowed}", "<button disabled>Go</button>")).toEqual([])
+    expect(await run("button[aria-disabled=true]{cursor:not-allowed}", "<button aria-disabled=true>Go</button>")).toEqual([])
+    expect(await run("[aria-disabled=true]{pointer-events:none}", "<a href=#x aria-disabled=true>Go</a>")).toEqual([])
+  })
+
+  test("an aria-disabled control that traps focus fails; a native disabled one cannot", async () => {
+    const trap = "<button aria-disabled=true id=t>Stuck</button><script>document.getElementById('t').addEventListener('keydown',e=>{if(e.key==='Tab')e.preventDefault()})</script>"
+    expect(await run("button{opacity:.5}", trap)).toEqual([expect.stringMatching(/focus is trapped on a disabled control/)])
+    expect(await run("button{opacity:.5}", "<button aria-disabled=true>Go</button><button disabled>Gone</button>")).toEqual([])
+  })
+
+  test("maxControls ends the walk and says so; it must be a positive integer", async () => {
+    const body = Array.from({ length: 4 }, (_, i) => `<button>${i}</button>`).join("")
+    const out = await run(GOOD, body, { maxControls: 2 })
+    expect(out).toEqual([expect.stringMatching(/stopped after 2 controls/)])
+    await expect(run("", body, { maxControls: 0 })).rejects.toThrow(/positive integer/)
+  })
+})

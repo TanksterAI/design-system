@@ -8,7 +8,7 @@
 // `@axe-core/playwright` installed in the product.
 //
 // The Playwright types below are structural, so this file needs no dependency, not even for types.
-/** @typedef {{ keyboard: { press: (key: string) => Promise<void> }, evaluate: (fn: any, arg?: any) => Promise<any>, goto: (url: string) => Promise<unknown>, viewportSize: () => { width: number, height: number } | null, setViewportSize: (size: { width: number, height: number }) => Promise<void> }} UiPage */
+/** @typedef {{ keyboard: { press: (key: string) => Promise<void> }, mouse: { move: (x: number, y: number) => Promise<void>, down: () => Promise<void>, up: () => Promise<void> }, evaluate: (fn: any, arg?: any) => Promise<any>, goto: (url: string) => Promise<unknown>, viewportSize: () => { width: number, height: number } | null, setViewportSize: (size: { width: number, height: number }) => Promise<void> }} UiPage */
 /** @typedef {{ (name: string, body: (fixtures: { page: UiPage }) => Promise<void>): void, describe: (name: string, body: () => void) => void, use: (options: { viewport: { width: number, height: number } }) => void }} UiTest */
 /** @typedef {(actual: unknown) => { toEqual: (expected: unknown) => void }} UiExpect */
 
@@ -506,6 +506,193 @@ export async function checkFocusIndicators(page, options = {}) {
 }
 
 /**
+ * Controls whose hover and press need no visible change of their own, because the browser already shows
+ * the interaction another way (a text cursor and the focus ring): text-entry fields, `select`, hidden
+ * inputs, and anything a product marks with `data-hover-exempt`. A product may add selectors through the
+ * `hoverExempt` option; the list is never shortened. Everything else that is interactive must change.
+ */
+export const HOVER_EXEMPT = [
+  'input:not([type]), input[type="text"], input[type="email"], input[type="password"], input[type="search"], input[type="tel"], input[type="url"], input[type="number"], input[type="date"], input[type="datetime-local"], input[type="month"], input[type="time"], input[type="week"]',
+  'input[type="hidden"]',
+  "textarea",
+  "select",
+  "[data-hover-exempt]",
+]
+
+/**
+ * Moves the mouse over each interactive control and presses it, and reports the ones whose look does not
+ * change: hovering must change colour, background, border, shadow, outline, text decoration, opacity or
+ * transform; pressing (mouse down) must change it again from the hovered look. A colour counts as changed
+ * from 8/255 per channel; other values compare as written. The control, its parent, its next sibling (a
+ * styled label) and its nearest `data-slot` are all measured, so a control styled by its wrapper counts.
+ * Disabled controls (`disabled` or `aria-disabled="true"`) are not hovered; they must be marked inactive
+ * (a faded look, `cursor: not-allowed` or `pointer-events: none`), must not show the pointer cursor, and
+ * must not trap focus: a native disabled control is never focusable, and an `aria-disabled` one that can
+ * be focused must let Tab move on. Controls in `HOVER_EXEMPT` (and `hoverExempt`) skip hover and press.
+ * Clicks are cancelled while it runs, so nothing is submitted or followed; it does use a real mouse, so
+ * `:hover` and `:active` apply, and a control covered by another element at its centre is reported.
+ * Stops at `maxControls` (default 200, a positive integer) and says so.
+ * @param {UiPage} page
+ * @param {{ hoverExempt?: string[], maxControls?: number }} [options]
+ * @returns {Promise<string[]>}
+ */
+export async function checkInteractionStates(page, options = {}) {
+  const maxControls = options.maxControls ?? 200
+  if (!Number.isInteger(maxControls) || maxControls < 1) throw new RangeError(`checkInteractionStates: maxControls must be a positive integer, got ${maxControls}`)
+  const exempt = [...HOVER_EXEMPT, ...(options.hoverExempt ?? [])].join(",")
+  const out = []
+  const total = await page.evaluate(
+    (/** @type {{ maxControls: number }} */ { maxControls }) => {
+      const SELECTOR = 'a[href], button, input, select, textarea, summary, [role="button"], [role="link"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"], [role="menuitem"], [role="option"], [tabindex]:not([tabindex^="-"])'
+      document.querySelectorAll("[data-ui-checks-state]").forEach((n) => n.removeAttribute("data-ui-checks-state"))
+      const seen = [...document.querySelectorAll(SELECTOR)].filter((el) => {
+        const r = el.getBoundingClientRect()
+        const s = getComputedStyle(el)
+        return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && !el.closest("[inert]") && !el.matches('input[type="hidden"]')
+      })
+      seen.slice(0, maxControls).forEach((el, i) => el.setAttribute("data-ui-checks-state", String(i)))
+      // Cancel every click while the check presses things.
+      const stop = (/** @type {Event} */ e) => { e.preventDefault(); e.stopImmediatePropagation() }
+      /** @type {any} */ (window).__uiChecksStop = stop
+      window.addEventListener("click", stop, true)
+      window.addEventListener("submit", stop, true)
+      return { count: Math.min(seen.length, maxControls), more: seen.length > maxControls }
+    },
+    { maxControls },
+  )
+  const snapshot = (/** @type {number} */ index) =>
+    page.evaluate((/** @type {number} */ i) => {
+      const el = document.querySelector(`[data-ui-checks-state="${i}"]`)
+      if (!el) return null
+      document.getAnimations().forEach((a) => { try { a.finish() } catch { /* endless */ } })
+      const nodes = [...new Set([el, el.parentElement, el.nextElementSibling, el.closest("[data-slot]")].filter((n) => n))].map((n) => /** @type {Element} */ (n))
+      return nodes.map((node) => {
+        const s = getComputedStyle(node)
+        return {
+          colours: [s.color, s.backgroundColor, s.borderTopColor, s.borderRightColor, s.borderBottomColor, s.borderLeftColor, s.outlineColor, s.textDecorationColor],
+          other: [s.backgroundImage, s.boxShadow, s.outlineStyle + s.outlineWidth, s.borderTopWidth + s.borderRightWidth + s.borderBottomWidth + s.borderLeftWidth, s.transform, s.textDecorationLine, s.opacity, s.filter].join("|"),
+        }
+      })
+    }, index)
+  /** True when two snapshots differ visibly. Runs here: colours were already computed by the browser, so compare their numbers. */
+  const differs = async (/** @type {any} */ a, /** @type {any} */ b) =>
+    page.evaluate(
+      (/** @type {{ a: any, b: any }} */ { a, b }) => {
+        const canvas = document.createElement("canvas")
+        canvas.width = canvas.height = 1
+        const ctx = canvas.getContext("2d", { willReadFrequently: true })
+        const rgba = (/** @type {string} */ c) => {
+          if (!ctx) return null
+          ctx.fillStyle = "#123456"
+          ctx.fillStyle = c
+          if (ctx.fillStyle === "#123456" && c.replace(/\s/g, "").toLowerCase() !== "#123456") return null
+          ctx.clearRect(0, 0, 1, 1)
+          ctx.fillRect(0, 0, 1, 1)
+          const d = ctx.getImageData(0, 0, 1, 1).data
+          return [d[0], d[1], d[2], d[3]]
+        }
+        for (let n = 0; n < a.length; n++) {
+          if (a[n].other !== b[n].other) return true
+          for (let k = 0; k < a[n].colours.length; k++) {
+            const x = a[n].colours[k]
+            const y = b[n].colours[k]
+            if (x === y) continue
+            const px = rgba(x)
+            const py = rgba(y)
+            if (!px || !py) return true
+            if (Math.max(Math.abs(px[0] - py[0]), Math.abs(px[1] - py[1]), Math.abs(px[2] - py[2]), Math.abs(px[3] - py[3])) >= 8) return true
+          }
+        }
+        return false
+      },
+      { a, b },
+    )
+  try {
+    for (let i = 0; i < total.count; i++) {
+      const info = await page.evaluate(
+        (/** @type {{ i: number, exempt: string }} */ { i, exempt }) => {
+          const el = /** @type {HTMLElement | null} */ (document.querySelector(`[data-ui-checks-state="${i}"]`))
+          if (!el) return null
+          const name = (() => {
+            const parts = []
+            for (let n = /** @type {Element | null} */ (el); n && n !== document.body && parts.length < 3; n = n.parentElement) {
+              parts.push(n.tagName.toLowerCase() + (n.id ? `#${n.id}` : ""))
+            }
+            const text = (el.getAttribute("aria-label") || el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 30)
+            return `${parts.reverse().join(">")}${text ? ` "${text}"` : ""}`
+          })()
+          const disabled = el.matches(":disabled") || el.getAttribute("aria-disabled") === "true"
+          if (disabled) {
+            const s = getComputedStyle(el)
+            return { name, disabled: true, cursor: s.cursor, opacity: s.opacity, pointerEvents: s.pointerEvents, native: el.matches(":disabled") }
+          }
+          if (el.closest("details:not([open])") && !el.matches("summary")) return { name, hidden: true }
+          el.scrollIntoView({ block: "center", inline: "center" })
+          const r = el.getBoundingClientRect()
+          const x = Math.round(r.left + r.width / 2)
+          const y = Math.round(r.top + r.height / 2)
+          const hit = document.elementFromPoint(x, y)
+          const covered = !hit || !(hit === el || el.contains(hit) || hit.contains(el))
+          return { name, x, y, covered, coveredBy: covered ? hit?.tagName.toLowerCase() : null, exempt: el.matches(exempt) }
+        },
+        { i, exempt },
+      )
+      if (!info || info.hidden) continue
+      if (info.disabled) {
+        const cue = Number(info.opacity) < 1 || info.cursor === "not-allowed" || info.pointerEvents === "none"
+        if (info.cursor === "pointer" && info.pointerEvents !== "none") out.push(`${info.name}: a disabled control shows the pointer cursor`)
+        if (!cue) out.push(`${info.name}: a disabled control is not marked inactive (no fade, not-allowed cursor or pointer-events: none)`)
+        const trapped = await page.evaluate((/** @type {number} */ i) => {
+          const el = /** @type {HTMLElement | null} */ (document.querySelector(`[data-ui-checks-state="${i}"]`))
+          if (!el) return null
+          el.focus()
+          return document.activeElement === el
+        }, i)
+        if (trapped && info.native) out.push(`${info.name}: a natively disabled control can take focus`)
+        else if (trapped) {
+          await page.keyboard.press("Tab")
+          const stuck = await page.evaluate((/** @type {number} */ i) => document.activeElement === document.querySelector(`[data-ui-checks-state="${i}"]`), i)
+          await page.keyboard.press("Shift+Tab")
+          if (stuck) out.push(`${info.name}: focus is trapped on a disabled control (Tab does not leave it)`)
+        }
+        await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement)?.blur())
+        continue
+      }
+      if (info.exempt) continue
+      if (info.covered) {
+        out.push(`${info.name}: could not be hovered, covered by ${info.coveredBy ?? "nothing"} at its centre`)
+        continue
+      }
+      await page.mouse.move(0, 0)
+      const rest = await snapshot(i)
+      await page.mouse.move(info.x, info.y)
+      const hovered = await snapshot(i)
+      await page.mouse.down()
+      const pressed = await snapshot(i)
+      await page.mouse.up()
+      await page.mouse.move(0, 0)
+      if (!rest || !hovered || !pressed) continue
+      if (!(await differs(rest, hovered))) out.push(`${info.name}: no visible change on hover`)
+      if (!(await differs(hovered, pressed))) out.push(`${info.name}: no visible change on press`)
+    }
+  } finally {
+    await page.evaluate(() => {
+      const w = /** @type {any} */ (window)
+      if (w.__uiChecksStop) {
+        window.removeEventListener("click", w.__uiChecksStop, true)
+        window.removeEventListener("submit", w.__uiChecksStop, true)
+        delete w.__uiChecksStop
+      }
+      document.querySelectorAll("[data-ui-checks-state]").forEach((n) => n.removeAttribute("data-ui-checks-state"))
+      const active = /** @type {HTMLElement | null} */ (document.activeElement)
+      active?.blur()
+    })
+  }
+  if (total.more) out.push(`stopped after ${maxControls} controls with more left unchecked; raise maxControls`)
+  return out
+}
+
+/**
  * Playwright tests for every route a product lists, at every width: the layout invariants and axe.
  * Routes are relative, so the Playwright config sets `use.baseURL`. In a product's e2e folder:
  *
@@ -515,7 +702,7 @@ export async function checkFocusIndicators(page, options = {}) {
  *
  * @param {UiTest} test Playwright's `test`
  * @param {UiExpect} expect Playwright's `expect`
- * @param {{ routes: readonly string[], widths?: readonly number[], height?: number, layout?: Parameters<typeof layoutProblems>[0], axe?: false | { tags?: readonly string[], disable?: string[] }, focus?: boolean | { maxStops?: number } }} config
+ * @param {{ routes: readonly string[], widths?: readonly number[], height?: number, layout?: Parameters<typeof layoutProblems>[0], axe?: false | { tags?: readonly string[], disable?: string[] }, focus?: boolean | { maxStops?: number }, states?: boolean | { hoverExempt?: string[], maxControls?: number } }} config
  */
 export function defineUiChecks(test, expect, config) {
   if (!config?.routes?.length) throw new Error("defineUiChecks needs at least one route")
@@ -532,6 +719,12 @@ export function defineUiChecks(test, expect, config) {
           test(`${route} shows a focus indicator at every Tab stop`, async ({ page }) => {
             await page.goto(route)
             expect(await checkFocusIndicators(page, typeof config.focus === "object" ? config.focus : {})).toEqual([])
+          })
+        }
+        if (config.states) {
+          test(`${route} changes on hover and press and handles disabled controls`, async ({ page }) => {
+            await page.goto(route)
+            expect(await checkInteractionStates(page, typeof config.states === "object" ? config.states : {})).toEqual([])
           })
         }
         if (config.axe !== false) {
