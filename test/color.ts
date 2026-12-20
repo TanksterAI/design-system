@@ -105,5 +105,7 @@ export function oklabAs(color: Oklch, vision: Vision): [number, number, number] 
 
 /** Euclidean distance in OKLab (about 0.02 is a just-noticeable difference, 0.1 is plainly different). */
 export function deltaE(a: Oklch, b: Oklch, vision: Vision = "normal"): number {
-  return Math.hypot(...oklabAs(a, vision).map((x, i) => x - oklabAs(b, vision)[i]))
+  const pa = oklabAs(a, vision)
+  const pb = oklabAs(b, vision)
+  return Math.hypot(...pa.map((x, i) => x - pb[i]))
 }

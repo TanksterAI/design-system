@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 
+import { SERIES_ENCODINGS } from "../patterns/chart-encodings"
+
 // The Ember Glass roles, rendered from the live tokens. Switch the theme in the toolbar to see light.
 const meta = {
   title: "Foundations/Colors",
@@ -68,12 +70,12 @@ export const Glass: Story = {
 
 // The data-visualisation roles. Literal class names, so Tailwind finds each one.
 const SERIES = [
-  { name: "series-1", className: "bg-series-1", shape: "circle, solid line" },
-  { name: "series-2", className: "bg-series-2", shape: "square, dashed line" },
-  { name: "series-3", className: "bg-series-3", shape: "diamond, dotted line" },
-  { name: "series-4", className: "bg-series-4", shape: "triangle, dash-dot line" },
-  { name: "series-5", className: "bg-series-5", shape: "cross, long-dash line" },
-  { name: "series-6", className: "bg-series-6", shape: "ring, short-dash line" },
+  { name: "series-1", className: "bg-series-1" },
+  { name: "series-2", className: "bg-series-2" },
+  { name: "series-3", className: "bg-series-3" },
+  { name: "series-4", className: "bg-series-4" },
+  { name: "series-5", className: "bg-series-5" },
+  { name: "series-6", className: "bg-series-6" },
 ]
 const RAMP = ["bg-ramp-1", "bg-ramp-2", "bg-ramp-3", "bg-ramp-4", "bg-ramp-5"]
 
@@ -89,12 +91,12 @@ export const DataVisualisation: Story = {
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0">
-          {SERIES.map((role) => (
+          {SERIES.map((role, i) => (
             <li key={role.name} className="flex items-center gap-3">
               <span aria-hidden="true" className={`size-9 shrink-0 rounded-lg border border-glass-border ${role.className}`} />
               <span className="flex flex-col">
                 <span className="font-mono text-xs">{role.name}</span>
-                <span className="text-xs text-muted-foreground">{role.shape}</span>
+                <span className="text-xs text-muted-foreground">{SERIES_ENCODINGS[i].label}</span>
               </span>
             </li>
           ))}

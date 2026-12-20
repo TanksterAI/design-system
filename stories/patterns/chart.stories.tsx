@@ -5,6 +5,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 
+import { SERIES_ENCODINGS } from "./chart-encodings"
+import { SeriesMarker } from "./chart-marker"
+
 // A chart is a picture of a table, so it always ships with the table. Plain SVG, no chart library, so it
 // renders on the server under a nonce-only CSP. The rules this pattern follows, in the order a reader meets them:
 //   1. Colour is never the only code. Each series also has its own line style and marker (or, for bars, solid
@@ -12,7 +15,7 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 //   2. The colours are the data-visualisation roles (series-1 … series-6, in that order), each 3:1 against the
 //      surface it sits on; the series' own label text is 4.5:1. Gridlines use `gridline`, quieter than any series.
 //   3. A sentence says what the chart shows, and the table with every value is one tap away.
-// Six series is the limit: past that, group or filter, because the seventh colour cannot be told from the others.
+// Each series has its own marker and dash (see chart-encodings.ts); six is the limit: past that, group or filter, because the seventh colour cannot be told from the others.
 const meta = {
   title: "Patterns/Chart",
   // Each chart brings its own glass.
@@ -36,13 +39,6 @@ const MAX = 25
 const x = (i: number) => LEFT + (i * (RIGHT - LEFT)) / (WEEKS.length - 1)
 const y = (v: number) => BOTTOM - (v / MAX) * (BOTTOM - TOP)
 const points = (values: number[]) => values.map((v, i) => `${x(i)},${y(v).toFixed(1)}`).join(" ")
-
-/** A circle, a square and a diamond: three shapes that stay apart in forced colours and in greyscale. */
-function Marker({ shape, cx, cy, className }: { shape: "circle" | "square" | "diamond"; cx: number; cy: number; className: string }) {
-  if (shape === "circle") return <circle cx={cx} cy={cy} r={3.5} className={className} />
-  if (shape === "square") return <rect x={cx - 3.2} y={cy - 3.2} width={6.4} height={6.4} className={className} />
-  return <rect x={cx - 3} y={cy - 3} width={6} height={6} transform={`rotate(45 ${cx} ${cy})`} className={className} />
-}
 
 export const LineChart: Story = {
   render: () => (
@@ -82,21 +78,17 @@ export const LineChart: Story = {
                   {week}
                 </text>
               ))}
-              {/* Solid, with circles. */}
-              <polyline points={points(APPROVED)} className="stroke-series-1" strokeWidth={2.5} />
-              {/* Dashed, with squares. */}
-              <polyline points={points(DECLINED)} className="stroke-series-2" strokeWidth={2.5} strokeDasharray="7 4" />
-              {/* Dotted, with diamonds. */}
-              <polyline points={points(EXPIRED)} className="stroke-series-3" strokeWidth={2.5} strokeDasharray="1 5" />
-              {APPROVED.map((v, i) => (
-                <Marker key={i} shape="circle" cx={x(i)} cy={y(v)} className="fill-series-1" />
-              ))}
-              {DECLINED.map((v, i) => (
-                <Marker key={i} shape="square" cx={x(i)} cy={y(v)} className="fill-series-2" />
-              ))}
-              {EXPIRED.map((v, i) => (
-                <Marker key={i} shape="diamond" cx={x(i)} cy={y(v)} className="fill-series-3" />
-              ))}
+              {[APPROVED, DECLINED, EXPIRED].map((values, s) => {
+                const { n, dash } = SERIES_ENCODINGS[s]
+                return (
+                  <g key={n}>
+                    <polyline points={points(values)} className={`stroke-series-${n}`} strokeWidth={2.5} strokeDasharray={dash ?? undefined} />
+                    {values.map((v, i) => (
+                      <SeriesMarker key={i} series={n} cx={x(i)} cy={y(v)} />
+                    ))}
+                  </g>
+                )
+              })}
               {/* Direct labels: the series is named where it ends, in its own colour (4.5:1). */}
               <text x={RIGHT + 10} y={y(APPROVED[5]) + 4} className="fill-series-1 text-xs font-semibold">
                 Approved
