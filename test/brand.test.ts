@@ -32,7 +32,7 @@ test("index.json lists every packaged file (SVG and PNG) with its use, and nothi
   for (const use of Object.values(index)) expect(use.length).toBeGreaterThan(0);
 });
 
-test("the kit has the master's parts and all twelve products", () => {
+test("the kit has the master's parts and all fourteen products", () => {
   for (const f of [
     "mark",
     "tile",
@@ -47,7 +47,7 @@ test("the kit has the master's parts and all twelve products", () => {
       .filter((f) => f.startsWith("svg/products/"))
       .map((f) => f.split("/")[2]),
   );
-  expect(products.size).toBe(12);
+  expect(products.size).toBe(14);
   for (const p of products)
     for (const f of ["symbol", "symbol-animated", "lockup", "lockup-animated"])
       expect(svgs).toContain(`svg/products/${p}/${f}.svg`);
