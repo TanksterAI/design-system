@@ -63,3 +63,47 @@ export function contrast(a: Rgb, b: Rgb): number {
   const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p)
   return (x + 0.05) / (y + 0.05)
 }
+
+export type Vision = "normal" | "protanopia" | "deuteranopia" | "tritanopia"
+
+// Colour-vision-deficiency simulation at full severity (Machado, Oliveira and Fernandes, 2009), applied
+// to linear sRGB. It is a model, not a person: it says when two colours collapse for most people with
+// a deficiency, and the charts never rely on colour alone anyway.
+const CVD: Record<Exclude<Vision, "normal">, number[][]> = {
+  protanopia: [
+    [0.152286, 1.052583, -0.204868],
+    [0.114503, 0.786281, 0.099216],
+    [-0.003882, -0.048116, 1.051998],
+  ],
+  deuteranopia: [
+    [0.367322, 0.860646, -0.227968],
+    [0.280085, 0.672501, 0.047413],
+    [-0.01182, 0.04294, 0.968881],
+  ],
+  tritanopia: [
+    [1.255528, -0.076749, -0.178779],
+    [-0.078411, 0.930809, 0.147602],
+    [0.004733, 0.691367, 0.3039],
+  ],
+}
+
+/** A colour as OKLab [L, a, b], as seen by `vision`. */
+export function oklabAs(color: Oklch, vision: Vision): [number, number, number] {
+  const decode = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+  const clamp = (v: number) => Math.min(1, Math.max(0, v))
+  let lin = toRgb(color).rgb.map(decode)
+  if (vision !== "normal") lin = CVD[vision].map((row) => clamp(row[0] * lin[0] + row[1] * lin[1] + row[2] * lin[2]))
+  const l = Math.cbrt(0.4122214708 * lin[0] + 0.5363325363 * lin[1] + 0.0514459929 * lin[2])
+  const m = Math.cbrt(0.2119034982 * lin[0] + 0.6806995451 * lin[1] + 0.1073969566 * lin[2])
+  const s = Math.cbrt(0.0883024619 * lin[0] + 0.2817188376 * lin[1] + 0.6299787005 * lin[2])
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ]
+}
+
+/** Euclidean distance in OKLab (about 0.02 is a just-noticeable difference, 0.1 is plainly different). */
+export function deltaE(a: Oklch, b: Oklch, vision: Vision = "normal"): number {
+  return Math.hypot(...oklabAs(a, vision).map((x, i) => x - oklabAs(b, vision)[i]))
+}

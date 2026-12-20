@@ -1031,6 +1031,7 @@ Every colour is an OKLCH role, defined once in \`@tanksterai/tokens\` and aliase
 - **States:** \`success\` (done, as wanted), \`warning\` (needs attention, or did not happen), \`destructive\` (failed, or will delete). Tints of them are \`color-mix\` over \`popover\`, so text keeps its contrast.
 - **Edges:** \`input\` is every control edge (3:1). \`border\` is a hairline and \`line\` an opaque divider: decoration, never a control edge.
 - **Charts:** \`chart-1\` … \`chart-5\` (ember, mint, amber, rose, azure).
+- **Data visualisation:** \`series-1\` … \`series-6\` in that order (at most six series; each also gets its own line style or marker and a direct label, never colour alone), \`ramp-1\` … \`ramp-5\` for a sequential scale, \`diverge-low\` and \`diverge-high\` for a diverging one, \`gridline\` for gridlines and ticks. All reach 3:1 as graphics on every chart surface; series reach 4.5:1 as label text. See \`Patterns/Chart\`.
 - The products default to dark (\`:root\`) and follow the system's light preference; \`.dark\`, \`.light\` or \`data-theme\` force one.
 
 ### Glass and surfaces

@@ -65,3 +65,57 @@ export const Glass: Story = {
     </div>
   ),
 }
+
+// The data-visualisation roles. Literal class names, so Tailwind finds each one.
+const SERIES = [
+  { name: "series-1", className: "bg-series-1", shape: "circle, solid line" },
+  { name: "series-2", className: "bg-series-2", shape: "square, dashed line" },
+  { name: "series-3", className: "bg-series-3", shape: "diamond, dotted line" },
+  { name: "series-4", className: "bg-series-4", shape: "triangle, dash-dot line" },
+  { name: "series-5", className: "bg-series-5", shape: "cross, long-dash line" },
+  { name: "series-6", className: "bg-series-6", shape: "ring, short-dash line" },
+]
+const RAMP = ["bg-ramp-1", "bg-ramp-2", "bg-ramp-3", "bg-ramp-4", "bg-ramp-5"]
+
+export const DataVisualisation: Story = {
+  render: () => (
+    <Card className="w-[560px] max-w-full">
+      <CardHeader>
+        <CardTitle>Data visualisation roles</CardTitle>
+        <CardDescription>
+          Six ordered series, a sequential ramp, a diverging pair and a gridline. Use them in this order, give each series a marker or
+          line style of its own and name it at the end of its line: see Patterns/Chart.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0">
+          {SERIES.map((role) => (
+            <li key={role.name} className="flex items-center gap-3">
+              <span aria-hidden="true" className={`size-9 shrink-0 rounded-lg border border-glass-border ${role.className}`} />
+              <span className="flex flex-col">
+                <span className="font-mono text-xs">{role.name}</span>
+                <span className="text-xs text-muted-foreground">{role.shape}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <div className="flex flex-col gap-2">
+          <span className="font-mono text-xs">ramp-1 … ramp-5: low to high</span>
+          <div aria-hidden="true" className="flex overflow-hidden rounded-lg border border-glass-border">
+            {RAMP.map((className) => (
+              <span key={className} className={`h-9 flex-1 ${className}`} />
+            ))}
+          </div>
+        </div>
+        <div className="flex flex-col gap-2">
+          <span className="font-mono text-xs">diverge-low, diverge-high, gridline</span>
+          <div aria-hidden="true" className="flex items-center gap-2">
+            <span className="size-9 rounded-lg border border-glass-border bg-diverge-low" />
+            <span className="h-px flex-1 bg-gridline" />
+            <span className="size-9 rounded-lg border border-glass-border bg-diverge-high" />
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  ),
+}
