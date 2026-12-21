@@ -75,7 +75,7 @@ function NavLink({
       className={cn(
         "relative flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl px-2 text-xs font-medium text-muted-foreground no-underline outline-none",
         "transition-[background-color,color,box-shadow] duration-200 ease-out hover:bg-accent hover:text-foreground",
-        "focus-visible:ring-3 focus-visible:ring-[color-mix(in_oklab,var(--ring),transparent_60%)]",
+        "focus-visible:ring-3 focus-visible:ring-ring",
         "md:flex-row md:justify-start md:gap-2.5 md:px-3 md:text-sm",
         "[&_svg]:pointer-events-none [&_svg]:size-5 [&_svg]:shrink-0",
         "data-[current=true]:bg-[color-mix(in_oklab,var(--primary),transparent_88%)] data-[current=true]:text-foreground data-[current=true]:[&_svg]:text-brand-text",

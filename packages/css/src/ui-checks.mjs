@@ -8,7 +8,8 @@
 // `@axe-core/playwright` installed in the product.
 //
 // The Playwright types below are structural, so this file needs no dependency, not even for types.
-/** @typedef {{ evaluate: (fn: any, arg?: any) => Promise<any>, goto: (url: string) => Promise<unknown>, viewportSize: () => { width: number, height: number } | null, setViewportSize: (size: { width: number, height: number }) => Promise<void> }} UiPage */
+/** @typedef {{ keyboard?: { press: (key: string) => Promise<void> }, evaluate: (fn: any, arg?: any) => Promise<any>, goto: (url: string) => Promise<unknown>, viewportSize: () => { width: number, height: number } | null, setViewportSize: (size: { width: number, height: number }) => Promise<void> }} UiPage */
+/** A page with a keyboard: only checkFocusIndicators needs one. @typedef {UiPage & { keyboard: { press: (key: string) => Promise<void> } }} UiKeyboardPage */
 /** @typedef {{ (name: string, body: (fixtures: { page: UiPage }) => Promise<void>): void, describe: (name: string, body: () => void) => void, use: (options: { viewport: { width: number, height: number } }) => void }} UiTest */
 /** @typedef {(actual: unknown) => { toEqual: (expected: unknown) => void }} UiExpect */
 
@@ -387,6 +388,212 @@ export async function checkAccessibility(page, options = {}) {
 }
 
 /**
+ * Presses Tab through the page, as a keyboard user does, and reports each stop that shows no focus
+ * indicator, or one so faint that it cannot reach the 3:1 of WCAG 2.2 SC 1.4.11 (an outline or ring
+ * painted at under 85% opacity). Each candidate (the control, a parent, a following sibling such as a
+ * styled label, the nearest `data-slot`) is compared before and after focus, so a permanent ring or
+ * shadow never counts: only an outline or shadow ring that focus adds, or a border whose colour changes
+ * on focus to an opaque value (a field whose border turns to the ring colour). It measures what the
+ * browser paints, not a token: a ring drawn from a role that passes contrast at 40% opacity still fails
+ * here. A colour it cannot parse fails ("unparsed"). It cannot measure the backdrop behind glass, so
+ * contrast against the surface stays with the token contract. To compare, it blurs and refocuses each
+ * stop once, so focus and blur handlers run. Stops are told apart by their position in the document;
+ * the walk ends when Tab leaves the page or comes back to a stop it has seen, and says so when it stops
+ * at `maxStops` (default 60, a positive integer) with stops left unchecked.
+ * @param {UiKeyboardPage} page
+ * @param {{ maxStops?: number }} [options]
+ * @returns {Promise<string[]>}
+ */
+export async function checkFocusIndicators(page, options = {}) {
+  const maxStops = options.maxStops ?? 60
+  if (!Number.isInteger(maxStops) || maxStops < 1) throw new RangeError(`checkFocusIndicators: maxStops must be a positive integer, got ${maxStops}`)
+  if (!page.keyboard) throw new TypeError("checkFocusIndicators needs a page with a keyboard (Playwright's page)")
+  const out = []
+  // Start before the first stop even when the page autofocused something: blur it and move the
+  // sequential-focus starting point to the top of the document.
+  await page.evaluate(() => {
+    /** @type {HTMLElement} */ (document.activeElement)?.blur()
+    const selection = getSelection()
+    selection?.removeAllRanges()
+    selection?.collapse(document.body, 0)
+  })
+  const seen = new Set()
+  let first = ""
+  let ended = false
+  for (let i = 0; i <= maxStops; i++) {
+    await page.keyboard.press("Tab")
+    const verdict = await page.evaluate(() => {
+      const el = /** @type {HTMLElement | null} */ (document.activeElement)
+      if (!el || el === document.body) return { done: true }
+      const settle = () => document.getAnimations().forEach((a) => { try { a.finish() } catch { /* endless */ } })
+      const canvas = document.createElement("canvas")
+      canvas.width = canvas.height = 1
+      const ctx = canvas.getContext("2d", { willReadFrequently: true })
+      /** The colour's alpha, or null when the browser rejects it (two different sentinels both survive). */
+      const alpha = (/** @type {string} */ colour) => {
+        if (!ctx) return null
+        ctx.fillStyle = "#123456"
+        ctx.fillStyle = colour
+        const a = ctx.fillStyle
+        ctx.fillStyle = "#654321"
+        ctx.fillStyle = colour
+        if (a === "#123456" && ctx.fillStyle === "#654321") return null
+        ctx.fillStyle = colour
+        ctx.clearRect(0, 0, 1, 1)
+        ctx.fillRect(0, 0, 1, 1)
+        return ctx.getImageData(0, 0, 1, 1).data[3] / 255
+      }
+      /** The colour as an opaque RGB triple over the surface, or null when the browser rejects it. */
+      const composite = (/** @type {string} */ colour) => {
+        if (!ctx) return null
+        ctx.fillStyle = "#123456"
+        ctx.fillStyle = colour
+        const a = ctx.fillStyle
+        ctx.fillStyle = "#654321"
+        ctx.fillStyle = colour
+        if (a === "#123456" && ctx.fillStyle === "#654321") return null
+        ctx.fillStyle = colour
+        ctx.clearRect(0, 0, 1, 1)
+        ctx.fillRect(0, 0, 1, 1)
+        const [r, g, b, al] = ctx.getImageData(0, 0, 1, 1).data
+        const t = al / 255
+        return [r * t + surface[0] * (1 - t), g * t + surface[1] * (1 - t), b * t + surface[2] * (1 - t)]
+      }
+      /** WCAG relative luminance contrast of two opaque RGB triples. */
+      const contrast = (/** @type {number[]} */ x, /** @type {number[]} */ y) => {
+        const lum = (/** @type {number[]} */ c) => {
+          const [r, g, b] = c.map((v) => {
+            const n = v / 255
+            return n <= 0.03928 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4
+          })
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b
+        }
+        const [hi, lo] = [lum(x), lum(y)].sort((p, q) => q - p)
+        return (hi + 0.05) / (lo + 0.05)
+      }
+      /** Opacity the node paints with: its own times every ancestor's. */
+      const opacityOf = (/** @type {Element} */ node) => {
+        let o = 1
+        for (let n = /** @type {Element | null} */ (node); n; n = n.parentElement) o *= parseFloat(getComputedStyle(n).opacity)
+        return o
+      }
+      /** @param {Element} node */
+      const read = (node) => {
+        const s = getComputedStyle(node)
+        /** @type {{ sig: string, colour: string }[]} */
+        const layers = []
+        if (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0) layers.push({ sig: `outline|${s.outlineWidth}|${s.outlineStyle}|${s.outlineColor}`, colour: s.outlineColor })
+        if (s.boxShadow !== "none") {
+          for (const part of s.boxShadow.split(/,(?![^(]*\))/)) {
+            const spread = part.match(/(-?[\d.]+)px/g)?.map((v) => parseFloat(v)) ?? []
+            const colour = part.match(/(?:rgba?|color|oklab|oklch|lab|lch|hsla?)\([^)]*\)/)?.[0]
+            if (spread.length >= 4 && spread[3] > 0 && colour) layers.push({ sig: `shadow|${part.trim()}`, colour })
+          }
+        }
+        const sides = ["Top", "Right", "Bottom", "Left"].map((side) => ({
+          colour: /** @type {any} */ (s)[`border${side}Color`],
+          drawn: /** @type {any} */ (s)[`border${side}Style`] !== "none" && parseFloat(/** @type {any} */ (s)[`border${side}Width`]) > 0,
+        }))
+        return { layers, sides }
+      }
+      /** @param {Element} node */
+      const path = (node) => {
+        const parts = []
+        for (let n = /** @type {Element | null} */ (node); n && n !== document.documentElement; n = n.parentElement) {
+          const same = n.parentElement ? [...n.parentElement.children].filter((c) => c.tagName === n.tagName) : [n]
+          parts.push(`${n.tagName.toLowerCase()}${same.length > 1 ? `:nth-of-type(${same.indexOf(n) + 1})` : ""}`)
+        }
+        return parts.reverse().join(">")
+      }
+      const nodes = [...new Set([el, el.parentElement, el.nextElementSibling, ...(el.nextElementSibling?.querySelectorAll("*") ?? []), el.closest("[data-slot]")].filter((n) => n))].map((n) => /** @type {Element} */ (n))
+      settle()
+      const focused = nodes.map(read)
+      el.blur()
+      settle()
+      const unfocused = nodes.map(read)
+      el.focus()
+      settle()
+      // The surface a border sits on: the nearest background that paints, over white.
+      /** @type {number[]} */
+      let surface = [255, 255, 255]
+      for (let n = /** @type {Element | null} */ (el); n; n = n.parentElement) {
+        const bg = getComputedStyle(n).backgroundColor
+        const c = ctx ? (() => { ctx.fillStyle = "#123456"; ctx.fillStyle = bg; if (ctx.fillStyle === "#123456" && bg.replace(/\s/g, "") !== "#123456") return null; ctx.clearRect(0, 0, 1, 1); ctx.fillRect(0, 0, 1, 1); return ctx.getImageData(0, 0, 1, 1).data })() : null
+        if (c && c[3] > 0) {
+          const t = c[3] / 255
+          surface = [c[0] * t + 255 * (1 - t), c[1] * t + 255 * (1 - t), c[2] * t + 255 * (1 - t)]
+          break
+        }
+      }
+      let strength = 0
+      let unparsed = false
+      /** @type {number | null} */
+      let weak = null
+      nodes.forEach((node, k) => {
+        const o = opacityOf(node)
+        const before = new Set(unfocused[k].layers.map((l) => l.sig))
+        for (const layer of focused[k].layers) {
+          if (before.has(layer.sig)) continue
+          const a = alpha(layer.colour)
+          if (a === null) unparsed = true
+          else strength = Math.max(strength, a * o)
+        }
+        focused[k].sides.forEach((side, j) => {
+          if (!side.drawn || side.colour === unfocused[k].sides[j].colour) return
+          const a = alpha(side.colour)
+          if (a === null) {
+            unparsed = true
+            return
+          }
+          // A border colour counts only if it reaches 3:1 against its unfocused state and the surface
+          // (WCAG 1.4.11: a state indicator needs contrast against the adjacent colours). A barely
+          // different border is reported as weak, with the ratio.
+          const now = composite(side.colour)
+          const was = composite(unfocused[k].sides[j].colour)
+          if (now === null || was === null) {
+            unparsed = true
+            return
+          }
+          const ratio = Math.min(contrast(now, was), contrast(now, surface))
+          if (ratio < 3) {
+            weak = weak === null ? ratio : Math.min(weak, ratio)
+            return
+          }
+          strength = Math.max(strength, a * o)
+        })
+      })
+      const slot = el.closest("[data-slot]")?.getAttribute("data-slot") ?? ""
+      const name = `${el.tagName.toLowerCase()}${slot ? `[data-slot=${slot}]` : ""}${el.id ? `#${el.id}` : ""}`
+      return { done: false, strength, unparsed, weak, name, key: path(el) }
+    })
+    // Right after the reset the first Tab can land on the browser's own UI rather than the page.
+    if (verdict.done && i === 0) continue
+    if (verdict.done) {
+      ended = true
+      break
+    }
+    if (seen.has(verdict.key)) {
+      ended = true
+      // Coming back to the first stop is the page's Tab order wrapping. Any other repeat is a focus trap
+      // or a DOM that changed under us (stops are told apart by position, not identity): say so.
+      if (verdict.key !== first) out.push(`Tab went back to ${verdict.name} before leaving the page (a focus trap, or the page changed while it was walked): later stops were not checked`)
+      break
+    }
+    if (i === maxStops) break
+    if (!first) first = verdict.key
+    seen.add(verdict.key)
+    if (verdict.strength >= 0.85) continue
+    if (verdict.unparsed) out.push(`focus indicator on ${verdict.name} has a colour the check cannot parse (unparsed)`)
+    else if (verdict.weak !== null && verdict.strength < 0.85) out.push(`focus border on ${verdict.name} changes to a colour only ${verdict.weak.toFixed(2)}:1 from its unfocused state and surface: too weak for 3:1 (SC 1.4.11)`)
+    else if (verdict.strength === 0) out.push(`no visible focus indicator on ${verdict.name}`)
+    else out.push(`focus indicator on ${verdict.name} is painted at ${Math.round(verdict.strength * 100)}% opacity: too faint for 3:1 (SC 1.4.11)`)
+  }
+  if (seen.size === 0) out.push("no focusable control was reached by Tab: nothing was checked, so the page cannot pass")
+  if (!ended) out.push(`focus check stopped after ${maxStops} Tab stops with more left unchecked: raise maxStops`)
+  return [...new Set(out)]
+}
+
+/**
  * Playwright tests for every route a product lists, at every width: the layout invariants and axe.
  * Routes are relative, so the Playwright config sets `use.baseURL`. In a product's e2e folder:
  *
@@ -396,7 +603,7 @@ export async function checkAccessibility(page, options = {}) {
  *
  * @param {UiTest} test Playwright's `test`
  * @param {UiExpect} expect Playwright's `expect`
- * @param {{ routes: readonly string[], widths?: readonly number[], height?: number, layout?: Parameters<typeof layoutProblems>[0], axe?: false | { tags?: readonly string[], disable?: string[] } }} config
+ * @param {{ routes: readonly string[], widths?: readonly number[], height?: number, layout?: Parameters<typeof layoutProblems>[0], axe?: false | { tags?: readonly string[], disable?: string[] }, focus?: boolean | { maxStops?: number } }} config
  */
 export function defineUiChecks(test, expect, config) {
   if (!config?.routes?.length) throw new Error("defineUiChecks needs at least one route")
@@ -409,6 +616,12 @@ export function defineUiChecks(test, expect, config) {
           await page.goto(route)
           expect(await checkLayout(page, config.layout)).toEqual([])
         })
+        if (config.focus) {
+          test(`${route} shows a focus indicator at every Tab stop`, async ({ page }) => {
+            await page.goto(route)
+            expect(await checkFocusIndicators(/** @type {UiKeyboardPage} */ (page), typeof config.focus === "object" ? config.focus : {})).toEqual([])
+          })
+        }
         if (config.axe !== false) {
           test(`${route} has no WCAG 2.2 AA violations`, async ({ page }) => {
             await page.goto(route)

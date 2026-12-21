@@ -20,7 +20,7 @@ function command(action: "show-modal" | "close") {
 }
 
 const FOCUS =
-  "outline-none focus-visible:ring-3 focus-visible:ring-[color-mix(in_oklab,var(--ring),transparent_60%)]"
+  "outline-none focus-visible:ring-3 focus-visible:ring-ring"
 
 /**
  * The bar across the top of a page: the brand on one side, the navigation on the other. `floating`
