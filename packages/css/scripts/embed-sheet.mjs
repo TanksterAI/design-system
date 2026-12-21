@@ -27,7 +27,11 @@ export function stripComments(text) {
     const ch = text[i]
     if (ch === '"' || ch === "'") {
       let j = i + 1
-      while (j < text.length && text[j] !== ch) j += text[j] === "\\" ? 2 : 1
+      while (j < text.length && text[j] !== ch) {
+        // A CSS string cannot span a newline: an unterminated quote must not swallow the rule after it.
+        if (text[j] === "\n") throw new Error("fonts.css has an unterminated string")
+        j += text[j] === "\\" ? 2 : 1
+      }
       if (j >= text.length) throw new Error("fonts.css has an unterminated string")
       out += text.slice(i, j + 1)
       i = j + 1

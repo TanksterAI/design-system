@@ -68,4 +68,9 @@ describe("the embedded sheet's font parsing", () => {
     expect(() => stripComments("/* open")).toThrow(/unterminated comment/)
     expect(() => stripComments('a "open')).toThrow(/unterminated string/)
   })
+
+  test("a string that runs into a newline is refused, not extended over the rule after it", () => {
+    const runaway = `@font-face {\n  font-family: "open;\n}\n/* keep */ @font-face {\n  font-family: "x";\n  src: url(./fonts/a.woff2) format("woff2");\n}\n`
+    expect(() => stripComments(runaway)).toThrow(/unterminated string/)
+  })
 })
