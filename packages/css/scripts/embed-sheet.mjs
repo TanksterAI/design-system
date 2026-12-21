@@ -14,6 +14,37 @@ export const EMBEDDED_SHEET_OUTPUT = "tankster.embedded.css"
 const LICENCES = ["LICENSE-Geist.txt", "LICENSE-GeistMono.txt"]
 
 /**
+ * Removes the comments of a stylesheet, but not a comment-like text inside a quoted string (a font-family of
+ * "x/*" must not swallow the rule after it). An unterminated comment or string throws: it cannot be parsed.
+ *
+ * @param {string} text
+ * @returns {string}
+ */
+export function stripComments(text) {
+  let out = ""
+  let i = 0
+  while (i < text.length) {
+    const ch = text[i]
+    if (ch === '"' || ch === "'") {
+      let j = i + 1
+      while (j < text.length && text[j] !== ch) j += text[j] === "\\" ? 2 : 1
+      if (j >= text.length) throw new Error("fonts.css has an unterminated string")
+      out += text.slice(i, j + 1)
+      i = j + 1
+    } else if (ch === "/" && text[i + 1] === "*") {
+      const end = text.indexOf("*/", i + 2)
+      if (end === -1) throw new Error("fonts.css has an unterminated comment")
+      out += " "
+      i = end + 2
+    } else {
+      out += ch
+      i += 1
+    }
+  }
+  return out
+}
+
+/**
  * @param {{ css: string, fontsCss: string, woff2: (file: string) => Buffer, licence: (name: string) => string }} parts
  * @returns {string} the embedded sheet
  */
@@ -21,7 +52,7 @@ export function renderEmbeddedSheet({ css, fontsCss, woff2, licence }) {
   // Comments are removed first, so a commented-out rule is neither embedded nor counted. Rules are then matched
   // case-insensitively, and whatever is left must be empty: a rule the pattern cannot see (an uppercase at-rule
   // that is not flat, an @supports wrapper, an @import) would otherwise be dropped without an error.
-  const stripped = fontsCss.replace(/\/\*[\s\S]*?\*\//g, "")
+  const stripped = stripComments(fontsCss)
   const blocks = stripped.match(/@font-face\s*\{[^{}]*\}/gi) ?? []
   const leftover = stripped.replace(/@font-face\s*\{[^{}]*\}/gi, "").trim()
   if (leftover !== "") throw new Error(`fonts.css has text outside flat @font-face rules: ${leftover.slice(0, 80)}`)

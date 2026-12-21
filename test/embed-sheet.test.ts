@@ -2,7 +2,7 @@
 // refuses; a nested brace would otherwise split a rule and leave a stray brace in the sheet.
 import { describe, expect, test } from "vitest"
 
-import { renderEmbeddedSheet } from "../packages/css/scripts/embed-sheet.mjs"
+import { renderEmbeddedSheet, stripComments } from "../packages/css/scripts/embed-sheet.mjs"
 
 const woff2 = () => Buffer.from([0x77, 0x4f, 0x46, 0x32])
 const parts = (fontsCss: string) => ({
@@ -52,5 +52,20 @@ describe("the embedded sheet's font parsing", () => {
   test("a face wrapped in @supports is refused, not embedded with its condition lost", () => {
     const wrapped = `@supports (x: y) {\n@font-face {\n  font-family: "Geist Variable";\n  src: url(./fonts/a.woff2) format("woff2");\n}\n}\n`
     expect(() => renderEmbeddedSheet(parts(wrapped))).toThrow(/outside flat|nested brace/)
+  })
+
+  test("a comment-like text inside a quoted name does not swallow the rule after it", () => {
+    const quoted = `@font-face {\n  font-family: "x/*";\n  src: url(./fonts/a.woff2) format("woff2");\n}\n@font-face {\n  font-family: "*/";\n  src: url(./fonts/b.woff2) format("woff2");\n}\n`
+    const out = renderEmbeddedSheet(parts(quoted))
+    expect(out.match(/@font-face/g)?.length).toBe(2)
+    expect(out).toContain('"x/*"')
+    expect(out).toContain('"*/"')
+  })
+
+  test("a real face next to a comment still embeds, and an unterminated comment throws", () => {
+    const beside = `/* note */\n${flat}/* another */\n`
+    expect(renderEmbeddedSheet(parts(beside)).match(/@font-face/g)?.length).toBe(1)
+    expect(() => stripComments("/* open")).toThrow(/unterminated comment/)
+    expect(() => stripComments('a "open')).toThrow(/unterminated string/)
   })
 })
