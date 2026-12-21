@@ -97,6 +97,15 @@ function doubleQuoted(text) {
 }
 
 /**
+ * One Fontsource @font-face as fonts.css writes it: the file under fonts/, strings in double quotes.
+ *
+ * @param {string} block the @font-face rule from Fontsource's index.css
+ * @param {string} file the woff2 file it names
+ * @returns {string}
+ */
+export const renderFontFace = (block, file) => doubleQuoted(block.replace(`url(./files/${file})`, `url(./fonts/${file})`))
+
+/**
  * @param {{ css: string, fontsCss: string, woff2: (file: string) => Buffer, licence: (name: string) => string }} parts
  * @returns {string} the embedded sheet
  */

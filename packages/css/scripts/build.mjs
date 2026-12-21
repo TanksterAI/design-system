@@ -30,7 +30,7 @@ import path from "node:path"
 import { placeholders, renderAllStories } from "../../../scripts/stories.mjs"
 import { faviconSvg, markSvg, themeColors } from "./brand-assets.mjs"
 import { renderCheckedSheet, renderHashFile, sha256Hex, SHEET_HASH_FILE, SHEET_MODULE, SHEET_SOURCE } from "./checked-sheet.mjs"
-import { EMBEDDED_SHEET_OUTPUT, embedSheetFromDist } from "./embed-sheet.mjs"
+import { EMBEDDED_SHEET_OUTPUT, embedSheetFromDist, renderFontFace } from "./embed-sheet.mjs"
 
 const root = path.resolve(import.meta.dirname, "..")
 const dist = path.join(root, "dist")
@@ -99,7 +99,7 @@ for (const [name, label] of [
     if (!file) throw new Error(`${name}: an @font-face without a woff2 file`)
     if (!/font-display:\s*swap/.test(block)) throw new Error(`${name}: ${file} is not font-display: swap`)
     copyFileSync(path.join(dir, "files", file), path.join(dist, "fonts", file))
-    faces.push(block.replace(`url(./files/${file})`, `url(./fonts/${file})`).replace(/'/g, '"'))
+    faces.push(renderFontFace(block, file))
     if (/-latin-wght-normal\.woff2$/.test(file)) preload.push(`fonts/${file}`)
   }
   copyFileSync(path.join(dir, "LICENSE"), path.join(dist, "fonts", `LICENSE-${label}.txt`))
