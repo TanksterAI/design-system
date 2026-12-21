@@ -1079,6 +1079,7 @@
     "tankster-approval-card--risk-chips",
     "tankster-approval-card--uncertainty-levels",
     "tankster-ask-panel--answered-and-waiting",
+    "tankster-ask-panel--in-the-products-words",
     "tankster-ask-panel--limit-reached",
     "tankster-ask-panel--no-questions-yet",
     "tankster-ask-panel--refused",
@@ -1224,6 +1225,9 @@
         "answerSource": {
           "optional": true
         },
+        "askingNote": {
+          "optional": true
+        },
         "children": {
           "optional": true
         },
@@ -1242,6 +1246,15 @@
         "heading": {
           "optional": false
         },
+        "id": {
+          "optional": true
+        },
+        "level": {
+          "optional": true
+        },
+        "limitLabel": {
+          "optional": true
+        },
         "maxQuestion": {
           "optional": true
         },
@@ -1255,7 +1268,13 @@
         "remaining": {
           "optional": false
         },
+        "remainingLabel": {
+          "optional": true
+        },
         "submitLabel": {
+          "optional": true
+        },
+        "waitingLabel": {
           "optional": true
         }
       }

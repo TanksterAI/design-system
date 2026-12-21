@@ -44,6 +44,9 @@ export const NoQuestionsYet: Story = {
     await expect(canvas.getByRole("textbox", { name: "Your question" })).toHaveAttribute("maxlength", "300")
     await expect(canvas.getByRole("textbox", { name: "Your question" })).toHaveAccessibleDescription(/3 questions left/)
     await expect(canvas.getByRole("button", { name: "Ask" })).toHaveAttribute("type", "submit")
+    await expect(canvas.getByRole("textbox", { name: "Your question" })).toHaveAccessibleDescription(/does not approve or refuse it/)
+    // The panel is a landmark named by its own heading.
+    await expect(canvas.getByRole("region", { name: "Ask about this request" })).toBeInTheDocument()
   },
 }
 
@@ -117,5 +120,32 @@ export const Refused: Story = {
     await expect(field).toHaveAttribute("aria-invalid", "true")
     await expect(field).toHaveAccessibleDescription(/still open/)
     await expect(canvas.getByRole("alert")).toHaveTextContent("still open")
+  },
+}
+
+// Every fixed sentence in the product's own words, under a card whose heading is the page's level 2.
+export const InTheProductsWords: Story = {
+  render: () => (
+    <div className="flex w-[420px] flex-col gap-6">
+      {ACTION}
+      <AskPanel
+        id="ask-runner"
+        level={3}
+        heading="Questions before you decide"
+        exchanges={[{ question: "Which apps will stop?" }]}
+        remaining={2}
+        action="/oci-runner/approvals/a1b2"
+        askingNote="The request stays open until you decide."
+        waitingLabel="The agent has not answered yet."
+        remainingLabel={(remaining) => `You can ask ${remaining} more.`}
+      />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(canvas.getByRole("heading", { level: 3, name: "Questions before you decide" })).toBeInTheDocument()
+    await expect(canvas.getByRole("region", { name: "Questions before you decide" })).toHaveAttribute("id", "ask-runner")
+    await expect(canvas.getByText("The agent has not answered yet.")).toBeInTheDocument()
+    await expect(canvas.getByRole("textbox", { name: "Your question" })).toHaveAccessibleDescription(/stays open until you decide\. You can ask 2 more\./)
   },
 }
