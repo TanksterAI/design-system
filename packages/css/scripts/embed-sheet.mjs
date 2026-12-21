@@ -28,9 +28,11 @@ export function stripComments(text) {
     if (ch === '"' || ch === "'") {
       let j = i + 1
       while (j < text.length && text[j] !== ch) {
-        // A CSS string cannot span a newline: an unterminated quote must not swallow the rule after it.
-        if (text[j] === "\n") throw new Error("fonts.css has an unterminated string")
-        j += text[j] === "\\" ? 2 : 1
+        // A CSS string cannot span a newline (LF, CR, CRLF or FF): an unterminated quote must not
+        // swallow the rule after it. An escaped newline is a continuation, and CRLF is one newline.
+        if (text[j] === "\n" || text[j] === "\r" || text[j] === "\f") throw new Error("fonts.css has an unterminated string")
+        if (text[j] === "\\") j += text.startsWith("\r\n", j + 1) ? 3 : 2
+        else j += 1
       }
       if (j >= text.length) throw new Error("fonts.css has an unterminated string")
       out += text.slice(i, j + 1)

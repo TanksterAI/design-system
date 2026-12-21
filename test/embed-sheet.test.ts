@@ -73,4 +73,14 @@ describe("the embedded sheet's font parsing", () => {
     const runaway = `@font-face {\n  font-family: "open;\n}\n/* keep */ @font-face {\n  font-family: "x";\n  src: url(./fonts/a.woff2) format("woff2");\n}\n`
     expect(() => stripComments(runaway)).toThrow(/unterminated string/)
   })
+
+  test.each([["CR", "\r"], ["FF", "\f"]])("a string that runs into a bare %s is refused", (_name, nl) => {
+    const runaway = `@font-face {${nl}  font-family: "open;${nl}}${nl}/* keep */ @font-face {${nl}  font-family: "x";${nl}}${nl}`
+    expect(() => stripComments(runaway)).toThrow(/unterminated string/)
+  })
+
+  test("a backslash followed by CRLF is one continuation inside a string", () => {
+    const text = 'a "x\\\r\ny" b'
+    expect(stripComments(text)).toBe(text)
+  })
 })
