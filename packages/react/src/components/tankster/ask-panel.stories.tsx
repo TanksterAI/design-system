@@ -44,7 +44,7 @@ export const NoQuestionsYet: Story = {
     await expect(canvas.getByRole("textbox", { name: "Your question" })).toHaveAttribute("maxlength", "300")
     await expect(canvas.getByRole("textbox", { name: "Your question" })).toHaveAccessibleDescription(/3 questions left/)
     await expect(canvas.getByRole("button", { name: "Ask" })).toHaveAttribute("type", "submit")
-    await expect(canvas.getByRole("textbox", { name: "Your question" })).toHaveAccessibleDescription(/does not approve or refuse it/)
+    await expect(canvas.getByRole("textbox", { name: "Your question" })).toHaveAccessibleDescription(/does not approve or refuse this request/)
     // The panel is a landmark named by its own heading.
     await expect(canvas.getByRole("region", { name: "Ask about this request" })).toBeInTheDocument()
   },

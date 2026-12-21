@@ -39,7 +39,7 @@ function AskPanel({
   answerLabel = "The agent says",
   answerSource,
   submitLabel = "Ask",
-  askingNote = "Asking does not approve or refuse it.",
+  askingNote = "Asking does not approve or refuse this request.",
   waitingLabel = "Waiting for an answer.",
   limitLabel = "No questions are left for this request.",
   remainingLabel = questionsLeft,

@@ -726,7 +726,7 @@ describe("AskPanel", () => {
 
   test("the hint says asking decides nothing, and a product can say it in its own words", () => {
     const text = (html: string) => html.replaceAll("<!-- -->", "")
-    expect(text(panel())).toContain("Asking does not approve or refuse it. 3 questions left.")
+    expect(text(panel())).toContain("Asking does not approve or refuse this request. 3 questions left.")
     expect(text(panel())).not.toContain("Asking changes nothing")
     const own = text(panel({ askingNote: "The request stays open." }))
     expect(own).toContain("The request stays open. 3 questions left.")
