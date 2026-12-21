@@ -1,5 +1,56 @@
 # @tanksterai/tokens
 
+## 1.10.0
+
+### Minor Changes
+
+- 4c5c4b6: Add `AskPanel`: the owner's questions to an agent under an approval, with the answers quoted as the agent's claims. It posts a native form (no script), says how many questions are left, and wires its error to the field.
+- 934a407: Add motion tokens by role. Durations `--duration-feedback` (150 ms), `--duration-state` (250 ms), `--duration-overlay` (450 ms) and `--duration-hero` (700 ms, once per screen); matching easings `--easing-feedback`, `-state`, `-overlay`, `-hero` and a new `--easing-exit`; an exit factor `--motion-exit-factor` (0.6) and a stagger ceiling `--motion-stagger-step` / `--motion-stagger-ceiling`. Tailwind gets `duration-feedback|state|overlay|hero` (and `-exit` variants) and `ease-feedback|state|overlay|hero|exit`. Components adopt them only where the value was already the same, so nothing looks different. The 1.9.0 utilities `duration-150` and `duration-(--duration-base)` stay as deprecated aliases with the same values, so nothing that uses them breaks; they are removed in a future major. `test/budgets.test.ts` now checks the tokens, bans `transition: all` and keeps the infinite-animation cap.
+
+### Patch Changes
+
+- 84c5682: Darken the light theme's `--destructive` from `oklch(0.48 0.18 25)` to `oklch(0.47 0.18 25)`, so destructive text on the 20% destructive tint over the raised surface (the destructive button's hover tint) reaches 4.5:1 (it measured 4.41:1). This is a value correction to meet the existing contrast contract, not a new or renamed token, so it is a patch. The dark theme is unchanged.
+- 84c5682: Lock more of the contrast contract in tests: status tints on the raised surface, the surface tiers (text, control edge, step apart) and every status role on a modal's glass. No token value changed.
+
+## 1.9.0
+
+No changes in this release.
+
+## 1.8.0
+
+No changes in this release.
+
+## 1.7.0
+
+### Minor Changes
+
+- 55e901d: The site frame for a marketing site, and motion for pages and disclosures:
+  
+  - `SiteHeader floating`: a glass pill that stays at the top as the page scrolls, carried unchanged across page transitions.
+  - `SiteNav menu="sheet"`: on a phone, a full-screen sheet on the native modal `<dialog>`, opened and closed by invoker commands with no script. It keeps keyboard focus inside it, makes the page behind it inert, closes on Escape and returns focus to Menu. Menu and Close sit in the same place. It is named by a hidden `site-menu-title` heading. `sheet` and `sheetBrand` set what it shows; the default `menu="panel"` is unchanged. Its bar and links sit on glass over the page's glow. Invoker commands need Chrome 135, Firefox 144 or Safari 26.2: a product that uses the sheet ships the invokers polyfill under its own CSP nonce, or keeps the panel. Mark one link per page `current`: two pills cancel a page transition.
+  - `SiteMenuGroup` (a labelled list) and `SiteMenuLink` (a large link with a line on what it holds) fill the sheet.
+  - `SiteNavLink look="pill"`: the current page as a filled pill, with `view-transition-name: nav-pill`.
+  - `@tanksterai/css/transitions.css`, opt in: cross-document page transitions (the page cross-fades and settles; the header stays; the pill runs to the new page). A file of its own, so an app's screens never animate between pages unless it asks.
+  - `Collapsible` opens and closes by growing to its content's height where the browser supports `::details-content` and `interpolate-size`, and at once under reduced motion.
+  - `@tanksterai/css/ui-checks`: `layoutProblems`, `checkLayout` and `checkAccessibility` switch that opening off while they measure (through CSSOM, so it holds under a nonce-only CSP, and they report it if it does not take), so a disclosure just opened on a rendered page is measured, and checked by axe, at its full height rather than as still closed.
+  - Forced colours: the sheet's Close button and links get the system focus outline; the current sheet link keeps an outline.
+
+## 1.6.0
+
+No changes in this release.
+
+## 1.5.0
+
+### Minor Changes
+
+- 1241b40: Add `UncertaintyMeter` (how much of a request is understood, in words: Known, Partly known, Not known, with what is not known listed under it; an unknown is hollow and dashed, never green or red) and `Evidence` (a claim that opens, on the native `<details>`, to the request field and value it came from).
+
+## 1.4.0
+
+### Minor Changes
+
+- e90a79d: Add `RichText`: free-flowing words with structure (paragraphs, numbered and bulleted lists, bold, inline code) for a fact whose value is more than one line, such as the statements an approval would grant. The product builds plain elements from text; the component styles them by element.
+
 ## 1.3.0
 
 ### Minor Changes

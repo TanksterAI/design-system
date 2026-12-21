@@ -27,7 +27,8 @@
     "test:browser": "vitest run --project='stories-*' --project='recipes-*'",
     "gates": "node scripts/api.mjs --check && node scripts/agents.mjs --check && node scripts/breaking.mjs",
     "changeset:check": "node scripts/changeset-check.mjs",
-    "version-packages": "changeset version && npm run build -w @tanksterai/tokens && npm install --package-lock-only --ignore-scripts --no-audit --no-fund",
+    "refresh-fixture": "npm run build -w @tanksterai/css && node packages/css/scripts/write-anchor.mjs",
+    "version-packages": "changeset version && npm run build && node packages/css/scripts/write-anchor.mjs && npm install --package-lock-only --ignore-scripts --no-audit --no-fund",
     "storybook": "npm run build && storybook dev -p 6006",
     "build-storybook": "npm run build && storybook build -o storybook-static",
     "design-artifact": "node scripts/design-artifact.mjs"
@@ -50,11 +51,14 @@
     "storybook": "10.6.5",
     "typescript": "7.0.2",
     "typescript-api": "npm:typescript@5.9.3",
-    "vite": "8.3.5",
+    "vite": "8.3.7",
     "vitest": "5.0.5",
     "wrangler": "4.156.0"
   },
   "overrides": {
-    "glob": "14.0.3"
+    "glob": "14.0.7",
+    "ws": "8.23.1",
+    "semver@^6.0.0": "6.3.2",
+    "semver@^7.0.0": "7.8.6"
   }
 }

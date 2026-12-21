@@ -17,7 +17,7 @@
     "muted-foreground": {"$value": "{color.char-420}", "$description": "Secondary text"},
     "accent": {"$value": "{color.paper-930}", "$description": "Neutral hover fill (not the brand accent: that is primary)"},
     "accent-foreground": {"$value": "{color.char-200}", "$description": "Text on accent"},
-    "destructive": {"$value": "{color.red-480}", "$description": "Errors and destructive actions: text, tints and the solid danger fill"},
+    "destructive": {"$value": "{color.red-470}", "$description": "Errors and destructive actions: text, tints and the solid danger fill"},
     "destructive-foreground": {"$value": "{color.snow}", "$description": "Text on a solid danger fill"},
     "destructive-hover": {"$value": "{color.red-420}", "$description": "Solid danger fill, hovered"},
     "success": {"$value": "{color.mint-470}", "$description": "Success: done, saved, healthy"},
