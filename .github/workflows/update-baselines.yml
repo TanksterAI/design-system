@@ -146,4 +146,4 @@ jobs:
       PR: ${{ github.event.pull_request.number }}
     steps:
       - name: Remove the update-baselines label
-        run: gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --remove-label update-baselines
+        run: gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --remove-label update-baselines || true
