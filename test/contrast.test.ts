@@ -39,7 +39,7 @@ function surfaces(t: Record<string, string>) {
   return { c, rgb, bg, backdrops, glass, inset, tint, mixed, dialog }
 }
 
-describe.each(Object.entries(THEMES))("%s theme", (_, t) => {
+describe.each(Object.entries(THEMES))("%s theme", (_themeName, t) => {
   const s = surfaces(t)
   const textSurfaces: [string, Rgb[]][] = [
     ["background", [s.bg]],
@@ -59,6 +59,28 @@ describe.each(Object.entries(THEMES))("%s theme", (_, t) => {
       }
     },
   )
+
+  // The surface tiers that exist today (background, popover, raised): text reads on each, each steps
+  // apart from the one beneath, and a control edge and the divider still show on them.
+  test("the surface tiers hold text and step apart", () => {
+    for (const tier of ["background", "popover", "surface-raised"]) {
+      expect(contrast(s.rgb("foreground"), s.rgb(tier)), `foreground on ${tier}`).toBeGreaterThanOrEqual(TEXT)
+      expect(contrast(s.rgb("muted-foreground"), s.rgb(tier)), `muted-foreground on ${tier}`).toBeGreaterThanOrEqual(TEXT)
+      expect(contrast(s.rgb("input"), s.rgb(tier)), `input edge on ${tier}`).toBeGreaterThanOrEqual(UI)
+    }
+    expect(contrast(s.rgb("popover"), s.rgb("surface-raised")), "raised is distinguishable from popover").toBeGreaterThan(1.02)
+    // Popover sits directly on the background, so it must step apart from it too (measured: dark 1.0708,
+    // light 1.0759; 1.05 leaves room for either theme to move a little and still show the step).
+    expect(contrast(s.rgb("popover"), s.rgb("background")), "popover is distinguishable from background").toBeGreaterThan(1.05)
+  })
+
+  // Every status role as text on glass over a modal's backdrop (the page behind at 70%): the pairs the
+  // dialog tests above assume, spelled out for each status role.
+  test("status roles stay readable on a modal's glass over the brightest page content", () => {
+    for (const role of ["brand-text", "success", "warning", "destructive", "signal"]) {
+      expect(worst(s.rgb(role), s.dialog), `${role} on a dialog's glass`).toBeGreaterThanOrEqual(TEXT)
+    }
+  })
 
   test("text on filled and hover surfaces", () => {
     const pairs: [string, string][] = [
@@ -92,6 +114,7 @@ describe.each(Object.entries(THEMES))("%s theme", (_, t) => {
     ["glass", s.glass],
     ["glass-inset", s.inset],
     ["popover", [s.rgb("popover")]],
+    ["surface-raised", [s.rgb("surface-raised")]],
   ]
 
   test("tinted badges, buttons, alerts, steps, outcomes and the orbit chip keep their text readable", () => {

@@ -23,6 +23,7 @@ const { Segmented, SegmentedOption, Tabs, TabsList, TabsTrigger, TabsContent } =
 const { StatusIndicator, Switch, Meter, Steps, Step, Field, FieldLabel, FieldDescription, FieldError } = ui
 const { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription, DialogClose } = ui
 const { Outcome, ActionCard, ActionCardHeader, ActionCardTitle, ActionFacts, ActionFact, AiCheck, ClaimQuote, Evidence, RichText, RiskChip, UncertaintyMeter } = ui
+const { AskPanel } = ui
 const { Collapsible, CollapsibleTrigger, CollapsibleContent, CodeBlock, KeyValueTable, ShortId, shortenId, AI_CHECK_LABEL } = ui
 const { Actions, Stat, StatGroup, Table, TableHeader, TableBody, TableFooter, TableHead, TableRow, TableCell, TableCaption } = ui
 const { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent, EmptyMedia, Timeline, TimelineItem, Sparkline, sparklinePoints } = ui
@@ -110,6 +111,13 @@ const EVERY_COMPONENT = (
         <ClaimQuote label="Claude says why" source="Claude Code">
           It is stuck.
         </ClaimQuote>
+        <AskPanel
+          heading="Ask about this request"
+          exchanges={[{ question: "Which apps?", answer: "The blog." }, { question: "Is it reversible?" }]}
+          remaining={1}
+          action="/oci-runner/approvals/a1b2"
+          answerSource="Claude Code, session 3f2a"
+        />
         <AiCheck state="mismatch">Says restart, does terminate.</AiCheck>
         <RichText>
           <p>

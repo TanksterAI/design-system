@@ -125,7 +125,7 @@ function SiteNav({
             "fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none flex-col overflow-y-auto overscroll-contain border-0 bg-background bg-[radial-gradient(120%_60%_at_0%_0%,var(--glow-1),transparent_70%)] p-0 text-foreground open:flex",
             "backdrop:bg-transparent",
             // It rises and fades in; under reduced motion it simply appears (theme.css's one rule).
-            "opacity-0 translate-y-3 transition-[opacity,translate,display,overlay] transition-discrete duration-(--duration-base) ease-out open:translate-y-0 open:opacity-100 starting:open:translate-y-3 starting:open:opacity-0",
+            "opacity-0 translate-y-3 transition-[opacity,translate,display,overlay] transition-discrete duration-state ease-state open:translate-y-0 open:opacity-100 starting:open:translate-y-3 starting:open:opacity-0",
           )}
         >
           <h2 id={`${MENU_ID}-title`} className="sr-only">

@@ -19,10 +19,19 @@
       "--destructive-hover",
       "--duration-base",
       "--duration-fast",
+      "--duration-feedback",
+      "--duration-hero",
+      "--duration-overlay",
       "--duration-slow",
+      "--duration-state",
+      "--easing-exit",
+      "--easing-feedback",
+      "--easing-hero",
       "--easing-out",
+      "--easing-overlay",
       "--easing-spring",
       "--easing-standard",
+      "--easing-state",
       "--font-family-mono",
       "--font-family-sans",
       "--font-family-voice",
@@ -38,6 +47,9 @@
       "--input",
       "--inset",
       "--line",
+      "--motion-exit-factor",
+      "--motion-stagger-ceiling",
+      "--motion-stagger-step",
       "--muted",
       "--muted-foreground",
       "--popover",
@@ -371,8 +383,11 @@
     "duration-150",
     "duration-200",
     "duration-300",
+    "duration-feedback",
+    "duration-state",
     "ease-out",
     "ease-spring",
+    "ease-state",
     "end-1",
     "end-3",
     "file:bg-transparent",
@@ -858,6 +873,11 @@
     "alert-description",
     "alert-title",
     "ambient-backdrop",
+    "ask-exchanges",
+    "ask-form",
+    "ask-limit",
+    "ask-panel",
+    "ask-waiting",
     "badge",
     "budget-item",
     "budget-list",
@@ -1058,6 +1078,10 @@
     "tankster-approval-card--request-details",
     "tankster-approval-card--risk-chips",
     "tankster-approval-card--uncertainty-levels",
+    "tankster-ask-panel--answered-and-waiting",
+    "tankster-ask-panel--limit-reached",
+    "tankster-ask-panel--no-questions-yet",
+    "tankster-ask-panel--refused",
     "tankster-building-blocks--action-row",
     "tankster-building-blocks--facts",
     "tankster-building-blocks--marks",
@@ -1187,6 +1211,54 @@
     "AmbientBackdrop": {
       "kind": "component",
       "props": {}
+    },
+    "AskPanel": {
+      "kind": "component",
+      "props": {
+        "action": {
+          "optional": false
+        },
+        "answerLabel": {
+          "optional": true
+        },
+        "answerSource": {
+          "optional": true
+        },
+        "children": {
+          "optional": true
+        },
+        "error": {
+          "optional": true
+        },
+        "exchanges": {
+          "optional": false
+        },
+        "fieldLabel": {
+          "optional": true
+        },
+        "fieldName": {
+          "optional": true
+        },
+        "heading": {
+          "optional": false
+        },
+        "maxQuestion": {
+          "optional": true
+        },
+        "method": {
+          "optional": true,
+          "values": [
+            "get",
+            "post"
+          ]
+        },
+        "remaining": {
+          "optional": false
+        },
+        "submitLabel": {
+          "optional": true
+        }
+      }
     },
     "Badge": {
       "kind": "component",

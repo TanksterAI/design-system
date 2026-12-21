@@ -32,6 +32,24 @@ test("index.json lists every packaged file (SVG and PNG) with its use, and nothi
   for (const use of Object.values(index)) expect(use.length).toBeGreaterThan(0);
 });
 
+// Named, not counted: a product dropped, renamed or swapped for another fails.
+const PRODUCTS = [
+  "attache",
+  "browser-relay",
+  "cerberus-review",
+  "dionysus",
+  "grit",
+  "horae",
+  "keymaster",
+  "mcp-commerce",
+  "mcp-trust",
+  "night-ledger",
+  "portfolio-watch",
+  "quarterdeck",
+  "tankster-ui",
+  "trading-agent-guard",
+];
+
 test("the kit has the master's parts and all fourteen products", () => {
   for (const f of [
     "mark",
@@ -47,8 +65,8 @@ test("the kit has the master's parts and all fourteen products", () => {
       .filter((f) => f.startsWith("svg/products/"))
       .map((f) => f.split("/")[2]),
   );
-  expect(products.size).toBe(14);
-  for (const p of products)
+  expect([...products].sort()).toEqual(PRODUCTS);
+  for (const p of PRODUCTS)
     for (const f of ["symbol", "symbol-animated", "lockup", "lockup-animated"])
       expect(svgs).toContain(`svg/products/${p}/${f}.svg`);
   for (const f of [
@@ -62,6 +80,18 @@ test("the kit has the master's parts and all fourteen products", () => {
     expect(all).toContain(`png/${f}.png`);
 });
 
+// The keyTimes lists that have times inside the loop (not 0 or 1) and none of them with three decimals or more.
+function coarseKeyTimes(svg: string): string[] {
+  return Array.from(svg.matchAll(/\skeyTimes="([^"]*)"/g), (m) => m[1]).filter((list) => {
+    const inner = list.split(";").map((t) => t.trim()).filter((t) => t !== "" && Number(t) !== 0 && Number(t) !== 1);
+    return inner.length > 0 && inner.every((t) => (t.split(".")[1]?.length ?? 0) < 3);
+  });
+}
+
+test("the timing check catches a rounded list beside a precise one", () => {
+  expect(coarseKeyTimes('<a keyTimes="0;0.1234;1"/><b keyTimes="0;0.1;0.2;1"/>')).toEqual(["0;0.1;0.2;1"]);
+});
+
 describe.each(svgs)("%s", (file) => {
   const text = readFileSync(path.join(DIST, file), "utf8");
   test("is a self-contained SVG: no script, event handler, style attribute or outside reference", () => {
@@ -70,8 +100,11 @@ describe.each(svgs)("%s", (file) => {
     expect(text).not.toMatch(/\son[a-z]+\s*=/i);
     expect(text).not.toMatch(/\sstyle\s*=/i);
     expect(text).not.toMatch(/@import/i);
-    // Every reference stays inside the file: hrefs and url() may only point at an id in it, in any quoting.
-    for (const [, ref] of text.matchAll(/\s(?:xlink:)?(?:href|src)\s*=\s*["']?([^"'\s>]*)/gi)) expect(ref).toMatch(/^#/);
+    // Every reference stays inside the file. No backslash, so no CSS escape can spell url() or @import another way,
+    // and none of the CSS or SVG forms that take an address as a plain string; hrefs and url() may only point at an id.
+    expect(text).not.toContain("\\");
+    expect(text).not.toMatch(/image-set\(|image\(|cross-fade\(|src\(|<!DOCTYPE|<!ENTITY|<\?xml-stylesheet|xml:base/i);
+    for (const [, ref] of text.matchAll(/(?<![\w-])(?:[\w-]+:)?(?:href|src)\s*=\s*["']?([^"'\s>]*)/gi)) expect(ref).toMatch(/^#/);
     for (const [, ref] of text.matchAll(/url\(\s*["']?([^"')\s]*)/gi)) expect(ref).toMatch(/^#/);
   });
   test(
@@ -81,7 +114,11 @@ describe.each(svgs)("%s", (file) => {
       expect(moves).toBe(file.includes("-animated"));
       // Timings keep their precision: rounding keyTimes to a tenth of the loop once turned the letter-by-letter
       // electrocution into jumps of almost a second.
-      if (moves) expect(text).toMatch(/keyTimes="[^"]*\d\.\d{3}/);
+      // Every keyTimes list is checked on its own, so one precise attribute cannot vouch for a rounded one.
+      if (moves) {
+        expect(text).toContain("keyTimes=");
+        expect(coarseKeyTimes(text)).toEqual([]);
+      }
       // Under reduced motion every moving layer (.mo) is hidden and the still (.st, hidden otherwise) shows.
       if (moves)
         expect(text).toContain(

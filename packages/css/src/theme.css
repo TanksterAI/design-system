@@ -91,11 +91,18 @@
   --ease-out: var(--easing-out);
   --ease-standard: var(--easing-standard);
   --ease-spring: var(--easing-spring);
+  /* Motion by role (tokens/motion.tokens.json): durations are the `duration-feedback`, `-state`,
+     `-overlay` and `-hero` utilities below; the exit variants multiply by --motion-exit-factor. */
+  --ease-feedback: var(--easing-feedback);
+  --ease-state: var(--easing-state);
+  --ease-overlay: var(--easing-overlay);
+  --ease-hero: var(--easing-hero);
+  --ease-exit: var(--easing-exit);
 }
 
 @theme {
   --animate-signal-pulse: signal-pulse 2.4s ease-in-out 3;
-  --animate-rise: rise 0.45s var(--easing-spring) both;
+  --animate-rise: rise var(--duration-overlay) var(--easing-hero) both;
   --animate-orbit: orbit 2.8s linear infinite;
   /* A line drawn in once (Sparkline): the image is revealed left to right by a clip. */
   --animate-draw: draw 0.9s var(--easing-out) both;
@@ -128,6 +135,40 @@
  * Frosted glass. Text never relies on the blur: the fill alone keeps every text role at 4.5:1 over
  * the brightest glow, and wherever transparency is unwanted or unsupported the panel turns opaque.
  */
+@utility duration-feedback {
+  --tw-duration: var(--duration-feedback);
+  transition-duration: var(--duration-feedback);
+}
+@utility duration-state {
+  --tw-duration: var(--duration-state);
+  transition-duration: var(--duration-state);
+}
+@utility duration-overlay {
+  --tw-duration: var(--duration-overlay);
+  transition-duration: var(--duration-overlay);
+}
+@utility duration-hero {
+  --tw-duration: var(--duration-hero);
+  transition-duration: var(--duration-hero);
+}
+/* Exits are quicker than the entrance they undo. */
+@utility duration-feedback-exit {
+  --tw-duration: calc(var(--duration-feedback) * var(--motion-exit-factor));
+  transition-duration: calc(var(--duration-feedback) * var(--motion-exit-factor));
+}
+@utility duration-state-exit {
+  --tw-duration: calc(var(--duration-state) * var(--motion-exit-factor));
+  transition-duration: calc(var(--duration-state) * var(--motion-exit-factor));
+}
+@utility duration-overlay-exit {
+  --tw-duration: calc(var(--duration-overlay) * var(--motion-exit-factor));
+  transition-duration: calc(var(--duration-overlay) * var(--motion-exit-factor));
+}
+@utility duration-hero-exit {
+  --tw-duration: calc(var(--duration-hero) * var(--motion-exit-factor));
+  transition-duration: calc(var(--duration-hero) * var(--motion-exit-factor));
+}
+
 @utility glass {
   background-color: var(--glass);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
@@ -378,6 +419,16 @@
   }
   /* The solid danger button keeps system colours like every other button. */
   [data-variant="destructive-solid"] {
+    background-color: ButtonFace;
+    border-color: ButtonText;
+    color: ButtonText;
+  }
+  /* The primary fill keeps system colours too. In the light theme its text stayed the theme's near-white
+     on the system's white (about 1.02:1), so the text and fill are set here, not left to the forced
+     palette. Only the primary button and the default badge: glow-primary also lights the decorative
+     spark on tabs and segmented controls, which must keep their own fill. */
+  :is(button, [data-slot="button"]).glow-primary,
+  [data-slot="badge"][data-variant="default"] {
     background-color: ButtonFace;
     border-color: ButtonText;
     color: ButtonText;
@@ -633,5 +684,22 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  /* The universal selector does not reach a meter's fill (the Meter transitions its width). Each
+     pseudo-element is its own rule: a browser drops a whole selector list for one it does not know. */
+  ::-webkit-meter-bar {
+    transition-duration: 0.01ms !important;
+  }
+  ::-webkit-meter-optimum-value {
+    transition-duration: 0.01ms !important;
+  }
+  ::-webkit-meter-suboptimum-value {
+    transition-duration: 0.01ms !important;
+  }
+  ::-webkit-meter-even-less-good-value {
+    transition-duration: 0.01ms !important;
+  }
+  ::-moz-meter-bar {
+    transition-duration: 0.01ms !important;
   }
 }
