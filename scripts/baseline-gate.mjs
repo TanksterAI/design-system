@@ -70,13 +70,34 @@ export function parseReview(text) {
 }
 
 /**
- * The blob of every review record the history of `base` has held.
+ * What a record says, however its file is written: layout, key order and extra keys change nothing.
+ * @param {string} text
+ */
+function canonical(text) {
+  const { base, reviewer, date, finding, changes } = JSON.parse(text)
+  const pairs = Object.entries(changes ?? {}).sort(([a], [b]) => (a < b ? -1 : 1))
+  return JSON.stringify([base, reviewer, date, finding, pairs])
+}
+
+/**
+ * Every review record the history of `base` has held, as canonical() text.
  * @param {string} cwd
  * @param {string} base
  */
 function earlierRecords(cwd, base) {
   const log = git(cwd, "log", "-m", "--full-history", "--no-renames", "--no-abbrev", "--raw", "--format=", base, "--", REVIEWS)
-  return new Set(log.split("\n").flatMap((line) => (line.startsWith(":") ? [line.split(" ")[3]] : [])))
+  const blobs = new Set(log.split("\n").flatMap((line) => (line.startsWith(":") ? [line.split(" ")[3]] : [])))
+  const said = new Set()
+  for (const blob of blobs) {
+    if (/^0+$/.test(blob)) continue
+    const text = git(cwd, "cat-file", "blob", blob)
+    try {
+      said.add(canonical(text))
+    } catch {
+      // Not JSON: it never was a record.
+    }
+  }
+  return said
 }
 
 /**
@@ -105,13 +126,14 @@ export function check(cwd, base) {
   const earlier = earlierRecords(cwd, base)
   for (const file of changesSince(cwd, base, REVIEWS)) {
     if (file.status !== "A" || !file.path.endsWith(".json")) continue
-    if (earlier.has(file.newSha)) {
-      problems.push(`${file.path} is a copy of an earlier record: it approves nothing`)
-      continue
-    }
     let review
     try {
-      review = parseReview(git(cwd, "cat-file", "blob", file.newSha))
+      const text = git(cwd, "cat-file", "blob", file.newSha)
+      review = parseReview(text)
+      if (earlier.has(canonical(text))) {
+        problems.push(`${file.path} is a copy of an earlier record: it approves nothing`)
+        continue
+      }
     } catch (e) {
       problems.push(`${file.path} is not a valid review record: ${/** @type {Error} */ (e).message}`)
       continue

@@ -1,16 +1,18 @@
 // The pictures a reviewer looks at: for every visual baseline changed since the base, <name>.old.png,
 // <name>.new.png and <name>.diff.png (changed pixels in magenta over a faded copy of the new one), and
-// an index.md listing them. <name> is the baseline's path under __screenshots__ without ".png". An added baseline has only .new.png, a deleted one only .old.png.
+// an index.md listing them. <name> is the baseline's path under __screenshots__ without ".png". Beside
+// them, comparison.json holds exactly which pictures these are: baseline-record.mjs records that. An added baseline has only .new.png, a deleted one only .old.png.
 //
 // Usage: node scripts/baseline-images.mjs [--base origin/main] [--out build/visual-review]
-// Fetch first, check out the branch, and pass an empty or missing directory as --out.
+// Fetch and merge the base into the branch first (CI checks the merged result), and pass an empty or
+// missing directory as --out.
 import { execFileSync } from "node:child_process"
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { parseArgs } from "node:util"
 import { crc32, deflateSync, inflateSync } from "node:zlib"
 
-import { changesSince, git, SHOTS } from "./baseline-gate.mjs"
+import { changesSince, git, recorded, SHOTS } from "./baseline-gate.mjs"
 
 /**
  * Decodes what Chromium's screenshots are (8 bits a channel, RGB or RGBA, not interlaced) to RGBA.
@@ -91,6 +93,8 @@ export function diffPng(before, after) {
       const inB = x < b.width && y < b.height
       const i = (y * a.width + x) * 4
       const j = (y * b.width + x) * 4
+      // In neither picture (their sizes differ both ways): nothing to compare.
+      if (!inA && !inB) continue
       if (!inA || !inB || a.rgba.readUInt32BE(i) !== b.rgba.readUInt32BE(j)) {
         changed++
         rgba.set([255, 0, 255], at)
@@ -107,6 +111,9 @@ function main() {
   const { values } = parseArgs({ options: { base: { type: "string", default: "origin/main" }, out: { type: "string", default: "build/visual-review" } } })
   const cwd = git(process.cwd(), "rev-parse", "--show-toplevel").trim()
   const base = git(cwd, "merge-base", values.base, "HEAD").trim()
+  if (base !== git(cwd, "rev-parse", `${values.base}^{commit}`).trim()) {
+    throw new Error(`this branch does not hold all of ${values.base}: merge ${values.base} into it first, as CI compares the merged result`)
+  }
   const out = path.resolve(values.out)
   mkdirSync(out, { recursive: true })
   if (readdirSync(out).length) throw new Error(`${out} is not empty: pictures of an earlier run would be mistaken for these`)
@@ -131,6 +138,8 @@ function main() {
     lines.push(`- ${name}: ${note}`)
   }
   writeFileSync(path.join(out, "index.md"), `${lines.join("\n")}\n`)
+  const comparison = { base, changes: Object.fromEntries(changes.map((c) => [c.path, recorded(c)])) }
+  writeFileSync(path.join(out, "comparison.json"), `${JSON.stringify(comparison, null, 2)}\n`)
   console.log(lines.join("\n"))
   console.log(`\nPictures in ${out}`)
 }

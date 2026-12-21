@@ -53,7 +53,13 @@ const script = (cwd: string, name: string, args: string[] = [], env: Record<stri
 
 const PR = { GITHUB_EVENT_NAME: "pull_request", BASE_REF: "main", DEFAULT_BRANCH: "main" }
 const gate = (cwd: string, env: Record<string, string> = PR) => script(cwd, "baseline-gate.mjs", [], env)
-const review = (cwd: string) => script(cwd, "baseline-record.mjs", ["--reviewer", "reviewer-agent", "--finding", "the grey is darker, as intended"])
+/** As the reviewer does: the pictures first, then the record of that comparison. */
+function review(cwd: string) {
+  const out = mkdtempSync(path.join(tmpdir(), "pictures-"))
+  const images = script(cwd, "baseline-images.mjs", ["--out", out])
+  if (images.code !== 0) return images
+  return script(cwd, "baseline-record.mjs", ["--pictures", out, "--reviewer", "reviewer-agent", "--finding", "the grey is darker, as intended"])
+}
 const records = (cwd: string) => (existsSync(path.join(cwd, REVIEWS)) ? readdirSync(path.join(cwd, REVIEWS)) : [])
 const blob = (cwd: string, file: string) => git(cwd, "rev-parse", `HEAD:${file}`)
 
@@ -335,6 +341,66 @@ describe("pictures nobody compared do not pass", { timeout: 60_000 }, () => {
   })
 })
 
+describe("a record says what was looked at, and nothing else is lost", { timeout: 60_000 }, () => {
+  test("a reformatted copy of an earlier record does not count either", () => {
+    const { cwd } = repo()
+    write(cwd, `${SHOTS}/a.png`, picture(11))
+    commit(cwd)
+    approve(cwd)
+    land(cwd)
+    write(cwd, `${SHOTS}/a.png`, picture(10))
+    commit(cwd, "revert the picture")
+    land(cwd)
+    write(cwd, `${SHOTS}/a.png`, picture(11))
+    const [old] = records(cwd)
+    const { changes, finding, ...rest } = JSON.parse(readFileSync(path.join(cwd, REVIEWS, old), "utf8"))
+    rmSync(path.join(cwd, REVIEWS, old))
+    write(cwd, `${REVIEWS}/again.json`, JSON.stringify({ finding, changes, ...rest, extra: true }))
+    commit(cwd)
+    const r = gate(cwd)
+    expect(r.code, r.out).toBe(1)
+    expect(r.out).toContain("copy of an earlier record")
+  })
+
+  test("the record is refused when the pictures changed after they were compared", () => {
+    const { root, cwd } = changed()
+    const out = path.join(root, "seen")
+    expect(script(cwd, "baseline-images.mjs", ["--out", out]).code).toBe(0)
+    write(cwd, `${SHOTS}/a.png`, picture(12))
+    commit(cwd)
+    const r = script(cwd, "baseline-record.mjs", ["--pictures", out, "--reviewer", "r", "--finding", "f"])
+    expect(r.code).not.toBe(0)
+    expect(r.out).toContain("changed since")
+    expect(records(cwd)).toEqual([])
+  })
+
+  test("the pictures are compared only on a branch that holds the base, as CI compares the merged result", () => {
+    const { root, cwd } = changed()
+    git(cwd, "checkout", "-q", "-b", "other", "origin/main")
+    write(cwd, "README.md", "words")
+    commit(cwd)
+    land(cwd)
+    git(cwd, "checkout", "-q", "feat/x")
+    const r = script(cwd, "baseline-images.mjs", ["--out", path.join(root, "seen")])
+    expect(r.code).not.toBe(0)
+    expect(r.out).toContain("merge origin/main")
+  })
+
+  test("an uncommitted file among the records stops the record script, which would have to remove or commit it", () => {
+    const { cwd } = changed()
+    write(cwd, `${REVIEWS}/draft.json`, "a draft")
+    const r = review(cwd)
+    expect(r.code).not.toBe(0)
+    expect(r.out).toContain("draft.json")
+    expect(readFileSync(path.join(cwd, REVIEWS, "draft.json"), "utf8")).toBe("a draft")
+  })
+
+  test("a pixel in neither picture is not counted as changed", () => {
+    const grey = (width: number, height: number) => encodePng({ width, height, rgba: Buffer.alloc(width * height * 4, 10) })
+    expect(diffPng(grey(3, 2), grey(2, 3)).changed).toBe(4)
+  })
+})
+
 describe("the reviewer's scripts", { timeout: 60_000 }, () => {
   test("write a record the gate accepts, and replace it when the pictures change", () => {
     const { cwd } = changed()
@@ -370,7 +436,7 @@ describe("the reviewer's scripts", { timeout: 60_000 }, () => {
     const out = path.join(root, "pictures")
     const r = script(cwd, "baseline-images.mjs", ["--out", out])
     expect(r.code, r.out).toBe(0)
-    expect(readdirSync(out).sort()).toEqual(["a.diff.png", "a.new.png", "a.old.png", "b.old.png", "c.new.png", "index.md"])
+    expect(readdirSync(out).sort()).toEqual(["a.diff.png", "a.new.png", "a.old.png", "b.old.png", "c.new.png", "comparison.json", "index.md"])
     expect(readFileSync(path.join(out, "a.old.png"))).toEqual(picture(10))
     expect(readFileSync(path.join(out, "a.new.png"))).toEqual(picture(11))
     expect(readFileSync(path.join(out, "index.md"), "utf8")).toContain("a: changed: 4 pixel(s), 2x2 to 2x2")
