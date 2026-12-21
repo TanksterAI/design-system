@@ -85,7 +85,18 @@ describe("the licence", () => {
         if (f === "NOTICE" || /^dist\/fonts\/LICENSE-/.test(f)) continue
         // Binary files (the fonts) are not text, and could match by chance.
         if (/\.(woff2?|ttf|otf|png|ico|webp)$/.test(f)) continue
-        const text = readFileSync(path.join(dir, f), "utf8").replace(/^\/\*! tailwindcss v[\d.]+ \| MIT License \| https:\/\/tailwindcss\.com \*\/$/m, "")
+        // Tailwind's banner is allowed once, at the start of a line, in a stylesheet. A TypeScript module carries
+        // the stylesheet inside a string literal (tankster.css.ts), where the banner sits wherever the literal puts it.
+        const raw = readFileSync(path.join(dir, f), "utf8")
+        const banner = /\/\*! tailwindcss v[\d.]+ \| MIT License \| https:\/\/tailwindcss\.com \*\//
+        let text = raw
+        if (f.endsWith(".ts")) {
+          expect(raw.match(new RegExp(banner.source, "g"))?.length ?? 0, `${p}/${f}`).toBeLessThanOrEqual(1)
+          text = raw.replace(new RegExp(banner.source), "")
+        } else {
+          expect(raw.match(new RegExp(banner.source, "g"))?.length ?? 0, `${p}/${f}`).toBeLessThanOrEqual(1)
+          text = raw.replace(new RegExp(`^${banner.source}`, "m"), "")
+        }
         expect(/\bMIT\b/.test(text), `${p}/${f}`).toBe(false)
       }
     }

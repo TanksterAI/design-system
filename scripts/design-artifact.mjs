@@ -413,6 +413,18 @@ export const FAMILIES = [
     rules: ["Name it with a `<label>` like any input. It submits with its form and works without JavaScript. For a labelled row with a description, use `SettingRow`."],
   },
   {
+    name: "Segmented", src: "ui/segmented.tsx", parts: ["Segmented", "SegmentedOption"], group: "Components", height: 260,
+    stories: [{ file: "ui/segmented.stories.tsx", name: "Default" }, { file: "ui/segmented.stories.tsx", name: "Disabled" }],
+    summary: "A choice between a few options as one glass pill, with an indicator that slides to the chosen one: native radio buttons.",
+    rules: ["Give it a `legend` that names the group (it is not shown) and give every option the same `name`. It submits with its form and works without JavaScript."],
+  },
+  {
+    name: "Tabs", src: "ui/tabs.tsx", parts: ["Tabs", "TabsList", "TabsTrigger", "TabsContent"], group: "Components", height: 320,
+    stories: [{ file: "ui/tabs.stories.tsx", name: "Default" }],
+    summary: "One panel of several at a time, with an indicator that slides to the chosen tab.",
+    rules: ["Give `TabsList` an `aria-label`. Arrow keys, Home and End move between tabs. The first tab is chosen on the server, so its panel is there before any script runs."],
+  },
+  {
     name: "Table", src: "ui/table.tsx", parts: ["Table", "TableHeader", "TableBody", "TableFooter", "TableHead", "TableRow", "TableCell", "TableCaption"], group: "Components", height: 420,
     stories: [{ file: "ui/table.stories.tsx", name: "Campaigns" }, { file: "ui/table.stories.tsx", name: "Wide" }],
     summary: "Rows of records (a queue, campaigns, posts) inside a named region that scrolls sideways from the keyboard.",
@@ -495,10 +507,77 @@ export const FAMILIES = [
     summary: "Someone else's words, labelled as a claim: the agent's reason for asking, or that it gave none.",
   },
   {
+    name: "Site frame", src: "tankster/site.tsx",
+    parts: ["SiteHeader", "SiteBrand", "SiteNav", "SiteNavLink", "SiteMenuGroup", "SiteMenuLink", "SiteFooter", "SiteFooterText", "SiteFooterLinks", "SiteFooterLink", "PageHeader", "PageEyebrow", "PageTitle", "PageLede"],
+    group: "Tankster", height: 300,
+    stories: [{ file: "tankster/site.stories.tsx", name: "Header" }, { file: "tankster/site.stories.tsx", name: "Footer" }],
+    summary: "The frame of a public page: a header whose links fold into a Menu button on a phone, the footer, and the heading that opens a page.",
+    rules: ["A page has one `SiteNav`: its menu is a native popover with a fixed id, so it works with no script.", "The current link is `current` (`aria-current=\"page\"`): heavier and underlined, never colour alone.", "One `PageTitle` (`h1`) per page."],
+  },
+  {
+    name: "RichText", src: "tankster/rich-text.tsx", parts: ["RichText"], group: "Tankster", height: 300,
+    stories: [{ file: "tankster/rich-text.stories.tsx", name: "NumberedList" }],
+    summary: "Words with structure: paragraphs, numbered and bulleted lists, bold and inline code, for a value that is more than one line.",
+    rules: ["The product builds plain `p`, `ol`, `ul`, `li`, `strong` and `code` elements from text, never from HTML; one list item per statement."],
+  },
+  {
     name: "AiCheck", src: "tankster/ai-check.tsx", parts: ["AiCheck", "AI_CHECK_LABEL"], group: "Tankster", height: 320,
     stories: [{ file: "tankster/approval-card.stories.tsx", name: "AiCheckStates" }],
     summary: "An AI's reading of a request, always labelled \"AI check: verify against the facts above\".",
     rules: ["An AI can only add warnings: on a mismatch the page also shows a destructive `Alert` above the actions."],
+  },
+  {
+    name: "UncertaintyMeter", src: "tankster/uncertainty-meter.tsx", parts: ["UncertaintyMeter", "UNCERTAINTY_LABEL"], group: "Tankster", height: 360,
+    stories: [{ file: "tankster/approval-card.stories.tsx", name: "UncertaintyLevels" }],
+    summary: "How much of a request is understood, in words (Known, Partly known, Not known), with what nobody could explain listed under it.",
+    rules: ["Only a deterministic reading of the request reaches `known`; an AI's reading reaches `partial` at most.", "An unknown is never shown as safe: it is hollow and dashed, not green and not red, and it sits beside the `RiskChip`, not instead of it."],
+  },
+  {
+    name: "Evidence", src: "tankster/evidence.tsx", parts: ["Evidence"], group: "Tankster", height: 220,
+    stories: [{ file: "tankster/approval-card.stories.tsx", name: "EvidenceClaims" }],
+    summary: "A claim and the request field it came from, opened without JavaScript on the native `<details>`.",
+    rules: ["The field and its value come from the request, read by the product; a claim that cites nothing real is dropped, not shown."],
+  },
+  {
+    name: "AskPanel", src: "tankster/ask-panel.tsx", parts: ["AskPanel"], group: "Tankster", height: 520,
+    stories: [
+      { file: "tankster/ask-panel.stories.tsx", name: "NoQuestionsYet" },
+      { file: "tankster/ask-panel.stories.tsx", name: "AnsweredAndWaiting" },
+      { file: "tankster/ask-panel.stories.tsx", name: "LimitReached" },
+      { file: "tankster/ask-panel.stories.tsx", name: "Refused" },
+    ],
+    summary: "The owner's questions to the agent under an approval: each question quoted as theirs, each answer as the agent's claim, and how many are left.",
+    rules: ["The question is a native form posted to the approval page, with no script; the page's passkey step is added through `children`.", "At the limit the field is not shown, and the words say why."],
+  },
+  {
+    name: "Floor", src: "tankster/floor.tsx", parts: ["FloorGrid", "FloorCorner", "FloorStation", "FloorLine", "FloorCell", "WorkToken"], group: "Tankster", height: 420,
+    stories: [{ file: "tankster/floor.stories.tsx", name: "Grid" }, { file: "tankster/floor.stories.tsx", name: "Tokens" }],
+    summary: "Work moving through stations: one line per stream of work, one column per station, each item a token that opens its details.",
+    rules: ["Every state is said in words first (\"Held:\", \"Agent working:\"); the mark and the edge only repeat it.", "A station that does not run yet is dashed and empty, and says so once in its header; never fill it with placeholder text."],
+  },
+  {
+    name: "LineStrip", src: "tankster/floor.tsx", parts: ["LineStrip"], group: "Tankster", height: 180,
+    stories: [{ file: "tankster/floor.stories.tsx", name: "LineStrips" }],
+    summary: "A line at a glance for a phone: one segment per station, with the same state in words under it.",
+    rules: ["The segments are hidden from screen readers; the label is required and says what they show."],
+  },
+  {
+    name: "BudgetRibbon", src: "tankster/floor.tsx", parts: ["BudgetRibbon", "BudgetItem"], group: "Tankster", height: 200,
+    stories: [{ file: "tankster/floor.stories.tsx", name: "Budgets" }],
+    summary: "Free allowances and spend as one ribbon, led by the next wall in words.",
+    rules: ["Each meter is named with its budget and its state word, never only a colour."],
+  },
+  {
+    name: "Scrubber", src: "tankster/floor.tsx", parts: ["Scrubber"], group: "Tankster", height: 160,
+    stories: [{ file: "tankster/floor.stories.tsx", name: "Replay" }],
+    summary: "A replay control: a native range input whose time is shown in an output and read as its value text.",
+    rules: ["While a replay is shown, actions are off and the page says so."],
+  },
+  {
+    name: "CommandBar", src: "tankster/floor.tsx", parts: ["CommandBar", "Plan", "PlanStep", "ContextPane"], group: "Tankster", height: 460,
+    stories: [{ file: "tankster/floor.stories.tsx", name: "AskForAPlan" }],
+    summary: "Asking an agent, and the plan it returns: a real form, numbered steps whose kind is said in words, in one pane beside the work.",
+    rules: ["A plan's steps come from the product's action catalogue, never from model text; a step that cannot run yet says so.", "Every write step is approved on its own with the `ActionCard` first (rule 15)."],
   },
   {
     name: "RequestDetails", src: "tankster/request-details.tsx", parts: ["CodeBlock", "KeyValueTable", "ShortId", "shortenId"], group: "Tankster", height: 380,
@@ -772,6 +851,7 @@ const chain = new Proxy(noop, { get: () => chain, apply: () => chain })
 export const fn = () => noop
 export const expect = chain
 export const userEvent = chain
+export const fireEvent = chain
 export const within = () => chain
 export const waitFor = noop
 `

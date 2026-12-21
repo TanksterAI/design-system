@@ -17,7 +17,9 @@ const dotVariants = cva("relative inline-block size-2.5 shrink-0 rounded-full", 
 
 /**
  * A status headline: a coloured dot and a title, with optional detail underneath. The colour is never
- * the only signal: the title says the state in words. Wrap it in role="status" where it updates live.
+ * the only signal: the title says the state in words. Wrap it in role="status" where it updates live,
+ * with aria-atomic="false" so a change to the detail is read alone, not the whole card again, and
+ * keep buttons outside that region.
  * `live` is something running now (it pulses); `success` is something that finished as wanted.
  */
 function StatusIndicator({

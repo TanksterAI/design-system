@@ -1,5 +1,5 @@
 {
-  "$comment": "Performance budgets for @tanksterai/css, checked on the built package by test/budgets.test.ts (and the popup by the relay popup stories and test/browser/recipes.browser.test.ts). Each size limit is the first build's size plus 10% (counts rounded down); the popup limit is Chrome's: an extension popup is at most 600 px tall. Raise one only in a pull request that says why. Raised 26 Nov 2026 for the console building blocks (Stat, Table, Empty, Timeline, Sparkline, Nav: about 1.2 kB gzipped): cssGzipBytes is now that build's size plus 10%.",
+  "$comment": "Performance budgets for @tanksterai/css, checked on the built package by test/budgets.test.ts (and the popup by the relay popup stories and test/browser/recipes.browser.test.ts). Each size limit is the first build's size plus 10% (counts rounded down); the popup limit is Chrome's: an extension popup is at most 600 px tall. Raise one only in a pull request that says why. Raised 26 Nov 2026 for the console building blocks (Stat, Table, Empty, Timeline, Sparkline, Nav: about 1.2 kB gzipped): cssGzipBytes is now that build's size plus 10%. Raised 16 Dec 2026 for the site frame (SiteHeader, SiteNav, SiteFooter, PageHeader): cssGzipBytes is now that build's size (14690) plus 10%. Raised 20 Dec 2026 for additive Ember Glass work (paired on-roles, chart palette, motion tokens, density modes): cssGzipBytes is now 17200, user-approved.",
   "firstBuild": {
     "date": "2026-10-29",
     "cssGzipBytes": 10917,
@@ -9,7 +9,7 @@
     "reducedMotionRules": 1
   },
   "limits": {
-    "cssGzipBytes": 14600,
+    "cssGzipBytes": 17200,
     "fontBytes": 161554,
     "latinFontBytes": 57780,
     "infiniteAnimations": 3,
@@ -31,6 +31,16 @@
       "date": "2026-11-26",
       "why": "console building blocks",
       "cssGzipBytes": 13273
+    },
+    {
+      "date": "2026-12-16",
+      "why": "the site frame (SiteHeader, SiteNav, SiteFooter, PageHeader: about 0.5 kB gzipped)",
+      "cssGzipBytes": 14690
+    },
+    {
+      "date": "2026-12-20",
+      "why": "additive Ember Glass work (paired on-roles, chart palette, motion tokens, density modes), user-approved",
+      "cssGzipBytes": 17200
     }
   ]
 }

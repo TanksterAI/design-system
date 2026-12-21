@@ -39,7 +39,7 @@ function surfaces(t: Record<string, string>) {
   return { c, rgb, bg, backdrops, glass, inset, tint, mixed, dialog }
 }
 
-describe.each(Object.entries(THEMES))("%s theme", (_, t) => {
+describe.each(Object.entries(THEMES))("%s theme", (_themeName, t) => {
   const s = surfaces(t)
   const textSurfaces: [string, Rgb[]][] = [
     ["background", [s.bg]],
@@ -59,6 +59,28 @@ describe.each(Object.entries(THEMES))("%s theme", (_, t) => {
       }
     },
   )
+
+  // The surface tiers that exist today (background, popover, raised): text reads on each, each steps
+  // apart from the one beneath, and a control edge and the divider still show on them.
+  test("the surface tiers hold text and step apart", () => {
+    for (const tier of ["background", "popover", "surface-raised"]) {
+      expect(contrast(s.rgb("foreground"), s.rgb(tier)), `foreground on ${tier}`).toBeGreaterThanOrEqual(TEXT)
+      expect(contrast(s.rgb("muted-foreground"), s.rgb(tier)), `muted-foreground on ${tier}`).toBeGreaterThanOrEqual(TEXT)
+      expect(contrast(s.rgb("input"), s.rgb(tier)), `input edge on ${tier}`).toBeGreaterThanOrEqual(UI)
+    }
+    expect(contrast(s.rgb("popover"), s.rgb("surface-raised")), "raised is distinguishable from popover").toBeGreaterThan(1.02)
+    // Popover sits directly on the background, so it must step apart from it too (measured: dark 1.0708,
+    // light 1.0759; 1.05 leaves room for either theme to move a little and still show the step).
+    expect(contrast(s.rgb("popover"), s.rgb("background")), "popover is distinguishable from background").toBeGreaterThan(1.05)
+  })
+
+  // Every status role as text on glass over a modal's backdrop (the page behind at 70%): the pairs the
+  // dialog tests above assume, spelled out for each status role.
+  test("status roles stay readable on a modal's glass over the brightest page content", () => {
+    for (const role of ["brand-text", "success", "warning", "destructive", "signal"]) {
+      expect(worst(s.rgb(role), s.dialog), `${role} on a dialog's glass`).toBeGreaterThanOrEqual(TEXT)
+    }
+  })
 
   test("text on filled and hover surfaces", () => {
     const pairs: [string, string][] = [
@@ -92,6 +114,7 @@ describe.each(Object.entries(THEMES))("%s theme", (_, t) => {
     ["glass", s.glass],
     ["glass-inset", s.inset],
     ["popover", [s.rgb("popover")]],
+    ["surface-raised", [s.rgb("surface-raised")]],
   ]
 
   test("tinted badges, buttons, alerts, steps, outcomes and the orbit chip keep their text readable", () => {
@@ -164,6 +187,11 @@ describe.each(Object.entries(THEMES))("%s theme", (_, t) => {
     // its 3:1 as a status graphic.)
   })
 
+  // SiteNav's sheet menu: the description under the current link sits on its accent fill.
+  test("muted words on the accent fill reach 4.5:1", () => {
+    expect(contrast(s.rgb("muted-foreground"), s.rgb("accent")), "muted-foreground on accent").toBeGreaterThanOrEqual(TEXT)
+  })
+
   test("control edges, the on track, focus rings, meters, status dots and outcome rings reach 3:1", () => {
     const ui = ["input", "primary", "ring", "signal", "success", "warning", "destructive", "muted-foreground"]
     const uiSurfaces: [string, Rgb[]][] = [
@@ -178,6 +206,16 @@ describe.each(Object.entries(THEMES))("%s theme", (_, t) => {
         expect(worst(s.rgb(role), bgs), `${role} against ${name}`).toBeGreaterThanOrEqual(UI)
       }
     }
+    // A work token is a popover-filled button inside a floor cell (glass-inset on glass): its resting
+    // edge (input) and its held, working, hover and pressed edges (warning, signal, ring) must show
+    // against both the token's own fill and the cell around it.
+    for (const role of ["input", "warning", "signal", "ring"]) {
+      expect(contrast(s.rgb(role), s.rgb("popover")), `work token ${role} edge on its popover fill`).toBeGreaterThanOrEqual(UI)
+      expect(worst(s.rgb(role), s.inset), `work token ${role} edge on the floor cell`).toBeGreaterThanOrEqual(UI)
+    }
+    // UncertaintyMeter's segments (success and warning fills, muted-foreground dashed outlines) sit on the
+    // action card's glass-inset and on glass: the roles above reach 3:1 on both, which covers them; its
+    // words are foreground.
     // A meter's fill against its track, in every tone.
     for (const tone of ["primary", "signal", "warning", "destructive"]) {
       expect(contrast(s.rgb(tone), s.rgb("muted")), `${tone} meter fill on its track`).toBeGreaterThanOrEqual(UI)

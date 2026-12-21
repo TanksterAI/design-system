@@ -141,6 +141,33 @@ export function layoutProblems(options = {}) {
   }
   /** @type {[HTMLDetailsElement, string][]} */
   const lifted = []
+  // A disclosure that grows open (Collapsible's ::details-content transition) has no animation that
+  // getAnimations() reports, so it cannot be finished: its opening is switched off while the page is
+  // measured, and put back afterwards. Otherwise a just-opened panel measures as still closed.
+  // A constructable stylesheet, not a <style> element: CSSOM is not subject to a page's style-src, so
+  // this holds under a nonce-only CSP too. If the opening still animates, the checks say so rather
+  // than measure a half-open panel.
+  const still = new CSSStyleSheet()
+  still.replaceSync("::details-content { transition: none !important; }")
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, still]
+  const release = () => (document.adoptedStyleSheets = document.adoptedStyleSheets.filter((x) => x !== still))
+  const NOT_SETTLED = "a disclosure's opening could not be switched off to measure it: the checks cannot see its content"
+  // Whether a transition on a disclosure of `scope` can still run: a duration over zero counts only
+  // where its property (the lists cycle in step) is not `none`. Only the disclosures this call will
+  // open are looked at: the page's own, and a dialog's when dialogs are measured.
+  /** @param {Element} scope */
+  const stillMoves = (scope) =>
+    options.openDetails !== false &&
+    [...scope.querySelectorAll("details")].some((d) => {
+      if (options.dialogs === false && d.closest("dialog") && !(root instanceof HTMLDialogElement)) return false
+      const s = getComputedStyle(d, "::details-content")
+      const props = s.transitionProperty.split(",").map((v) => v.trim())
+      return s.transitionDuration.split(",").some((v, i) => parseFloat(v) > 0 && props[i % props.length] !== "none")
+    })
+  if (stillMoves(root)) {
+    release()
+    return [NOT_SETTLED]
+  }
   /** @param {Element} scope */
   const openDetails = (scope) => {
     if (options.openDetails === false) return
@@ -159,6 +186,7 @@ export function layoutProblems(options = {}) {
     if (!wasOpen) dialog.showModal()
     try {
       openDetails(dialog)
+      if (stillMoves(dialog)) return [`in dialog #${dialog.id || "(no id)"}: ${NOT_SETTLED}`]
       return crowding(dialog, dialog).map((p) => `in dialog #${dialog.id || "(no id)"}: ${p}`)
     } finally {
       if (!wasOpen) dialog.close()
@@ -167,6 +195,7 @@ export function layoutProblems(options = {}) {
   try {
     if (root instanceof HTMLDialogElement) return measureDialog(root)
     openDetails(root)
+    if (stillMoves(root)) return [NOT_SETTLED]
     const problems = crowding(root, null)
     if (options.spill !== false) {
       if (document.documentElement.scrollWidth > width + 1) problems.push(`the page scrolls sideways: ${document.documentElement.scrollWidth} px in ${width} px`)
@@ -185,6 +214,7 @@ export function layoutProblems(options = {}) {
     return problems
   } finally {
     for (const [details, group] of lifted) details.setAttribute("name", group)
+    release()
   }
 }
 
@@ -226,6 +256,10 @@ export async function checkLayout(page, options = {}) {
   await page.evaluate(() => document.fonts.ready)
   const size = page.viewportSize()
   const height = await page.evaluate(() => {
+    // As in layoutProblems: every disclosure opens at once while the page's height is read.
+    const still = new CSSStyleSheet()
+    still.replaceSync("::details-content { transition: none !important; }")
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, still]
     const all = [...document.querySelectorAll("details")].map((d) => /** @type {const} */ ([d, d.open, d.getAttribute("name")]))
     for (const [d] of all) {
       d.removeAttribute("name")
@@ -236,6 +270,7 @@ export async function checkLayout(page, options = {}) {
       d.open = open
       if (group !== null) d.setAttribute("name", group)
     }
+    document.adoptedStyleSheets = document.adoptedStyleSheets.filter((x) => x !== still)
     return h
   })
   const grow = size !== null && height > size.height
@@ -276,42 +311,77 @@ export async function checkAccessibility(page, options = {}) {
   }
   // Open every <details> (lifting exclusive groups' names, given back at the end), and finish any
   // animation that ends: axe skips what it sees as hidden, and a dialog fades in from opacity 0.
-  const closed = await page.evaluate(() => {
-    for (const details of document.querySelectorAll("details")) {
-      const group = details.getAttribute("name")
-      if (group !== null) {
-        details.removeAttribute("name")
-        details.setAttribute("data-ui-checks-name", group)
-      }
-      details.open = true
-    }
-    return [...document.querySelectorAll("dialog")].flatMap((d, i) => (d.open ? [] : [i]))
-  })
-  await page.evaluate(finishAnimations)
+  // This call's pause on disclosure motion is a stylesheet held under its own key, so putting it back
+  // removes that sheet only, never one the page or another check owns.
+  const key = `ui-checks-${Math.random().toString(36).slice(2)}`
   const out = []
   try {
+    const closed = await page.evaluate((/** @type {string} */ k) => {
+      // Disclosures open at once, so axe sees their content (see layoutProblems).
+      const still = new CSSStyleSheet()
+      still.replaceSync("::details-content { transition: none !important; }")
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, still]
+      const win = /** @type {any} */ (window)
+      ;(win.__uiChecksStills ??= new Map()).set(k, still)
+      // As in layoutProblems: if the opening still animates, say so rather than check a half-open panel.
+      // A duration over zero counts only where its property (the lists cycle in step) is not `none`.
+      const stillMoves = () =>
+        [...document.querySelectorAll("details")].some((d) => {
+          const s = getComputedStyle(d, "::details-content")
+          const props = s.transitionProperty.split(",").map((v) => v.trim())
+          return s.transitionDuration.split(",").some((v, i) => parseFloat(v) > 0 && props[i % props.length] !== "none")
+        })
+      if (stillMoves()) return null
+      for (const details of document.querySelectorAll("details")) {
+        const group = details.getAttribute("name")
+        if (group !== null) {
+          details.removeAttribute("name")
+          details.setAttribute("data-ui-checks-name", group)
+        }
+        details.open = true
+      }
+      // Rules that apply only to an open disclosure show now, not before.
+      if (stillMoves()) return null
+      return [...document.querySelectorAll("dialog")].flatMap((d, i) => (d.open ? [] : [i]))
+    }, key)
+    if (closed === null) return ["a disclosure's opening could not be switched off to measure it: the checks cannot see its content"]
+    await page.evaluate(finishAnimations)
     out.push(...(await run()))
     for (const index of closed) {
       const id = await page.evaluate((/** @type {number} */ i) => {
         const dialog = document.querySelectorAll("dialog")[i]
         dialog.showModal()
         for (const details of dialog.querySelectorAll("details")) details.open = true
-        return dialog.id || "(no id)"
+        // Rules that apply only once the modal is open show now: re-check the pause as for the page.
+        const moving = [...dialog.querySelectorAll("details")].some((d) => {
+          const s = getComputedStyle(d, "::details-content")
+          const props = s.transitionProperty.split(",").map((v) => v.trim())
+          return s.transitionDuration.split(",").some((v, i) => parseFloat(v) > 0 && props[i % props.length] !== "none")
+        })
+        return { id: dialog.id || "(no id)", moving }
       }, index)
       await page.evaluate(finishAnimations, "dialog:modal")
       try {
-        out.push(...(await run("dialog:modal")).map((/** @type {string} */ v) => `in dialog #${id}: ${v}`))
+        if (id.moving) out.push(`in dialog #${id.id}: a disclosure's opening could not be switched off to measure it: the checks cannot see its content`)
+        else out.push(...(await run("dialog:modal")).map((/** @type {string} */ v) => `in dialog #${id.id}: ${v}`))
       } finally {
         await page.evaluate((/** @type {number} */ i) => document.querySelectorAll("dialog")[i].close(), index)
       }
     }
   } finally {
-    await page.evaluate(() => {
+    await page.evaluate((/** @type {string} */ k) => {
+      const win = /** @type {any} */ (window)
+      const still = win.__uiChecksStills?.get(k)
+      if (still) {
+        document.adoptedStyleSheets = document.adoptedStyleSheets.filter((/** @type {CSSStyleSheet} */ x) => x !== still)
+        win.__uiChecksStills.delete(k)
+        if (win.__uiChecksStills.size === 0) delete win.__uiChecksStills
+      }
       for (const details of document.querySelectorAll("details[data-ui-checks-name]")) {
         details.setAttribute("name", details.getAttribute("data-ui-checks-name") ?? "")
         details.removeAttribute("data-ui-checks-name")
       }
-    })
+    }, key)
   }
   return [...new Set(out)]
 }
