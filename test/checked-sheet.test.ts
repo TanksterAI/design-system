@@ -20,7 +20,7 @@ const DIST = path.join(ROOT, "packages/css/dist")
 const read = (f: string) => readFileSync(path.join(DIST, f), "utf8")
 const version = JSON.parse(readFileSync(path.join(ROOT, "packages/css/package.json"), "utf8")).version
 const body = read("tankster.embedded.css")
-const committed = readFileSync(path.join(ROOT, "test/fixtures/tankster.css.ts"), "utf8")
+const committed = readFileSync(path.join(ROOT, "dist/fixtures/tankster.css.ts"), "utf8")
 
 describe("the checked sheet", () => {
   test("regenerates from the built dist, byte for byte, to the committed copy", () => {
