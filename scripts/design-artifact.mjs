@@ -772,7 +772,8 @@ function checkoutStories(file) {
 /**
  * The families this build can show, and what it leaves out. The generator comes from main but runs
  * against the latest release, which may lack components, parts or stories main has since added: keep
- * only the parts api/public-api.json exports and the stories the release's stories files export, and
+ * only the parts api/public-api.json exports and the stories the release's stories files export that
+ * render no omitted part, and
  * drop a family left with no parts. A family that had stories and is left with none is an error: its
  * preview would render nothing. (The "every export has a card" check still runs against all of FAMILIES.)
  * @param {{ components: Record<string, unknown> }} [api]
@@ -784,10 +785,25 @@ export function releasePlan(api = readJson("api/public-api.json"), storySource =
   const omitted = { families: [], parts: [], stories: [] }
   /** @type {Map<string, string | undefined>} */
   const sources = new Map()
+  const sourceOf = (/** @type {string} */ file) => {
+    if (!sources.has(file)) sources.set(file, storySource(file))
+    return sources.get(file)
+  }
   const exportsStory = (/** @type {{ file: string, name: string }} */ story) => {
-    if (!sources.has(story.file)) sources.set(story.file, storySource(story.file))
-    const source = sources.get(story.file)
+    const source = sourceOf(story.file)
     return source !== undefined && new RegExp(`export const ${story.name}\\b`).test(source)
+  }
+  // The preview maps the components to the release's bundle, so a story that renders a part the release
+  // lacks would fail there. Its own block counts, and so does what every story in the file shares (the
+  // meta and helpers above the first export).
+  const renders = (/** @type {{ file: string, name: string }} */ story, /** @type {string} */ part) => {
+    const source = sourceOf(story.file) ?? ""
+    const shared = source.slice(0, source.search(/^export const /m))
+    const from = source.search(new RegExp(`^export const ${story.name}\\b`, "m"))
+    const rest = source.slice(from + 1)
+    const next = rest.search(/^export const /m)
+    const block = next < 0 ? rest : rest.slice(0, next)
+    return new RegExp(`(?:<|\\bcomponent:\\s*)${part}\\b`).test(shared + block)
   }
   /** @type {Family[]} */
   const families = []
@@ -798,7 +814,8 @@ export function releasePlan(api = readJson("api/public-api.json"), storySource =
       continue
     }
     for (const part of family.parts) if (!parts.includes(part)) omitted.parts.push(`${family.name}: ${part}`)
-    const stories = family.stories.filter(exportsStory)
+    const lacking = family.parts.filter((part) => !parts.includes(part))
+    const stories = family.stories.filter((story) => exportsStory(story) && !lacking.some((part) => renders(story, part)))
     for (const story of family.stories) if (!stories.includes(story)) omitted.stories.push(`${family.name}: ${story.file} ${story.name}`)
     if (family.stories.length && !stories.length) {
       throw new Error(`${family.name}: this build has none of its stories (${family.stories.map((s) => `${s.file} ${s.name}`).join(", ")}), so its preview would be empty`)

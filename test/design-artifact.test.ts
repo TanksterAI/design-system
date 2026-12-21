@@ -112,8 +112,8 @@ describe("component cards", () => {
     expect(names).toContain("Button")
     // A part added to an existing family after the release is trimmed, not a crash.
     const button = FAMILIES.find((f) => f.name === "Button")!
-    const { [button.parts[0]]: _first, ...withoutFirst } = all
-    expect(releasedFamilies({ components: withoutFirst }).find((f) => f.name === "Button")!.parts).toEqual(button.parts.slice(1))
+    const { [button.parts[1]]: _second, ...withoutSecond } = all
+    expect(releasedFamilies({ components: withoutSecond }).find((f) => f.name === "Button")!.parts).toEqual([button.parts[0]])
   })
 
   test("a story the release lacks is dropped from its family and reported", () => {
@@ -149,19 +149,27 @@ describe("component cards", () => {
     expect(releasePlan({ components: all }, real).families.map((f) => f.name)).toContain(storyless.name)
   })
 
+  test("a story that renders a part the release lacks is dropped, and a family left with none is refused", () => {
+    const all = Object.fromEntries(FAMILIES.flatMap((f) => f.parts).map((part) => [part, {}]))
+    const real = (file: string) => readFileSync(path.join(ROOT, "packages/react/src/components", file), "utf8")
+    // buttonVariants is exported but Button is not: every Button story renders Button.
+    const components = Object.fromEntries(Object.entries(all).filter(([part]) => part !== "Button"))
+    expect(() => releasePlan({ components }, real)).toThrow(/Button: this build has none of its stories/)
+  })
+
   test("dropped families and parts are reported", () => {
     const all = Object.fromEntries(FAMILIES.flatMap((f) => f.parts).map((part) => [part, {}]))
     const real = (file: string) => readFileSync(path.join(ROOT, "packages/react/src/components", file), "utf8")
     const table = FAMILIES.find((f) => f.name === "Table")!
     const button = FAMILIES.find((f) => f.name === "Button")!
-    const components = Object.fromEntries(Object.entries(all).filter(([part]) => !table.parts.includes(part) && part !== button.parts[0]))
+    const components = Object.fromEntries(Object.entries(all).filter(([part]) => !table.parts.includes(part) && part !== button.parts[1]))
     const plan = releasePlan({ components }, real)
     expect(plan.omitted.families).toEqual(["Table"])
     // Parts of a family that stays; a dropped family's parts are covered by its name.
-    expect(plan.omitted.parts).toEqual([`Button: ${button.parts[0]}`])
+    expect(plan.omitted.parts).toEqual([`Button: ${button.parts[1]}`])
     const note = omissionNote(plan.omitted)
     expect(note).toContain("Table")
-    expect(note).toContain(button.parts[0])
+    expect(note).toContain(button.parts[1])
     // Positive control: nothing dropped, nothing to say.
     expect(omissionNote(releasePlan({ components: all }, real).omitted)).toBe("")
   })
@@ -188,7 +196,7 @@ describe("component cards", () => {
     const program = ts.createProgram([file], options, host)
     const errors = ts.getPreEmitDiagnostics(program).filter((d) => d.file && path.resolve(d.file.fileName) === file)
     expect(errors.map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n"))).toEqual([])
-  })
+  }, 30_000) // a full TypeScript program: over the 5 s default on a loaded machine
 })
 
 describe("the storybook/test stub", () => {

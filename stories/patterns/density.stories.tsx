@@ -27,7 +27,7 @@ const ROWS = [
 
 function Screen({ density }: { density?: "compact" | "default" | "comfortable" }) {
   return (
-    <section data-density={density} aria-label="Relay settings" className="glass flex w-full max-w-[640px] flex-col gap-4 rounded-2xl p-4">
+    <section data-density={density} aria-label="Relay settings" className="glass flex w-full max-w-[680px] flex-col gap-4 rounded-2xl p-4">
       <form className="flex flex-col gap-3">
         <Field>
           <FieldLabel htmlFor={`name-${density ?? "none"}`}>Relay name</FieldLabel>

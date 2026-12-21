@@ -58,13 +58,13 @@ function LineChartFigure({ id }: { id: string }) {
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <figure className="m-0 flex flex-col gap-3">
-          <div className="glass-inset rounded-xl p-3">
+          <div className="glass-inset rounded-xl p-4">
             <svg
               role="img"
               aria-labelledby={`${id}-title`}
               aria-describedby={`${id}-desc`}
               viewBox="0 0 320 190"
-              className="block h-auto w-full"
+              className="block w-full"
               fill="none"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -76,13 +76,13 @@ function LineChartFigure({ id }: { id: string }) {
               {[0, 10, 20].map((tick) => (
                 <g key={tick}>
                   <line x1={LEFT} x2={RIGHT} y1={y(tick)} y2={y(tick)} className="stroke-gridline" strokeWidth={1} />
-                  <text x={LEFT - 6} y={y(tick) + 4} textAnchor="end" className="fill-muted-foreground text-[11px] tabular-nums">
+                  <text x={LEFT - 6} y={y(tick) + 4} textAnchor="end" className="fill-muted-foreground text-xs tabular-nums">
                     {tick}
                   </text>
                 </g>
               ))}
               {WEEKS.map((week, i) => (
-                <text key={week} x={x(i)} y={BOTTOM + 20} textAnchor="middle" className="fill-muted-foreground text-[11px]">
+                <text key={week} x={x(i)} y={BOTTOM + 20} textAnchor="middle" className="fill-muted-foreground text-xs">
                   {week}
                 </text>
               ))}
@@ -178,8 +178,8 @@ function BarChartFigure({ id }: { id: string }) {
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <figure className="m-0 flex flex-col gap-3">
-          <div className="glass-inset rounded-xl p-3">
-            <svg role="img" aria-labelledby={`${id}-title`} aria-describedby={`${id}-desc`} viewBox="0 0 320 150" className="block h-auto w-full" fill="none">
+          <div className="glass-inset rounded-xl p-4">
+            <svg role="img" aria-labelledby={`${id}-title`} aria-describedby={`${id}-desc`} viewBox="0 0 320 150" className="block w-full" fill="none">
               <title id={`${id}-title`}>Approvals by channel, this week and last week</title>
               <desc id={`${id}-desc`}>
                 Phone had the most, 14 this week and 11 last week. Email fell from 12 to 9. Slack rose from 5 to 6. The table below has every value.
@@ -191,7 +191,7 @@ function BarChartFigure({ id }: { id: string }) {
                 const top = 10 + i * 46
                 return (
                   <g key={channel.name}>
-                    <text x={BAR_LEFT - 8} y={top + 21} textAnchor="end" className="fill-foreground text-xs">
+                    <text x={BAR_LEFT - 8} y={top + 21} textAnchor="end" className="fill-muted-foreground text-xs">
                       {channel.name}
                     </text>
                     {/* This week: solid. */}
