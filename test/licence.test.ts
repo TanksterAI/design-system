@@ -85,7 +85,8 @@ describe("the licence", () => {
         if (f === "NOTICE" || /^dist\/fonts\/LICENSE-/.test(f)) continue
         // Binary files (the fonts) are not text, and could match by chance.
         if (/\.(woff2?|ttf|otf|png|ico|webp)$/.test(f)) continue
-        const text = readFileSync(path.join(dir, f), "utf8").replace(/^\/\*! tailwindcss v[\d.]+ \| MIT License \| https:\/\/tailwindcss\.com \*\/$/m, "")
+        // The banner is matched wherever it sits: tankster.css.ts carries the stylesheet inside a string literal.
+        const text = readFileSync(path.join(dir, f), "utf8").replace(/\/\*! tailwindcss v[\d.]+ \| MIT License \| https:\/\/tailwindcss\.com \*\//g, "")
         expect(/\bMIT\b/.test(text), `${p}/${f}`).toBe(false)
       }
     }

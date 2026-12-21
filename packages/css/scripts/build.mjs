@@ -15,6 +15,8 @@
 //                   Tankster AI logo is final.
 //   jsonld.mjs      jsonLd() and jsonLdScript(): JSON-LD escaped for a <script> element, for the
 //                   public head recipe.
+//   tankster.css.ts    tankster.css as a TypeScript module with its body hash in the header (checked-sheet.mjs).
+//   tankster.css.sha256  The hash of tankster.css in sha256sum format.
 //   SHA256SUMS      A hash of every file above.
 //
 // AGENTS.md is written afterwards by scripts/agents.mjs at the repository root, from the API file.
@@ -26,6 +28,7 @@ import path from "node:path"
 
 import { placeholders, renderAllStories } from "../../../scripts/stories.mjs"
 import { faviconSvg, markSvg, themeColors } from "./brand-assets.mjs"
+import { renderCheckedSheet, renderHashFile, sha256Hex, SHEET_HASH_FILE, SHEET_MODULE, SHEET_SOURCE } from "./checked-sheet.mjs"
 
 const root = path.resolve(import.meta.dirname, "..")
 const dist = path.join(root, "dist")
@@ -149,6 +152,11 @@ writeFileSync(
 
 // 4b. The favicon: the first Mark any story renders, filled from the tokens (scripts/brand-assets.mjs).
 writeFileSync(path.join(dist, "favicon.svg"), faviconSvg(markSvg(stories.map((s) => s.html).join("\n")), tokensJson))
+
+// 4c. The checked sheet: tankster.css as a TypeScript module, and its hash in sha256sum format (scripts/checked-sheet.mjs).
+const sheet = readFileSync(path.join(dist, SHEET_SOURCE), "utf8")
+writeFileSync(path.join(dist, SHEET_MODULE), renderCheckedSheet({ body: sheet, version: VERSION }))
+writeFileSync(path.join(dist, SHEET_HASH_FILE), renderHashFile(sha256Hex(sheet)))
 
 // 5. Checksums of everything in dist/.
 /**
