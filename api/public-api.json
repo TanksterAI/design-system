@@ -19,10 +19,19 @@
       "--destructive-hover",
       "--duration-base",
       "--duration-fast",
+      "--duration-feedback",
+      "--duration-hero",
+      "--duration-overlay",
       "--duration-slow",
+      "--duration-state",
+      "--easing-exit",
+      "--easing-feedback",
+      "--easing-hero",
       "--easing-out",
+      "--easing-overlay",
       "--easing-spring",
       "--easing-standard",
+      "--easing-state",
       "--font-family-mono",
       "--font-family-sans",
       "--font-family-voice",
@@ -38,6 +47,9 @@
       "--input",
       "--inset",
       "--line",
+      "--motion-exit-factor",
+      "--motion-stagger-ceiling",
+      "--motion-stagger-step",
       "--muted",
       "--muted-foreground",
       "--popover",
@@ -149,14 +161,27 @@
     "[&::-webkit-meter-suboptimum-value]:bg-(--meter-fill)",
     "[&::-webkit-meter-suboptimum-value]:bg-none",
     "[&::-webkit-meter-suboptimum-value]:rounded-full",
+    "[&:popover-open]:grid",
+    "[&>*+*]:mt-2",
+    "[&>a]:text-foreground",
     "[&>a]:underline",
     "[&>a]:underline-offset-4",
     "[&>svg]:pointer-events-none",
     "[&>svg]:size-3!",
     "[&>tr]:last:border-b-0",
+    "[&_*]:[view-transition-name:none]!",
     "[&_a]:underline",
     "[&_a]:underline-offset-3",
+    "[&_code]:font-mono",
+    "[&_code]:text-[0.9em]",
+    "[&_li+li]:mt-1.5",
+    "[&_li]:ps-1",
+    "[&_ol]:list-decimal",
+    "[&_ol]:m-0",
+    "[&_ol]:ps-6",
     "[&_p:not(:last-child)]:mb-3",
+    "[&_p]:m-0",
+    "[&_strong]:font-semibold",
     "[&_svg:not([class*='size-'])]:size-3",
     "[&_svg:not([class*='size-'])]:size-4",
     "[&_svg:not([class*='size-'])]:size-6",
@@ -169,6 +194,9 @@
     "[&_tr:last-child]:border-0",
     "[&_tr]:border-b",
     "[&_tr]:border-border",
+    "[&_ul]:list-disc",
+    "[&_ul]:m-0",
+    "[&_ul]:ps-6",
     "[--card-spacing:--spacing(6)]",
     "[--meter-fill:var(--primary)]",
     "[--orbit-tone:var(--destructive)]",
@@ -177,10 +205,15 @@
     "[animation-delay:160ms]",
     "[animation-delay:240ms]",
     "[animation-delay:80ms]",
+    "[counter-increment:plan]",
     "[counter-increment:step]",
+    "[counter-reset:plan]",
     "[counter-reset:step]",
     "[overflow-wrap:anywhere]",
+    "[overflow-wrap:break-word]",
+    "[view-transition-name:site-header]",
     "absolute",
+    "accent-primary",
     "active:not-aria-[haspopup]:scale-[0.97]",
     "after:absolute",
     "after:bg-transparent",
@@ -200,15 +233,29 @@
     "aria-invalid:border-destructive",
     "aria-invalid:ring-3",
     "aria-invalid:ring-[color-mix(in_oklab,var(--destructive),transparent_70%)]",
+    "aria-pressed:-outline-offset-4",
+    "aria-pressed:outline-2",
+    "aria-pressed:outline-ring",
+    "aria-pressed:outline-solid",
+    "aria-selected:bg-primary",
+    "aria-selected:font-medium",
+    "aria-selected:text-primary-foreground",
+    "auto-cols-[minmax(9rem,1fr)]",
     "auto-cols-fr",
     "auto-rows-min",
     "backdrop:backdrop-blur-[3px]",
     "backdrop:bg-[color-mix(in_oklab,var(--background),transparent_30%)]",
+    "backdrop:bg-transparent",
     "before:absolute",
     "before:bg-border",
     "before:bottom-0",
+    "before:content-[counter(plan)]",
     "before:content-[counter(step)]",
+    "before:font-mono",
+    "before:min-w-4",
     "before:start-[calc(0.625rem-0.5px)]",
+    "before:text-muted-foreground",
+    "before:text-xs",
     "before:top-5",
     "before:w-px",
     "bg-[color-mix(in_oklab,var(--destructive),transparent_88%)]",
@@ -220,6 +267,7 @@
     "bg-[color-mix(in_oklab,var(--success),var(--popover)_92%)]",
     "bg-[color-mix(in_oklab,var(--warning),transparent_88%)]",
     "bg-[color-mix(in_oklab,var(--warning),var(--popover)_92%)]",
+    "bg-[radial-gradient(120%_60%_at_0%_0%,var(--glow-1),transparent_70%)]",
     "bg-[radial-gradient(circle,var(--glow-1),transparent_68%)]",
     "bg-[radial-gradient(circle,var(--glow-1),transparent_70%)]",
     "bg-[radial-gradient(circle,var(--glow-2),transparent_68%)]",
@@ -230,6 +278,7 @@
     "bg-destructive",
     "bg-foreground",
     "bg-input",
+    "bg-inset",
     "bg-muted",
     "bg-muted-foreground",
     "bg-popover",
@@ -253,12 +302,14 @@
     "border-[color-mix(in_oklab,var(--warning),transparent_45%)]",
     "border-[color-mix(in_oklab,var(--warning),transparent_60%)]",
     "border-b",
+    "border-b-2",
     "border-border",
     "border-collapse",
     "border-dashed",
     "border-destructive",
     "border-glass-border",
     "border-input",
+    "border-muted-foreground",
     "border-s-2",
     "border-separate",
     "border-spacing-0",
@@ -275,9 +326,16 @@
     "cursor-pointer",
     "dark",
     "data-[current=true]:[&_svg]:text-brand-text",
+    "data-[current=true]:[view-transition-name:nav-pill]",
     "data-[current=true]:after:bg-brand-text",
     "data-[current=true]:bg-[color-mix(in_oklab,var(--primary),transparent_88%)]",
+    "data-[current=true]:bg-accent",
+    "data-[current=true]:decoration-2",
+    "data-[current=true]:decoration-brand-text",
+    "data-[current=true]:font-semibold",
     "data-[current=true]:text-foreground",
+    "data-[current=true]:underline",
+    "data-[current=true]:underline-offset-8",
     "data-[disabled=true]:cursor-not-allowed",
     "data-[live=false]:fill-muted-foreground",
     "data-[live=true]:animate-signal-pulse",
@@ -292,14 +350,20 @@
     "data-[placement=app]:fixed",
     "data-[placement=app]:inset-x-2",
     "data-[placement=app]:z-10",
+    "data-[running=false]:border",
+    "data-[running=false]:border-border",
+    "data-[running=false]:border-dashed",
+    "data-[running=true]:bg-inset",
     "data-[size=default]:h-6.5",
     "data-[size=default]:w-11",
     "data-[size=sm]:[--card-spacing:--spacing(4)]",
     "data-[size=sm]:h-5",
     "data-[size=sm]:rounded-xl",
     "data-[size=sm]:w-8.5",
+    "data-[state=held]:border-warning",
     "data-[state=mismatch]:border-destructive",
     "data-[state=selected]:bg-[color-mix(in_oklab,var(--primary),transparent_90%)]",
+    "data-[state=working]:border-signal",
     "data-[tone=destructive]:[--meter-fill:var(--destructive)]",
     "data-[tone=destructive]:stroke-destructive",
     "data-[tone=negative]:text-destructive",
@@ -315,11 +379,15 @@
     "disabled:pointer-events-none",
     "divide-border",
     "divide-y",
+    "duration-(--duration-base)",
     "duration-150",
     "duration-200",
     "duration-300",
+    "duration-feedback",
+    "duration-state",
     "ease-out",
     "ease-spring",
+    "ease-state",
     "end-1",
     "end-3",
     "file:bg-transparent",
@@ -335,6 +403,7 @@
     "fixed",
     "flex",
     "flex-1",
+    "flex-[1_1_20rem]",
     "flex-col",
     "flex-col-reverse",
     "flex-wrap",
@@ -364,7 +433,9 @@
     "gap-8",
     "gap-x-2",
     "gap-x-3",
+    "gap-x-4",
     "gap-y-1",
+    "gap-y-2",
     "glass",
     "glass-inset",
     "glow-primary",
@@ -374,6 +445,18 @@
     "grid-cols-[1.25rem_1fr]",
     "grid-cols-[5.5rem_1fr]",
     "grid-cols-[auto_1fr]",
+    "grid-cols-[minmax(6rem,8rem)_repeat(1,minmax(0,1fr))]",
+    "grid-cols-[minmax(6rem,8rem)_repeat(10,minmax(0,1fr))]",
+    "grid-cols-[minmax(6rem,8rem)_repeat(11,minmax(0,1fr))]",
+    "grid-cols-[minmax(6rem,8rem)_repeat(12,minmax(0,1fr))]",
+    "grid-cols-[minmax(6rem,8rem)_repeat(2,minmax(0,1fr))]",
+    "grid-cols-[minmax(6rem,8rem)_repeat(3,minmax(0,1fr))]",
+    "grid-cols-[minmax(6rem,8rem)_repeat(4,minmax(0,1fr))]",
+    "grid-cols-[minmax(6rem,8rem)_repeat(5,minmax(0,1fr))]",
+    "grid-cols-[minmax(6rem,8rem)_repeat(6,minmax(0,1fr))]",
+    "grid-cols-[minmax(6rem,8rem)_repeat(7,minmax(0,1fr))]",
+    "grid-cols-[minmax(6rem,8rem)_repeat(8,minmax(0,1fr))]",
+    "grid-cols-[minmax(6rem,8rem)_repeat(9,minmax(0,1fr))]",
     "grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]",
     "grid-flow-col",
     "group",
@@ -427,18 +510,27 @@
     "h-1.5",
     "h-10",
     "h-11",
+    "h-2",
     "h-4",
     "h-5",
     "h-6",
     "h-7",
     "h-8",
     "h-[calc(4.75rem+env(safe-area-inset-bottom))]",
+    "h-dvh",
     "h-fit",
     "has-[>svg]:gap-x-3",
     "has-[>svg]:grid-cols-[auto_1fr]",
+    "has-checked:bg-primary",
+    "has-checked:font-medium",
+    "has-checked:text-primary-foreground",
     "has-data-[slot=card-action]:grid-cols-[1fr_auto]",
     "has-data-[slot=card-description]:grid-rows-[auto_auto]",
     "has-data-[slot=card-footer]:pb-0",
+    "has-disabled:cursor-not-allowed",
+    "has-disabled:opacity-50",
+    "has-focus-visible:ring-3",
+    "has-focus-visible:ring-ring",
     "hidden",
     "hover:bg-[color-mix(in_oklab,var(--destructive),transparent_80%)]",
     "hover:bg-[color-mix(in_oklab,var(--foreground),transparent_96%)]",
@@ -446,6 +538,7 @@
     "hover:bg-destructive-hover",
     "hover:bg-primary-hover",
     "hover:border-destructive-hover",
+    "hover:border-ring",
     "hover:decoration-solid",
     "hover:text-foreground",
     "hover:underline",
@@ -453,10 +546,12 @@
     "inline-block",
     "inline-flex",
     "inset-0",
+    "inset-x-4",
     "isolate",
     "italic",
     "items-baseline",
     "items-center",
+    "items-end",
     "items-start",
     "justify-between",
     "justify-center",
@@ -478,14 +573,20 @@
     "m-0",
     "m-auto",
     "max-h-[calc(100%-2rem)]",
+    "max-h-[calc(100dvh-6rem)]",
+    "max-h-none",
+    "max-w-5xl",
     "max-w-[300px]",
     "max-w-[420px]",
     "max-w-[680px]",
     "max-w-full",
     "max-w-md",
+    "max-w-none",
     "max-w-prose",
     "max-w-sm",
     "mb-1",
+    "mb-6",
+    "md:[&:popover-open]:flex",
     "md:after:bottom-1/4",
     "md:after:h-auto",
     "md:after:inset-x-auto",
@@ -493,34 +594,60 @@
     "md:after:top-1/4",
     "md:after:w-0.5",
     "md:auto-cols-auto",
+    "md:bg-transparent",
+    "md:border-0",
+    "md:data-[current=true]:text-foreground",
     "md:data-[placement=app]:bottom-auto",
     "md:data-[placement=app]:inset-x-auto",
     "md:data-[placement=app]:self-start",
     "md:data-[placement=app]:sticky",
     "md:data-[placement=app]:top-4",
     "md:data-[placement=app]:w-56",
+    "md:flex",
     "md:flex-row",
+    "md:gap-2",
     "md:gap-2.5",
     "md:grid-flow-row",
     "md:hidden",
+    "md:hover:text-foreground",
+    "md:items-center",
     "md:justify-start",
+    "md:m-0",
+    "md:max-h-none",
+    "md:min-h-10",
+    "md:min-h-8",
     "md:ms-auto",
+    "md:overflow-visible",
+    "md:p-0",
     "md:px-3",
+    "md:rounded-none",
+    "md:shadow-none",
     "md:static",
+    "md:text-muted-foreground",
     "md:text-sm",
+    "md:w-auto",
+    "min-h-10",
     "min-h-11",
+    "min-h-14",
+    "min-h-16",
     "min-h-6",
+    "min-h-9",
     "min-h-dvh",
     "min-w-0",
     "min-w-5",
+    "min-w-[56rem]",
     "ms-1",
     "ms-auto",
     "mt-0.5",
+    "mt-1",
     "mt-1.5",
+    "mt-4",
+    "mx-3",
     "mx-auto",
     "no-underline",
     "opacity-0",
     "opacity-60",
+    "open:flex",
     "open:grid",
     "open:opacity-100",
     "open:translate-y-0",
@@ -531,6 +658,8 @@
     "overflow-hidden",
     "overflow-visible",
     "overflow-x-auto",
+    "overflow-y-auto",
+    "overscroll-contain",
     "p-0",
     "p-1.5",
     "p-2",
@@ -538,7 +667,11 @@
     "p-5",
     "p-6",
     "pb-1.5",
+    "pb-2",
+    "pb-24",
     "pb-4",
+    "pe-1",
+    "pe-1.5",
     "pe-8",
     "peer",
     "peer-checked:bg-primary",
@@ -554,26 +687,33 @@
     "placeholder:text-muted-foreground",
     "pointer-events-none",
     "ps-4",
+    "ps-6",
+    "pt-1",
     "pt-3",
     "px-(--card-spacing)",
     "px-1",
     "px-2",
     "px-2.5",
     "px-3",
+    "px-3.5",
     "px-4",
     "px-5",
     "py-(--card-spacing)",
+    "py-1.5",
     "py-2",
     "py-2.5",
     "py-3",
     "py-3.5",
     "py-4",
+    "py-8",
     "reduce-transparency:hidden",
     "relative",
     "resize",
     "right-[-15%]",
     "ring",
     "rounded-2xl",
+    "rounded-3xl",
+    "rounded-[2px]",
     "rounded-b-[inherit]",
     "rounded-full",
     "rounded-lg",
@@ -586,12 +726,15 @@
     "rtl:group-data-[size=sm]/switch:peer-checked:-translate-x-3.5",
     "select-none",
     "self-start",
+    "shadow-[0_18px_48px_-12px_var(--glass-shadow)]",
     "shadow-sm",
     "shrink-0",
+    "size-1.5",
     "size-10",
     "size-11",
     "size-12",
     "size-14",
+    "size-2",
     "size-2.5",
     "size-3.5",
     "size-4",
@@ -602,16 +745,35 @@
     "size-[55%]",
     "size-[65%]",
     "size-[70%]",
+    "size-full",
     "sm:basis-full",
     "sm:flex-1",
     "sm:flex-row",
     "sm:flex-wrap",
     "sm:justify-end",
+    "sm:mx-6",
     "sm:p-10",
+    "sm:px-4",
+    "sm:px-6",
+    "sm:text-4xl",
+    "spark-bolts-thin",
+    "spark-branch",
+    "spark-core",
+    "spark-flare",
+    "spark-ghost",
+    "spark-glow",
+    "spark-head",
+    "spark-particle",
+    "spark-small",
+    "spark-stop-head",
+    "spark-stop-mid",
+    "spark-stop-tail",
+    "spark-streak",
     "sr-only",
     "start-[3px]",
     "starting:open:opacity-0",
     "starting:open:translate-y-2",
+    "starting:open:translate-y-3",
     "static",
     "sticky",
     "table",
@@ -625,6 +787,7 @@
     "text-[0.6875rem]",
     "text-[0.8125rem]",
     "text-[0.9375rem]",
+    "text-[0.9em]",
     "text-balance",
     "text-base",
     "text-brand-text",
@@ -645,14 +808,18 @@
     "text-start",
     "text-success",
     "text-warning",
+    "text-xl",
     "text-xs",
     "top-0.5",
     "top-1/2",
     "top-3",
+    "top-[4.5rem]",
     "tracking-[0.14em]",
     "tracking-[0.18em]",
     "tracking-tight",
+    "tracking-wide",
     "tracking-widest",
+    "transition",
     "transition-[background-color,border-color,box-shadow]",
     "transition-[background-color,border-color,color,box-shadow,scale]",
     "transition-[background-color,border-color,color,box-shadow]",
@@ -664,6 +831,7 @@
     "transition-discrete",
     "transition-transform",
     "translate-y-2",
+    "translate-y-3",
     "truncate",
     "underline",
     "underline-offset-3",
@@ -673,20 +841,25 @@
     "w-1/2",
     "w-2/5",
     "w-3/4",
+    "w-6",
     "w-[300px]",
     "w-[320px]",
     "w-[340px]",
     "w-[360px]",
     "w-[380px]",
     "w-[420px]",
+    "w-[480px]",
     "w-[560px]",
     "w-[640px]",
+    "w-[960px]",
     "w-[calc(100%-2rem)]",
+    "w-auto",
     "w-fit",
     "w-full",
     "whitespace-nowrap",
     "whitespace-pre-wrap",
-    "z-10"
+    "z-10",
+    "z-40"
   ],
   "slots": [
     "action-card",
@@ -700,7 +873,15 @@
     "alert-description",
     "alert-title",
     "ambient-backdrop",
+    "ask-exchanges",
+    "ask-form",
+    "ask-limit",
+    "ask-panel",
+    "ask-waiting",
     "badge",
+    "budget-item",
+    "budget-list",
+    "budget-ribbon",
     "button",
     "card",
     "card-action",
@@ -715,6 +896,8 @@
     "collapsible",
     "collapsible-content",
     "collapsible-trigger",
+    "command-bar",
+    "context-pane",
     "dialog-close",
     "dialog-content",
     "dialog-description",
@@ -728,16 +911,26 @@
     "empty-header",
     "empty-icon",
     "empty-title",
+    "evidence",
     "fact-item",
     "fact-list",
     "field",
     "field-description",
     "field-error",
     "field-label",
+    "floor",
+    "floor-agents",
+    "floor-cell",
+    "floor-corner",
+    "floor-gate",
+    "floor-grid",
+    "floor-line",
+    "floor-station",
     "input",
     "kbd",
     "key-value-table",
     "label",
+    "line-strip",
     "mark",
     "meter",
     "nav",
@@ -750,12 +943,41 @@
     "outcome-description",
     "outcome-icon",
     "outcome-title",
+    "page-eyebrow",
+    "page-header",
+    "page-lede",
+    "page-title",
+    "rich-text",
     "risk-chip",
+    "scrubber",
+    "scrubber-input",
+    "segmented",
+    "segmented-input",
+    "segmented-option",
     "separator",
     "setting-group",
     "setting-row",
     "short-id",
+    "site-brand",
+    "site-footer",
+    "site-footer-item",
+    "site-footer-link",
+    "site-footer-links",
+    "site-footer-text",
+    "site-header",
+    "site-menu",
+    "site-menu-body",
+    "site-menu-button",
+    "site-menu-close",
+    "site-menu-group",
+    "site-menu-item",
+    "site-menu-link",
+    "site-nav",
+    "site-nav-item",
+    "site-nav-link",
+    "site-nav-list",
     "skeleton",
+    "spark",
     "sparkline",
     "sparkline-line",
     "spinner",
@@ -782,13 +1004,21 @@
     "table-header",
     "table-row",
     "table-sort",
+    "tabs",
+    "tabs-content",
+    "tabs-list",
+    "tabs-trigger",
     "timeline",
     "timeline-detail",
     "timeline-item",
     "timeline-marker",
     "timeline-status",
     "timeline-time",
-    "timeline-title"
+    "timeline-title",
+    "uncertainty-meter",
+    "work-token",
+    "work-token-mark",
+    "work-token-state"
   ],
   "recipes": [
     "components-alert--variants",
@@ -812,11 +1042,14 @@
     "components-form-and-primitives--primitives",
     "components-meter--default",
     "components-meter--tones",
+    "components-segmented--default",
+    "components-segmented--disabled",
     "components-switch--labelled",
     "components-switch--right-to-left",
     "components-switch--states",
     "components-table--campaigns",
     "components-table--wide",
+    "components-tabs--default",
     "document",
     "foundations-colors--glass",
     "foundations-colors--roles",
@@ -841,8 +1074,14 @@
     "tankster-approval-card--card",
     "tankster-approval-card--claims",
     "tankster-approval-card--costs-money",
+    "tankster-approval-card--evidence-claims",
     "tankster-approval-card--request-details",
     "tankster-approval-card--risk-chips",
+    "tankster-approval-card--uncertainty-levels",
+    "tankster-ask-panel--answered-and-waiting",
+    "tankster-ask-panel--limit-reached",
+    "tankster-ask-panel--no-questions-yet",
+    "tankster-ask-panel--refused",
     "tankster-building-blocks--action-row",
     "tankster-building-blocks--facts",
     "tankster-building-blocks--marks",
@@ -855,7 +1094,20 @@
     "tankster-console--money-strip",
     "tankster-console--navigation",
     "tankster-console--trend",
+    "tankster-floor--ask-for-a-plan",
+    "tankster-floor--budgets",
+    "tankster-floor--grid",
+    "tankster-floor--line-strips",
+    "tankster-floor--replay",
+    "tankster-floor--tokens",
     "tankster-outcome--tones",
+    "tankster-richtext--long-word",
+    "tankster-richtext--mixed",
+    "tankster-richtext--numbered-list",
+    "tankster-site--floating-with-sheet",
+    "tankster-site--footer",
+    "tankster-site--header",
+    "tankster-site--page",
     "tankster-steps--failed",
     "tankster-steps--pairing"
   ],
@@ -960,6 +1212,54 @@
       "kind": "component",
       "props": {}
     },
+    "AskPanel": {
+      "kind": "component",
+      "props": {
+        "action": {
+          "optional": false
+        },
+        "answerLabel": {
+          "optional": true
+        },
+        "answerSource": {
+          "optional": true
+        },
+        "children": {
+          "optional": true
+        },
+        "error": {
+          "optional": true
+        },
+        "exchanges": {
+          "optional": false
+        },
+        "fieldLabel": {
+          "optional": true
+        },
+        "fieldName": {
+          "optional": true
+        },
+        "heading": {
+          "optional": false
+        },
+        "maxQuestion": {
+          "optional": true
+        },
+        "method": {
+          "optional": true,
+          "values": [
+            "get",
+            "post"
+          ]
+        },
+        "remaining": {
+          "optional": false
+        },
+        "submitLabel": {
+          "optional": true
+        }
+      }
+    },
     "Badge": {
       "kind": "component",
       "props": {
@@ -986,6 +1286,43 @@
     },
     "badgeVariants": {
       "kind": "function"
+    },
+    "BudgetItem": {
+      "kind": "component",
+      "props": {
+        "detail": {
+          "optional": true
+        },
+        "name": {
+          "optional": false
+        },
+        "state": {
+          "optional": false
+        },
+        "tone": {
+          "optional": true,
+          "values": [
+            "destructive",
+            "primary",
+            "signal",
+            "warning"
+          ]
+        },
+        "value": {
+          "optional": false
+        }
+      }
+    },
+    "BudgetRibbon": {
+      "kind": "component",
+      "props": {
+        "title": {
+          "optional": false
+        },
+        "wall": {
+          "optional": true
+        }
+      }
     },
     "Button": {
       "kind": "component",
@@ -1120,6 +1457,30 @@
       "props": {}
     },
     "CollapsibleTrigger": {
+      "kind": "component",
+      "props": {}
+    },
+    "CommandBar": {
+      "kind": "component",
+      "props": {
+        "hint": {
+          "optional": true
+        },
+        "inputProps": {
+          "optional": true
+        },
+        "label": {
+          "optional": false
+        },
+        "placeholder": {
+          "optional": true
+        },
+        "submitLabel": {
+          "optional": false
+        }
+      }
+    },
+    "ContextPane": {
       "kind": "component",
       "props": {}
     },
@@ -1286,6 +1647,23 @@
       "kind": "component",
       "props": {}
     },
+    "Evidence": {
+      "kind": "component",
+      "props": {
+        "claim": {
+          "optional": false
+        },
+        "defaultOpen": {
+          "optional": true
+        },
+        "field": {
+          "optional": false
+        },
+        "value": {
+          "optional": false
+        }
+      }
+    },
     "FactItem": {
       "kind": "component",
       "props": {
@@ -1339,6 +1717,60 @@
       "kind": "component",
       "props": {}
     },
+    "FloorCell": {
+      "kind": "component",
+      "props": {
+        "note": {
+          "optional": true
+        },
+        "running": {
+          "optional": true
+        }
+      }
+    },
+    "FloorCorner": {
+      "kind": "component",
+      "props": {}
+    },
+    "FloorGrid": {
+      "kind": "component",
+      "props": {
+        "stations": {
+          "optional": false
+        }
+      }
+    },
+    "FloorLine": {
+      "kind": "component",
+      "props": {
+        "name": {
+          "optional": false
+        },
+        "state": {
+          "optional": true
+        }
+      }
+    },
+    "FloorStation": {
+      "kind": "component",
+      "props": {
+        "agents": {
+          "optional": true
+        },
+        "gate": {
+          "optional": true
+        },
+        "meta": {
+          "optional": true
+        },
+        "name": {
+          "optional": false
+        },
+        "running": {
+          "optional": true
+        }
+      }
+    },
     "Input": {
       "kind": "component",
       "props": {}
@@ -1367,6 +1799,17 @@
     "Label": {
       "kind": "component",
       "props": {}
+    },
+    "LineStrip": {
+      "kind": "component",
+      "props": {
+        "label": {
+          "optional": false
+        },
+        "segments": {
+          "optional": false
+        }
+      }
     },
     "Mark": {
       "kind": "component",
@@ -1460,6 +1903,47 @@
     "outcomeIconVariants": {
       "kind": "function"
     },
+    "PageEyebrow": {
+      "kind": "component",
+      "props": {}
+    },
+    "PageHeader": {
+      "kind": "component",
+      "props": {}
+    },
+    "PageLede": {
+      "kind": "component",
+      "props": {}
+    },
+    "PageTitle": {
+      "kind": "component",
+      "props": {}
+    },
+    "Plan": {
+      "kind": "component",
+      "props": {}
+    },
+    "PlanStep": {
+      "kind": "component",
+      "props": {
+        "facts": {
+          "optional": true
+        },
+        "kind": {
+          "optional": false,
+          "values": [
+            "free",
+            "unavailable",
+            "write",
+            "yours"
+          ]
+        }
+      }
+    },
+    "RichText": {
+      "kind": "component",
+      "props": {}
+    },
     "RiskChip": {
       "kind": "component",
       "props": {
@@ -1470,6 +1954,33 @@
             "low",
             "medium"
           ]
+        }
+      }
+    },
+    "Scrubber": {
+      "kind": "component",
+      "props": {
+        "label": {
+          "optional": false
+        },
+        "valueText": {
+          "optional": false
+        }
+      }
+    },
+    "Segmented": {
+      "kind": "component",
+      "props": {
+        "legend": {
+          "optional": false
+        }
+      }
+    },
+    "SegmentedOption": {
+      "kind": "component",
+      "props": {
+        "children": {
+          "optional": false
         }
       }
     },
@@ -1541,6 +2052,95 @@
         },
         "value": {
           "optional": false
+        }
+      }
+    },
+    "SiteBrand": {
+      "kind": "component",
+      "props": {}
+    },
+    "SiteFooter": {
+      "kind": "component",
+      "props": {}
+    },
+    "SiteFooterLink": {
+      "kind": "component",
+      "props": {}
+    },
+    "SiteFooterLinks": {
+      "kind": "component",
+      "props": {}
+    },
+    "SiteFooterText": {
+      "kind": "component",
+      "props": {}
+    },
+    "SiteHeader": {
+      "kind": "component",
+      "props": {
+        "floating": {
+          "optional": true
+        }
+      }
+    },
+    "SiteMenuGroup": {
+      "kind": "component",
+      "props": {
+        "id": {
+          "optional": false
+        },
+        "label": {
+          "optional": false
+        }
+      }
+    },
+    "SiteMenuLink": {
+      "kind": "component",
+      "props": {
+        "about": {
+          "optional": true
+        },
+        "current": {
+          "optional": true
+        }
+      }
+    },
+    "SiteNav": {
+      "kind": "component",
+      "props": {
+        "closeLabel": {
+          "optional": true
+        },
+        "menu": {
+          "optional": true,
+          "values": [
+            "panel",
+            "sheet"
+          ]
+        },
+        "menuLabel": {
+          "optional": true
+        },
+        "sheet": {
+          "optional": true
+        },
+        "sheetBrand": {
+          "optional": true
+        }
+      }
+    },
+    "SiteNavLink": {
+      "kind": "component",
+      "props": {
+        "current": {
+          "optional": true
+        },
+        "look": {
+          "optional": true,
+          "values": [
+            "pill",
+            "underline"
+          ]
         }
       }
     },
@@ -1729,6 +2329,40 @@
       "kind": "component",
       "props": {}
     },
+    "Tabs": {
+      "kind": "component",
+      "props": {
+        "defaultValue": {
+          "optional": false
+        },
+        "onValueChange": {
+          "optional": true
+        },
+        "value": {
+          "optional": true
+        }
+      }
+    },
+    "TabsContent": {
+      "kind": "component",
+      "props": {
+        "value": {
+          "optional": false
+        }
+      }
+    },
+    "TabsList": {
+      "kind": "component",
+      "props": {}
+    },
+    "TabsTrigger": {
+      "kind": "component",
+      "props": {
+        "value": {
+          "optional": false
+        }
+      }
+    },
     "Timeline": {
       "kind": "component",
       "props": {}
@@ -1759,6 +2393,52 @@
           ]
         },
         "toneLabel": {
+          "optional": true
+        }
+      }
+    },
+    "UNCERTAINTY_LABEL": {
+      "kind": "value"
+    },
+    "UncertaintyMeter": {
+      "kind": "component",
+      "props": {
+        "level": {
+          "optional": false,
+          "values": [
+            "known",
+            "partial",
+            "unknown"
+          ]
+        }
+      }
+    },
+    "WorkToken": {
+      "kind": "component",
+      "props": {
+        "number": {
+          "optional": true
+        },
+        "repo": {
+          "optional": false
+        },
+        "selected": {
+          "optional": true
+        },
+        "state": {
+          "optional": true,
+          "values": [
+            "done",
+            "held",
+            "moving",
+            "waiting",
+            "working"
+          ]
+        },
+        "station": {
+          "optional": true
+        },
+        "status": {
           "optional": true
         }
       }

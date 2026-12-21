@@ -66,3 +66,78 @@ test("one reduced-motion rule stops every animation and transition, everywhere",
   const after = css.slice(css.indexOf(blocks.at(-1)!) + blocks.at(-1)!.length)
   expect(after).not.toMatch(/animation[^;{}]*!important/)
 })
+
+/** The pseudo-elements `*, :before, :after, ::backdrop` cannot reach, by every leaf rule that moves them. */
+export function movingPseudoElements(text: string): string[] {
+  const found = new Set<string>()
+  for (const [, selectors, body] of text.matchAll(/([^{}@]+)\{([^{}]*)\}/g)) {
+    // `animation: none` moves nothing.
+    const moves = body.split(";").some((d) => /^\s*(?:transition|animation)(?:-[a-z-]+)?\s*:/.test(d) && !/:\s*none\s*$/.test(d))
+    if (!moves) continue
+    for (const selector of selectors.split(",")) {
+      for (const m of selector.matchAll(/::[a-z-]+/g)) {
+        if (!["::before", "::after", "::backdrop"].includes(m[0])) found.add(m[0])
+      }
+    }
+  }
+  return [...found].sort()
+}
+
+test("every pseudo-element that transitions or animates is in the reduced-motion rule", () => {
+  const reduced = reducedMotionBlocks(css).join("")
+  // Rules inside a no-preference block only run for people who did not ask for less motion.
+  const free = css.replace(/@media \(prefers-reduced-motion:no-preference\)\{(?:[^{}]*\{[^{}]*\})*\}/g, "")
+  const moving = movingPseudoElements(reducedMotionBlocks(free).reduce((t, b) => t.replace(b, ""), free))
+  // Positive control: the Meter's fill is one, so the scan cannot pass by finding nothing.
+  expect(moving).toContain("::-webkit-meter-optimum-value")
+  const uncovered = moving.filter((name) => !new RegExp(`(?:^|[{},])${name}(?=[,{])`).test(reduced))
+  expect(uncovered, `not stopped under prefers-reduced-motion: ${uncovered.join(", ")}`).toEqual([])
+  // The Meter's sibling fills are covered too, whether or not a component moves them today.
+  for (const name of ["::-webkit-meter-bar", "::-webkit-meter-optimum-value", "::-webkit-meter-suboptimum-value", "::-webkit-meter-even-less-good-value", "::-moz-meter-bar"]) {
+    expect(reduced).toContain(name)
+  }
+})
+
+// Motion by role: the tokens exist, sit in their bands, and nothing opts out of them.
+const TOKENS = JSON.parse(readFileSync(path.join(ROOT, "packages/tokens/dist/tokens.json"), "utf8")).shared as Record<string, string>
+const ms = (name: string) => {
+  const m = /^([\d.]+)(ms|s)$/.exec(TOKENS[name] ?? "")
+  expect(m, `${name} is missing or not a duration: ${TOKENS[name]}`).not.toBeNull()
+  return Number(m![1]) * (m![2] === "s" ? 1000 : 1)
+}
+
+test("motion tokens exist for every role and stay inside their bands", () => {
+  const bands: Record<string, [number, number]> = {
+    "--duration-feedback": [100, 150],
+    "--duration-state": [150, 300],
+    "--duration-overlay": [300, 500],
+    "--duration-hero": [500, 800],
+  }
+  for (const [name, [lo, hi]] of Object.entries(bands)) {
+    expect(ms(name), name).toBeGreaterThanOrEqual(lo)
+    expect(ms(name), name).toBeLessThanOrEqual(hi)
+  }
+  // Roles get slower as they grow.
+  const order = Object.keys(bands).map(ms)
+  expect(order).toEqual([...order].sort((a, b) => a - b))
+  for (const name of ["feedback", "state", "overlay", "hero", "exit"]) expect(TOKENS[`--easing-${name}`], name).toMatch(/^(cubic-bezier|linear)\(/)
+  const factor = Number(TOKENS["--motion-exit-factor"])
+  expect(factor).toBeGreaterThan(0)
+  expect(factor, "exits must be faster than entrances").toBeLessThan(1)
+  expect(ms("--motion-stagger-step")).toBeGreaterThan(0)
+  expect(ms("--motion-stagger-ceiling")).toBeGreaterThanOrEqual(ms("--motion-stagger-step"))
+  expect(ms("--motion-stagger-ceiling"), "a stagger must not hold the last item back for long").toBeLessThanOrEqual(500)
+  // The same names reach the compiled stylesheet and the Tailwind theme.
+  for (const name of ["--duration-feedback", "--duration-state", "--duration-overlay", "--duration-hero", "--easing-exit", "--motion-exit-factor", "--motion-stagger-ceiling"]) {
+    expect(css, name).toContain(`${name}:`)
+  }
+  expect(css).toMatch(/\.ease-state\{/)
+  expect(css).toMatch(/\.duration-feedback\{[^}]*transition-duration:var\(--duration-feedback\)\}/)
+})
+
+test("no rule transitions `all`", () => {
+  const all = css.match(/[^;{}]*\btransition(?:-property)?\s*:\s*all\b[^;{}]*/g) ?? []
+  expect(all, `transition: all hides what moves:\n${all.join("\n")}`).toEqual([])
+  // Positive control: the scan sees real transitions.
+  expect(css).toMatch(/transition-property:/)
+})

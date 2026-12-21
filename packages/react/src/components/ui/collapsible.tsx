@@ -29,7 +29,7 @@ function CollapsibleTrigger({ className, children, ...props }: React.ComponentPr
       )}
       {...props}
     >
-      <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-open/collapsible:rotate-90" />
+      <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground transition-transform duration-feedback group-open/collapsible:rotate-90" />
       {children}
     </summary>
   )

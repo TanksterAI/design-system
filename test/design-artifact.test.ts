@@ -2,7 +2,7 @@
 // shape claude.ai's Design System type reads: every token valid and in one namespace, every role an
 // alias of a primitive in both themes, and a card for every export. The bundles and previews are
 // built by the script itself (npm run design-artifact), which fails on any of the checks it carries.
-import { readFileSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 
 import { describe, expect, test } from "vitest"
@@ -122,5 +122,21 @@ describe("component cards", () => {
     const program = ts.createProgram([file], options, host)
     const errors = ts.getPreEmitDiagnostics(program).filter((d) => d.file && path.resolve(d.file.fileName) === file)
     expect(errors.map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n"))).toEqual([])
+  })
+})
+
+describe("the storybook/test stub", () => {
+  // The previews bundle the stories with storybook/test replaced by a stub, and the bundler refuses a
+  // story that imports a name the stub does not export.
+  test("exports every name a story imports from storybook/test", () => {
+    const script = readFileSync(path.join(ROOT, "scripts/design-artifact.mjs"), "utf8")
+    const stub = /const STORYBOOK_STUB = `([^`]*)`/.exec(script)?.[1] ?? ""
+    const exported = new Set([...stub.matchAll(/export const (\w+)/g)].map((m) => m[1]))
+    const stories = readdirSync(path.join(ROOT, "packages/react/src"), { recursive: true, encoding: "utf8" })
+      .filter((f) => f.endsWith(".stories.tsx"))
+      .map((f) => readFileSync(path.join(ROOT, "packages/react/src", f), "utf8"))
+    const imported = stories.flatMap((s) => [...s.matchAll(/import \{([^}]*)\} from "storybook\/test"/g)].flatMap((m) => m[1].split(",").map((n) => n.trim()).filter(Boolean)))
+    expect(imported).toContain("fireEvent")
+    for (const name of new Set(imported)) expect(exported, name).toContain(name)
   })
 })
