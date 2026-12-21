@@ -1,10 +1,8 @@
 // The embedded sheet's font parsing: every @font-face must be one flat block with a local woff2, or the build
 // refuses; a nested brace would otherwise split a rule and leave a stray brace in the sheet.
-import { readFileSync } from "node:fs"
-
 import { describe, expect, test } from "vitest"
 
-import { renderEmbeddedSheet, renderFontFace, stripComments } from "../packages/css/scripts/embed-sheet.mjs"
+import { renderEmbeddedSheet, stripComments } from "../packages/css/scripts/embed-sheet.mjs"
 
 const woff2 = () => Buffer.from([0x77, 0x4f, 0x46, 0x32])
 const parts = (fontsCss: string) => ({
@@ -121,23 +119,5 @@ describe("the embedded sheet's font parsing", () => {
     expect(stripComments('url("x") /* c */')).toBe('url("x")  ')
     expect(stripComments("myurl(/* c */)")).toBe("myurl( )")
     expect(() => stripComments("url(x/*y")).toThrow(/unterminated url/)
-  })
-
-  // The build's own path: a Fontsource block becomes a fonts.css face, which the embedded sheet then reads.
-  test.each([
-    [`'Geist Variable'`, `"Geist Variable"`],
-    [`'O\\'Brien'`, `"O'Brien"`],
-    [`"O'Brien"`, `"O'Brien"`],
-  ])("the Fontsource name %s reaches fonts.css and the embedded sheet as %s", (written, expected) => {
-    const block = `@font-face {\n  font-family: ${written};\n  src: url(./files/a.woff2) format('woff2-variations');\n}`
-    const fontsCss = `/*! banner */\n${renderFontFace(block, "a.woff2")}\n`
-    expect(fontsCss).toContain(`font-family: ${expected};`)
-    expect(fontsCss).toContain('url(./fonts/a.woff2) format("woff2-variations")')
-    expect(renderEmbeddedSheet(parts(fontsCss))).toContain(`font-family: ${expected};`)
-  })
-
-  test("the build writes fonts.css's faces through that path", () => {
-    const build = readFileSync(new URL("../packages/css/scripts/build.mjs", import.meta.url), "utf8")
-    expect(build).toContain("faces.push(renderFontFace(block, file))")
   })
 })

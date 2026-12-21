@@ -23,9 +23,10 @@ const URL_START = /(?<![-\w\\\u0080-\uffff])url\(/iy
  * with its character. An unterminated string, url or comment throws: it cannot be parsed.
  *
  * @param {string} text
+ * @param {string} file the stylesheet's name, for those errors
  * @returns {Generator<{ type: "string" | "url" | "comment" | "other", text: string }>}
  */
-function* runs(text) {
+function* runs(text, file) {
   let i = 0
   while (i < text.length) {
     const ch = text[i]
@@ -38,16 +39,16 @@ function* runs(text) {
       while (end < text.length && text[end] !== ch) {
         // A CSS string cannot span a newline (LF, CR, CRLF or FF): an unterminated quote must not
         // swallow the rule after it. An escaped newline is a continuation, and CRLF is one newline.
-        if (text[end] === "\n" || text[end] === "\r" || text[end] === "\f") throw new Error("fonts.css has an unterminated string")
+        if (text[end] === "\n" || text[end] === "\r" || text[end] === "\f") throw new Error(`${file} has an unterminated string`)
         if (text[end] === "\\") end += text.startsWith("\r\n", end + 1) ? 3 : 2
         else end += 1
       }
-      if (end >= text.length) throw new Error("fonts.css has an unterminated string")
+      if (end >= text.length) throw new Error(`${file} has an unterminated string`)
       end += 1
     } else if (ch === "/" && text[i + 1] === "*") {
       type = "comment"
       const close = text.indexOf("*/", i + 2)
-      if (close === -1) throw new Error("fonts.css has an unterminated comment")
+      if (close === -1) throw new Error(`${file} has an unterminated comment`)
       end = close + 2
     } else if (ch === "\\") {
       end = i + 2
@@ -55,7 +56,7 @@ function* runs(text) {
       type = "url"
       end = i + 4
       while (end < text.length && text[end] !== ")") end += text[end] === "\\" ? 2 : 1
-      if (end >= text.length) throw new Error("fonts.css has an unterminated url()")
+      if (end >= text.length) throw new Error(`${file} has an unterminated url()`)
       end += 1
     }
     yield { type, text: text.slice(i, end) }
@@ -72,7 +73,7 @@ function* runs(text) {
  */
 export function stripComments(text) {
   let out = ""
-  for (const run of runs(text)) out += run.type === "comment" ? " " : run.text
+  for (const run of runs(text, "fonts.css")) out += run.type === "comment" ? " " : run.text
   return out
 }
 
@@ -81,11 +82,12 @@ export function stripComments(text) {
  * escaped one outside any string, is part of a name and stays.
  *
  * @param {string} text
+ * @param {string} [file] the stylesheet's name, for a parse error
  * @returns {string}
  */
-function doubleQuoted(text) {
+export function doubleQuoted(text, file = "fonts.css") {
   let out = ""
-  for (const run of runs(text)) {
+  for (const run of runs(text, file)) {
     if (run.type !== "string" || run.text[0] !== "'") {
       out += run.text
       continue
@@ -95,15 +97,6 @@ function doubleQuoted(text) {
   }
   return out
 }
-
-/**
- * One Fontsource @font-face as fonts.css writes it: the file under fonts/, strings in double quotes.
- *
- * @param {string} block the @font-face rule from Fontsource's index.css
- * @param {string} file the woff2 file it names
- * @returns {string}
- */
-export const renderFontFace = (block, file) => doubleQuoted(block.replace(`url(./files/${file})`, `url(./fonts/${file})`))
 
 /**
  * @param {{ css: string, fontsCss: string, woff2: (file: string) => Buffer, licence: (name: string) => string }} parts
