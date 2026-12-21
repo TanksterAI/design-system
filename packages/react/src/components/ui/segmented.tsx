@@ -33,7 +33,7 @@ function SegmentedOption({ className, children, ...props }: Omit<React.Component
     <label
       data-slot="segmented-option"
       className={cn(
-        "relative inline-flex min-h-10 cursor-pointer items-center rounded-full px-3 text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground has-checked:bg-primary has-checked:font-medium has-checked:text-primary-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring has-disabled:cursor-not-allowed has-disabled:opacity-50 sm:px-4",
+        "relative inline-flex min-h-10 cursor-pointer items-center rounded-full px-3 text-sm text-muted-foreground transition-colors duration-feedback hover:text-foreground has-checked:bg-primary has-checked:font-medium has-checked:text-primary-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring has-disabled:cursor-not-allowed has-disabled:opacity-50 sm:px-4",
         className
       )}
     >
