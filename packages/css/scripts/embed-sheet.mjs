@@ -55,7 +55,10 @@ export function renderEmbeddedSheet({ css, fontsCss, woff2, licence }) {
   const stripped = stripComments(fontsCss)
   const blocks = stripped.match(/@font-face\s*\{[^{}]*\}/gi) ?? []
   const leftover = stripped.replace(/@font-face\s*\{[^{}]*\}/gi, "").trim()
-  if (leftover !== "") throw new Error(`fonts.css has text outside flat @font-face rules: ${leftover.slice(0, 80)}`)
+  if (leftover !== "") {
+    const cause = leftover.includes("{") ? " (a block holds a nested brace, or a rule is not flat)" : ""
+    throw new Error(`fonts.css has text outside flat @font-face rules${cause}: ${leftover.slice(0, 80)}`)
+  }
   const faces = []
   for (const block of blocks) {
     const local = /url\(\.\/(fonts\/[^)]+\.woff2)\)/.exec(block)

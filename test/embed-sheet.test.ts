@@ -22,7 +22,7 @@ describe("the embedded sheet's font parsing", () => {
 
   test("a block with a nested brace is refused, not split", () => {
     const nested = `@font-face {\n  font-family: "Geist Variable";\n  @supports (x: y) { src: url(./fonts/a.woff2) }\n}\n`
-    expect(() => renderEmbeddedSheet(parts(nested))).toThrow(/nested brace|@font-face rules/)
+    expect(() => renderEmbeddedSheet(parts(nested))).toThrow(/nested brace/)
   })
 
   test("a @font-face the pattern cannot parse is refused, not dropped", () => {
