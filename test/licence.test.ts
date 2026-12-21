@@ -91,7 +91,8 @@ describe("the licence", () => {
         const banner = /\/\*! tailwindcss v[\d.]+ \| MIT License \| https:\/\/tailwindcss\.com \*\//
         let text = raw
         if (f.endsWith(".ts")) {
-          text = raw.replace(new RegExp(banner.source, "g"), "")
+          expect(raw.match(new RegExp(banner.source, "g"))?.length ?? 0, `${p}/${f}`).toBeLessThanOrEqual(1)
+          text = raw.replace(new RegExp(banner.source), "")
         } else {
           expect(raw.match(new RegExp(banner.source, "g"))?.length ?? 0, `${p}/${f}`).toBeLessThanOrEqual(1)
           text = raw.replace(new RegExp(`^${banner.source}`, "m"), "")

@@ -28,6 +28,22 @@ describe("the embedded sheet's font parsing", () => {
   test("a @font-face the pattern cannot parse is refused by the count", () => {
     // The second rule has no braces, so the pattern cannot see it.
     const counted = `@font-face { src: url(./fonts/a.woff2) }\n@font-face src: url(./fonts/b.woff2);\n`
-    expect(() => renderEmbeddedSheet(parts(counted))).toThrow(/@font-face rules/)
+    expect(() => renderEmbeddedSheet(parts(counted))).toThrow(/outside flat|@font-face rules/)
+  })
+
+  test("a font path that climbs out of dist/ is refused", () => {
+    const climbing = `@font-face {\n  font-family: "Geist Variable";\n  src: url(./fonts/../../secret.woff2) format("woff2");\n}\n`
+    expect(() => renderEmbeddedSheet(parts(climbing))).toThrow(/refused font path/)
+  })
+
+  test("an uppercase @FONT-FACE is embedded, not silently dropped", () => {
+    const upper = `@FONT-FACE {\n  font-family: "Geist Variable";\n  src: url(./fonts/a.woff2) format("woff2");\n}\n`
+    expect(() => renderEmbeddedSheet(parts(upper))).not.toThrow()
+    expect(renderEmbeddedSheet(parts(upper))).toContain('url("data:font/woff2;base64,')
+  })
+
+  test("a face wrapped in @supports is refused, not embedded with its condition lost", () => {
+    const wrapped = `@supports (x: y) {\n@font-face {\n  font-family: "Geist Variable";\n  src: url(./fonts/a.woff2) format("woff2");\n}\n}\n`
+    expect(() => renderEmbeddedSheet(parts(wrapped))).toThrow(/outside flat|nested brace/)
   })
 })
