@@ -1,5 +1,12 @@
 # @tanksterai/react
 
+## 1.10.1
+
+### Patch Changes
+
+- Updated dependencies [6e1ff00]
+  - @tanksterai/css@1.10.1
+
 ## 1.10.0
 
 ### Minor Changes
