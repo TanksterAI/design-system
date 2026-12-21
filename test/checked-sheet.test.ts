@@ -26,7 +26,7 @@ describe("the checked sheet", () => {
   test("regenerates from the built dist, byte for byte, to the committed copy", () => {
     // A stale fixture fails here: run npm run refresh-fixture, which rebuilds it from dist/ and copies it.
     expect(renderCheckedSheet({ body, version }), "dist/fixtures/tankster.css.ts is stale: run npm run refresh-fixture").toBe(committed)
-    expect(read("tankster.css.ts"), "dist/tankster.css.ts differs from the fixture: run npm run refresh-fixture").toBe(committed)
+    expect(read("tankster.css.ts"), "packages/css/dist/tankster.css.ts differs from the fixture: run npm run refresh-fixture").toBe(committed)
   })
 
   test("its header names the generator, the source and the version, and the body hash", () => {

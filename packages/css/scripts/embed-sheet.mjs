@@ -18,16 +18,15 @@ const LICENCES = ["LICENSE-Geist.txt", "LICENSE-GeistMono.txt"]
  * @returns {string} the embedded sheet
  */
 export function renderEmbeddedSheet({ css, fontsCss, woff2, licence }) {
-  // Rules are matched case-insensitively, and whatever is left once the flat @font-face blocks and comments are
-  // removed must be empty: a rule the pattern cannot see (an uppercase at-rule, an @supports wrapper, an @import)
-  // would otherwise be dropped from the embedded sheet without an error.
-  const blocks = fontsCss.match(/@font-face\s*\{[^{}]*\}/gi) ?? []
-  const leftover = fontsCss.replace(/\/\*[\s\S]*?\*\//g, "").replace(/@font-face\s*\{[^{}]*\}/gi, "").trim()
+  // Comments are removed first, so a commented-out rule is neither embedded nor counted. Rules are then matched
+  // case-insensitively, and whatever is left must be empty: a rule the pattern cannot see (an uppercase at-rule
+  // that is not flat, an @supports wrapper, an @import) would otherwise be dropped without an error.
+  const stripped = fontsCss.replace(/\/\*[\s\S]*?\*\//g, "")
+  const blocks = stripped.match(/@font-face\s*\{[^{}]*\}/gi) ?? []
+  const leftover = stripped.replace(/@font-face\s*\{[^{}]*\}/gi, "").trim()
   if (leftover !== "") throw new Error(`fonts.css has text outside flat @font-face rules: ${leftover.slice(0, 80)}`)
   const faces = []
   for (const block of blocks) {
-    // The pattern stops at the first }, so a block with a nested rule would match short: one { and one } only.
-    if ((block.match(/[{}]/g) ?? []).join("") !== "{}") throw new Error("an @font-face block holds a nested brace")
     const local = /url\(\.\/(fonts\/[^)]+\.woff2)\)/.exec(block)
     if (!local) throw new Error("an @font-face without a local woff2 file")
     // A path segment of .. would read a file outside dist/ into the published sheet.

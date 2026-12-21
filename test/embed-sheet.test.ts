@@ -25,10 +25,17 @@ describe("the embedded sheet's font parsing", () => {
     expect(() => renderEmbeddedSheet(parts(nested))).toThrow(/nested brace|@font-face rules/)
   })
 
-  test("a @font-face the pattern cannot parse is refused by the count", () => {
+  test("a @font-face the pattern cannot parse is refused, not dropped", () => {
     // The second rule has no braces, so the pattern cannot see it.
     const counted = `@font-face { src: url(./fonts/a.woff2) }\n@font-face src: url(./fonts/b.woff2);\n`
     expect(() => renderEmbeddedSheet(parts(counted))).toThrow(/outside flat|@font-face rules/)
+  })
+
+  test("a commented-out @font-face is not embedded", () => {
+    const commented = `/* @font-face {\n  font-family: "Old";\n  src: url(./fonts/old.woff2) format("woff2");\n} */\n${flat}`
+    const out = renderEmbeddedSheet(parts(commented))
+    expect(out).not.toContain('"Old"')
+    expect(out.match(/@font-face/g)?.length).toBe(1)
   })
 
   test("a font path that climbs out of dist/ is refused", () => {
