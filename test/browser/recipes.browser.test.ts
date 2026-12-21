@@ -8,6 +8,7 @@ import { page, userEvent } from "vitest/browser"
 import "@tanksterai/css/fonts.css"
 import "@tanksterai/css/tankster.css"
 
+import compiledCss from "../../packages/css/dist/tankster.css?raw"
 import budgets from "../../budgets.json"
 import index from "../../packages/css/dist/recipes/recipes.json"
 import { finishAnimations, layoutProblems } from "../../packages/css/dist/ui-checks.mjs"
@@ -254,6 +255,37 @@ test.each(SCREENS.map((r) => [r.id, r] as const))("%s reflows to 320 px", async 
   } finally {
     await page.viewport(1024, 768)
   }
+})
+
+// Density modes (data-density): the same screen in each mode must keep the layout invariants at the
+// three widths products are checked at, and never put a control under the 24 px target floor.
+const DENSITY_RECIPES = stories.filter((r) => r.id.startsWith("patterns-density--") && !r.id.endsWith("no-attribute"))
+test.each(DENSITY_RECIPES.flatMap((r) => [320, 412, 1280].map((w) => [r.id, w, r] as const)))("%s keeps the layout at %i px", async (_id, width, recipe) => {
+  await page.viewport(width, 4000)
+  try {
+    document.documentElement.lang = "en-GB"
+    document.body.innerHTML = `<div class="p-4">${html(recipe.file)}</div>`
+    await document.fonts.ready
+    expect(document.documentElement.scrollWidth, `${recipe.file} scrolls sideways`).toBeLessThanOrEqual(document.documentElement.clientWidth + 1)
+    expect(layoutProblems({ minGap: SPACE_2() }), recipe.file).toEqual([])
+    for (const control of document.body.querySelectorAll('[data-slot="button"], [data-slot="input"]')) {
+      expect(control.getBoundingClientRect().height, `${recipe.file}: ${control.getAttribute("data-slot")}`).toBeGreaterThanOrEqual(24)
+    }
+  } finally {
+    await page.viewport(1024, 768)
+  }
+})
+
+test("density rules: no inline styles, compact only for a fine pointer, an unknown value does nothing", () => {
+  const css = compiledCss
+  // Compact shares the default sizes, and its smaller ones sit behind (pointer: coarse) negated: a coarse pointer keeps the default.
+  expect(css).toMatch(/@media not all and \(pointer:\s*coarse\)\{\[data-density=compact\]\{--density-control-h:2rem/)
+  // Each rule applies only under a known value, so data-density="x" leaves var() undefined and unused.
+  expect(css).not.toMatch(/\[data-density\] \[data-slot/)
+  expect(css).toMatch(/\[data-density=default\],\[data-density=compact\]\{--density-control-h:2\.5rem/)
+  document.body.innerHTML = `<div data-density="bogus"><button data-slot="button" data-size="default" class="h-10 px-4">Go</button></div>`
+  expect(document.body.querySelector("button")!.getBoundingClientRect().height).toBe(40)
+  expect(document.body.querySelector("[style]")).toBeNull()
 })
 
 test("the layout invariants catch what they are meant to catch", () => {
