@@ -56,6 +56,21 @@ describe.skipIf(!available)("checkFocusIndicators in Chromium", () => {
     expect(await run("button{outline:none;box-shadow:0 0 0 3px rgb(0 100 255)}", "<button>Go</button>")).toEqual([expect.stringMatching(/no visible focus indicator/)])
   })
 
+  test("a border change that is barely distinct from its unfocused state is reported as weak", async () => {
+    const css = "input{outline:none;border:1px solid rgb(200 200 200)}input:focus-visible{border-color:rgb(190 190 190)}"
+    const out = await run(css, "<input aria-label=x>")
+    expect(out).toEqual([expect.stringMatching(/focus border on input changes to a colour only 1\.\d+:1.*too weak for 3:1/)])
+  })
+
+  test("a border change clearly distinct from its unfocused state and surface passes", async () => {
+    const css = "input{outline:none;border:1px solid rgb(200 200 200)}input:focus-visible{border-color:rgb(0 60 160)}"
+    expect(await run(css, "<input aria-label=x>")).toEqual([])
+  })
+
+  test("a page with no reachable Tab stop is reported, not passed", async () => {
+    expect(await run("", "<p>Nothing to focus here.</p>")).toEqual([expect.stringMatching(/no focusable control was reached by Tab/)])
+  })
+
   test("a modern colour space is parsed, not reported as unparsed", async () => {
     // The unparsed branch (an unreadable colour fails instead of passing as full strength) cannot be
     // reached with a colour Chromium itself computed, so this pins the other side: oklab shadows measure.
