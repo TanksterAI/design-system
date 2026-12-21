@@ -128,3 +128,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
         run: gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --remove-label update-baselines || true
+
+  unlabel-bot:
+    name: Take the label off when a bot added it
+    # A bot that adds the label gets no screenshots and no commit (see screenshots), so the step above
+    # never runs and the label stays on. This job only removes it, so a person can add it again.
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.sender.type == 'Bot' &&
+      github.event.label.name == 'update-baselines'
+    runs-on: ubuntu-latest # hosted-only: a public repository, so GitHub-hosted runners are free, and the fallback never serves public repositories
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      - name: Remove the update-baselines label
+        run: gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --remove-label update-baselines
