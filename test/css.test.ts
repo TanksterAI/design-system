@@ -168,7 +168,7 @@ describe("ui-checks (@tanksterai/css/ui-checks)", async () => {
   test("is exported with its types, and ships with the package", () => {
     expect(pkg.exports["./ui-checks"]).toEqual({ types: "./dist/ui-checks.d.mts", default: "./dist/ui-checks.mjs" })
     expect(existsSync(new URL("../packages/css/dist/ui-checks.d.mts", import.meta.url))).toBe(true)
-    expect(Object.keys(checks).sort()).toEqual(["AXE_TAGS", "UI_CHECK_WIDTHS", "checkAccessibility", "checkFocusIndicators", "checkLayout", "defineUiChecks", "finishAnimations", "layoutProblems"])
+    expect(Object.keys(checks).sort()).toEqual(["AXE_TAGS", "HOVER_EXEMPT", "UI_CHECK_WIDTHS", "checkAccessibility", "checkFocusIndicators", "checkInteractionStates", "checkLayout", "defineUiChecks", "finishAnimations", "layoutProblems"])
   })
 
   test("imports nothing at load time, so it runs where Playwright sends it", () => {
@@ -209,7 +209,7 @@ describe("ui-checks (@tanksterai/css/ui-checks)", async () => {
     await expect(checks.checkAccessibility({} as never)).rejects.toThrow(/needs @axe-core\/playwright/)
   })
 
-  test("defineUiChecks writes a layout and an axe test per route per width, and a focus test only when asked", () => {
+  test("defineUiChecks writes a layout and an axe test per route per width, and focus and state tests only when asked", () => {
     const names: string[] = []
     const uses: unknown[] = []
     const t = Object.assign((name: string) => names.push(name), { describe: (name: string, body: () => void) => (names.push(name), body()), use: (o: unknown) => uses.push(o) })
@@ -222,6 +222,14 @@ describe("ui-checks (@tanksterai/css/ui-checks)", async () => {
       expect(names, JSON.stringify(focus)).toEqual(["at 320 px", "/ keeps its layout", "/ shows a focus indicator at every Tab stop", "/ has no WCAG 2.2 AA violations"])
       names.length = 0
     }
+    for (const states of [true, { maxControls: 5 }]) {
+      checks.defineUiChecks(t as never, (() => ({})) as never, { routes: ["/"], widths: [320], states })
+      expect(names, JSON.stringify(states)).toEqual(["at 320 px", "/ keeps its layout", "/ changes on hover and press and handles disabled controls", "/ has no WCAG 2.2 AA violations"])
+      names.length = 0
+    }
+    checks.defineUiChecks(t as never, (() => ({})) as never, { routes: ["/"], widths: [320], axe: false, states: false })
+    expect(names).toEqual(["at 320 px", "/ keeps its layout"])
+    names.length = 0
     checks.defineUiChecks(t as never, (() => ({})) as never, { routes: ["/"], widths: [320], axe: false })
     expect(names).toEqual(["at 320 px", "/ keeps its layout"])
     names.length = 0

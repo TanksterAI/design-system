@@ -10,6 +10,8 @@ const { checkFocusIndicators } = await import("../packages/css/dist/ui-checks.mj
 
 const executablePath = process.env.CHROMIUM_PATH
 const available = executablePath ? existsSync(executablePath) : existsSync(chromium.executablePath())
+// CI has no Chromium in the unit job: a missing browser there is a failure, never a silent skip.
+if (!available && process.env.CI) throw new Error("ui-checks-focus: Chromium is missing and CI is set; install it (npx playwright install chromium) or set CHROMIUM_PATH")
 
 const page = (css: string, body: string) => `<!doctype html><style>body{background:#fff;margin:20px}button,input,a{margin:12px;display:block;font:16px sans-serif}${css}</style>${body}`
 
@@ -52,6 +54,21 @@ describe.skipIf(!available)("checkFocusIndicators in Chromium", () => {
 
   test("a ring that is always painted does not count as a focus indicator", async () => {
     expect(await run("button{outline:none;box-shadow:0 0 0 3px rgb(0 100 255)}", "<button>Go</button>")).toEqual([expect.stringMatching(/no visible focus indicator/)])
+  })
+
+  test("a border change that is barely distinct from its unfocused state is reported as weak", async () => {
+    const css = "input{outline:none;border:1px solid rgb(200 200 200)}input:focus-visible{border-color:rgb(190 190 190)}"
+    const out = await run(css, "<input aria-label=x>")
+    expect(out).toEqual([expect.stringMatching(/focus border on input changes to a colour only 1\.\d+:1.*too weak for 3:1/)])
+  })
+
+  test("a border change clearly distinct from its unfocused state and surface passes", async () => {
+    const css = "input{outline:none;border:1px solid rgb(200 200 200)}input:focus-visible{border-color:rgb(0 60 160)}"
+    expect(await run(css, "<input aria-label=x>")).toEqual([])
+  })
+
+  test("a page with no reachable Tab stop is reported, not passed", async () => {
+    expect(await run("", "<p>Nothing to focus here.</p>")).toEqual([expect.stringMatching(/no focusable control was reached by Tab/)])
   })
 
   test("a modern colour space is parsed, not reported as unparsed", async () => {
@@ -120,5 +137,34 @@ describe.skipIf(!available)("checkFocusIndicators in Chromium", () => {
   test("a border change clearly distinct from its unfocused state and surface passes", async () => {
     const css = "input{outline:none;border:1px solid rgb(200 200 200)}input:focus-visible{border-color:rgb(0 60 160)}"
     expect(await run(css, "<input aria-label=x>")).toEqual([])
+  })
+
+  const RING = "button{outline:none}button:focus-visible{outline:3px solid rgb(0 100 255)}"
+  const bare = "button{outline:none}"
+
+  test.each(["date", "time", "datetime-local"])("a %s input first in the order does not end the walk", async (type) => {
+    const out = await run(`${bare}input:focus-visible{outline:3px solid rgb(0 100 255)}`, `<input type=${type} aria-label=when><button id=after>Go</button>`)
+    expect(out).toEqual([expect.stringMatching(/no visible focus indicator on button#after/)])
+  })
+
+  test("controls in a shadow root and in a same-origin frame are walked", async () => {
+    const shadow = `<div id=host></div><button id=after>Go</button><script>host.attachShadow({mode:"open"}).innerHTML="<style>button{outline:none}</style><button id=in1>1</button><button id=in2>2</button>"</script>`
+    expect(await run(bare, shadow)).toEqual(["in1", "in2", "after"].map((id) => expect.stringContaining(`button#${id}`)))
+    const frame = `<iframe title=f srcdoc="<style>button{outline:none}</style><button id=framed>1</button>"></iframe><button id=after>Go</button>`
+    expect(await run(bare, frame)).toEqual(["framed", "after"].map((id) => expect.stringContaining(`button#${id}`)))
+  })
+
+  test("a ring offset in the background's own colour does not stand in for the ring", async () => {
+    const offset = (ring: string) => `button{outline:none}button:focus-visible{box-shadow:0 0 0 2px #fff${ring}}`
+    for (const css of [offset(""), offset(",0 0 0 5px rgb(0 100 255 / .4)"), "button{outline:none}button:focus-visible{outline:3px solid #fff}"]) {
+      expect(await run(css, "<button>Go</button>"), css).toEqual([expect.stringMatching(/focus indicator on button/)])
+    }
+    expect(await run(offset(",0 0 0 5px rgb(0 100 255)"), "<button>Go</button>")).toEqual([])
+    expect(await run(RING, "<button>Go</button>")).toEqual([])
+  })
+
+  test("a translucent panel is composited over what is behind it, not over white", async () => {
+    const css = "body{background:#0b0b10}.panel{background:rgb(255 255 255 / .05);padding:8px}input{outline:none;border:1px solid #333;background:transparent}input:focus-visible{border-color:#cde}"
+    expect(await run(css, "<div class=panel><input aria-label=x></div>")).toEqual([])
   })
 })

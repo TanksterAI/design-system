@@ -121,20 +121,17 @@ describe("colours come only from the tokens", () => {
     expect(readFileSync(file, "utf8")).not.toMatch(/color-mix\(\s*in[\s_]+oklch/)
   })
 
-  test("focus rings are the full ring role: a faded ring fails 3:1 on light and is only allowed beside a ring-coloured border", () => {
-    // The contrast contract proves the `ring` role reaches 3:1, so a ring drawn from it at 40% opacity is
-    // not what was proved (it measured 1.9:1 on the light theme). A field may fade its halo because its
-    // border also turns to the ring colour.
-    // Only a whole `focus-visible:border-ring` token (no /NN, no responsive-only prefix) protects a faded halo.
-    const FULL_BORDER = /(?:^|[\s"'`])focus-visible:border-ring(?=$|[\s"'`])/
-    const FADED = /(?:focus|focus-visible|focus-within):ring-(?:ring\/\d|\[color-mix\(in_oklab,var\(--ring\),transparent)/
-    // The stylesheet and recipe sources too: a ring role at partial strength in a focus rule, written as CSS.
-    const FADED_CSS = /:focus(?:-visible|-within)?[^{]*\{[^}]*(?:color-mix\([^)]*var\(--ring\)[^)]*transparent|ring\/\d)/
+  test("focus rings and outlines are the full ring role: a faded one fails 3:1 on light", () => {
+    // The contrast contract proves the `ring` role reaches 3:1, so a ring or outline drawn from it at
+    // partial strength is not what was proved (at 40% it measured 1.9:1 on the light theme). No exemptions.
+    const FADED = /(?:focus|focus-visible|focus-within):(?:ring|outline)-(?:ring\/\d|\[color-mix\(in_oklab,var\(--ring\),transparent)|(?:^|[\s"'`])outline-ring\/\d/
+    // The stylesheet and recipe sources too: a ring role at partial strength in a focus rule or an outline colour.
+    const FADED_CSS = /:focus(?:-visible|-within)?[^{]*\{[^}]*(?:color-mix\([^)]*var\(--ring\)[^)]*transparent|ring\/\d)|(?:^|[\s:])outline-ring\/\d/
     const offenders = filesUnder(REACT, /\.(tsx|ts)$/).flatMap((file) =>
       readFileSync(file, "utf8")
         .split("\n")
         .map((line, i) => ({ line, at: `${rel(file)}:${i + 1}` }))
-        .filter(({ line }) => FADED.test(line) && !FULL_BORDER.test(line))
+        .filter(({ line }) => FADED.test(line))
         .map(({ at }) => at),
     )
     const cssOffenders = [...filesUnder(CSS, /\.css$/), ...filesUnder(path.join(CSS, "recipes"), /\.(html|json)$/)].flatMap((file) => {
@@ -143,14 +140,12 @@ describe("colours come only from the tokens", () => {
     })
     expect(offenders).toEqual([])
     expect(cssOffenders).toEqual([])
-    expect(FULL_BORDER.test('x focus-visible:ring-ring/40 focus-visible:border-ring/20')).toBe(false)
-    expect(FULL_BORDER.test('x md:focus-visible:border-ring')).toBe(false)
-    expect(FULL_BORDER.test('"focus-visible:border-ring focus-visible:ring-ring/40"')).toBe(true)
     // The rule catches the forms it is meant to.
-    for (const bad of ["focus-visible:ring-ring/40", "focus:ring-ring/50", "focus-within:ring-ring/30", "focus-visible:ring-[color-mix(in_oklab,var(--ring),transparent_60%)]"]) expect(FADED.test(bad), bad).toBe(true)
-    for (const ok of ["focus-visible:ring-ring", "ring-ring/40", "focus-visible:ring-[3px]"]) expect(FADED.test(ok), ok).toBe(false)
+    for (const bad of ["focus-visible:ring-ring/40", "focus:ring-ring/50", "focus-within:ring-ring/30", "focus-visible:ring-[color-mix(in_oklab,var(--ring),transparent_60%)]", "@apply border-border outline-ring/50;", "focus-visible:outline-ring/50"]) expect(FADED.test(bad), bad).toBe(true)
+    for (const ok of ["focus-visible:ring-ring", "ring-ring/40", "focus-visible:ring-[3px]", "@apply border-border outline-ring;"]) expect(FADED.test(ok), ok).toBe(false)
     expect(FADED_CSS.test("a:focus-visible { box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 40%, transparent) }")).toBe(true)
     expect(FADED_CSS.test("a:focus-visible { box-shadow: 0 0 0 3px var(--ring) }")).toBe(false)
+    expect(FADED_CSS.test("  @apply border-border outline-ring/50;")).toBe(true)
   })
 
   test("the checks catch what they are meant to catch", () => {

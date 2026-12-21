@@ -23,6 +23,7 @@
     "test": "vitest run --project=unit",
     "test:stories": "vitest run --project='stories-*'",
     "test:recipes": "vitest run --project='recipes-*'",
+    "test:ui-checks": "vitest run --project=ui-checks",
     "test:visual": "vitest run --project='visual-*'",
     "test:browser": "vitest run --project='stories-*' --project='recipes-*'",
     "gates": "node scripts/api.mjs --check && node scripts/agents.mjs --check && node scripts/breaking.mjs",
