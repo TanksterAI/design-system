@@ -293,6 +293,10 @@ describe("packaging", () => {
     expect(Object.keys(pkg.dependencies).sort()).toEqual(
       ["@base-ui/react", "@tanksterai/css", "class-variance-authority", "clsx", "lucide-react", "tailwind-merge"].sort(),
     )
-    for (const [dep, range] of Object.entries(pkg.dependencies)) expect(range, `${dep} is pinned exactly`).toMatch(/^\d+\.\d+\.\d+$/)
+    const EXACT = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/
+    for (const [dep, range] of Object.entries(pkg.dependencies)) expect(range, `${dep} is pinned exactly`).toMatch(EXACT)
+    // A pre-release (changeset pre mode) pins its own @tanksterai/css as X.Y.Z-next.N; a range is still refused.
+    expect("1.2.3-next.0").toMatch(EXACT)
+    for (const range of ["^1.2.3", "~1.2.3", "1.2.x", "1.2.3 - 2.0.0", "1.2.3 || 2.0.0"]) expect(range).not.toMatch(EXACT)
   })
 })

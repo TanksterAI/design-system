@@ -5,7 +5,8 @@
 //
 // The layout is fixed: tankster.css, one newline, then each licence (fonts/LICENSE-Geist.txt and
 // fonts/LICENSE-GeistMono.txt, trimmed, inside a comment), then every @font-face of fonts.css in its order
-// with the local woff2 replaced by a data URL and single quotes changed to double, each followed by a newline.
+// with the local woff2 replaced by a data URL and single-quoted strings written in double quotes, each followed by a
+// newline.
 import { readFileSync } from "node:fs"
 import path from "node:path"
 
@@ -13,39 +14,86 @@ export const EMBEDDED_SHEET_SOURCE = "tankster.css"
 export const EMBEDDED_SHEET_OUTPUT = "tankster.embedded.css"
 const LICENCES = ["LICENSE-Geist.txt", "LICENSE-GeistMono.txt"]
 
+// A url( that starts a url token: not the end of a longer name such as myurl(.
+const URL_START = /(?<![-\w\\\u0080-\uffff])url\(/iy
+
 /**
- * Removes the comments of a stylesheet, but not a comment-like text inside a quoted string (a font-family of
- * "x/*" must not swallow the rule after it). An unterminated comment or string throws: it cannot be parsed.
+ * Splits a stylesheet into the runs that have to be told apart: quoted strings, unquoted url() tokens (a /* or
+ * a quote inside one is part of the address), comments, and everything else, where an escape such as \' stays
+ * with its character. An unterminated string, url or comment throws: it cannot be parsed.
+ *
+ * @param {string} text
+ * @param {string} file the stylesheet's name, for those errors
+ * @returns {Generator<{ type: "string" | "url" | "comment" | "other", text: string }>}
+ */
+function* runs(text, file) {
+  let i = 0
+  while (i < text.length) {
+    const ch = text[i]
+    URL_START.lastIndex = i
+    let end = i + 1
+    /** @type {"string" | "url" | "comment" | "other"} */
+    let type = "other"
+    if (ch === '"' || ch === "'") {
+      type = "string"
+      while (end < text.length && text[end] !== ch) {
+        // A CSS string cannot span a newline (LF, CR, CRLF or FF): an unterminated quote must not
+        // swallow the rule after it. An escaped newline is a continuation, and CRLF is one newline.
+        if (text[end] === "\n" || text[end] === "\r" || text[end] === "\f") throw new Error(`${file} has an unterminated string`)
+        if (text[end] === "\\") end += text.startsWith("\r\n", end + 1) ? 3 : 2
+        else end += 1
+      }
+      if (end >= text.length) throw new Error(`${file} has an unterminated string`)
+      end += 1
+    } else if (ch === "/" && text[i + 1] === "*") {
+      type = "comment"
+      const close = text.indexOf("*/", i + 2)
+      if (close === -1) throw new Error(`${file} has an unterminated comment`)
+      end = close + 2
+    } else if (ch === "\\") {
+      end = i + 2
+    } else if (URL_START.test(text) && !/^[ \t\r\n\f]*["']/.test(text.slice(i + 4))) {
+      type = "url"
+      end = i + 4
+      while (end < text.length && text[end] !== ")") end += text[end] === "\\" ? 2 : 1
+      if (end >= text.length) throw new Error(`${file} has an unterminated url()`)
+      end += 1
+    }
+    yield { type, text: text.slice(i, end) }
+    i = end
+  }
+}
+
+/**
+ * Removes the comments of a stylesheet, but not a comment-like text inside a quoted string or an unquoted url()
+ * (a font-family of "x/*" must not swallow the rule after it).
  *
  * @param {string} text
  * @returns {string}
  */
 export function stripComments(text) {
   let out = ""
-  let i = 0
-  while (i < text.length) {
-    const ch = text[i]
-    if (ch === '"' || ch === "'") {
-      let j = i + 1
-      while (j < text.length && text[j] !== ch) {
-        // A CSS string cannot span a newline (LF, CR, CRLF or FF): an unterminated quote must not
-        // swallow the rule after it. An escaped newline is a continuation, and CRLF is one newline.
-        if (text[j] === "\n" || text[j] === "\r" || text[j] === "\f") throw new Error("fonts.css has an unterminated string")
-        if (text[j] === "\\") j += text.startsWith("\r\n", j + 1) ? 3 : 2
-        else j += 1
-      }
-      if (j >= text.length) throw new Error("fonts.css has an unterminated string")
-      out += text.slice(i, j + 1)
-      i = j + 1
-    } else if (ch === "/" && text[i + 1] === "*") {
-      const end = text.indexOf("*/", i + 2)
-      if (end === -1) throw new Error("fonts.css has an unterminated comment")
-      out += " "
-      i = end + 2
-    } else {
-      out += ch
-      i += 1
+  for (const run of runs(text, "fonts.css")) out += run.type === "comment" ? " " : run.text
+  return out
+}
+
+/**
+ * Rewrites every single-quoted string in double quotes. An apostrophe inside a double-quoted string, or an
+ * escaped one outside any string, is part of a name and stays.
+ *
+ * @param {string} text
+ * @param {string} [file] the stylesheet's name, for a parse error
+ * @returns {string}
+ */
+export function doubleQuoted(text, file = "fonts.css") {
+  let out = ""
+  for (const run of runs(text, file)) {
+    if (run.type !== "string" || run.text[0] !== "'") {
+      out += run.text
+      continue
     }
+    const inner = run.text.slice(1, -1).replace(/\\[\s\S]|"/g, (part) => (part === '"' ? '\\"' : part === "\\'" ? "'" : part))
+    out += `"${inner}"`
   }
   return out
 }
@@ -72,7 +120,7 @@ export function renderEmbeddedSheet({ css, fontsCss, woff2, licence }) {
     // A path segment of .. would read a file outside dist/ into the published sheet.
     if (local[1].split("/").includes("..") || local[1].includes("\\")) throw new Error(`refused font path ${local[1]}`)
     const data = `url("data:font/woff2;base64,${woff2(local[1]).toString("base64")}")`
-    faces.push(block.replace(local[0], data).replace(/'/g, '"'))
+    faces.push(doubleQuoted(block).replace(local[0], data))
   }
   if (faces.length === 0) throw new Error("fonts.css holds no @font-face")
   const licences = LICENCES.map((name) => {

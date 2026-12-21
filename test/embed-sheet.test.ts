@@ -89,4 +89,35 @@ describe("the embedded sheet's font parsing", () => {
     expect(out).toContain("'x/*'")
     expect(out).not.toContain("/* c */")
   })
+
+  const face = (family: string, url = "./fonts/a.woff2") => `@font-face {\n  font-family: ${family};\n  src: url(${url}) format('woff2');\n}\n`
+
+  test("an apostrophe inside a double-quoted name is kept", () => {
+    const out = renderEmbeddedSheet(parts(face(`"O'Brien's Sans"`)))
+    expect(out).toContain(`font-family: "O'Brien's Sans";`)
+    expect(out).toContain('format("woff2")')
+  })
+
+  test.each([
+    [`'He said "hi"'`, `"He said \\"hi\\""`],
+    [`'O\\'Brien'`, `"O'Brien"`],
+    [`'a\\\\b'`, `"a\\\\b"`],
+    [`O\\'Brien`, `O\\'Brien`],
+  ])("the name %s is written as %s", (written, expected) => {
+    expect(renderEmbeddedSheet(parts(face(written)))).toContain(`font-family: ${expected};`)
+  })
+
+  test("a /* inside an unquoted url() is part of the url, not a comment", () => {
+    const text = "a url(x/*y) b /* c */ URL( z/*w ) d"
+    expect(stripComments(text)).toBe("a url(x/*y) b   URL( z/*w ) d")
+    const out = renderEmbeddedSheet(parts(`${face(`"A"`, "./fonts/a/*b.woff2")}/* between */\n${face(`"B"`)}`))
+    expect(out.match(/@font-face/g)?.length).toBe(2)
+    expect(out).not.toContain("between")
+  })
+
+  test("a comment after a quoted url(), or after a name ending in url, is still removed", () => {
+    expect(stripComments('url("x") /* c */')).toBe('url("x")  ')
+    expect(stripComments("myurl(/* c */)")).toBe("myurl( )")
+    expect(() => stripComments("url(x/*y")).toThrow(/unterminated url/)
+  })
 })
