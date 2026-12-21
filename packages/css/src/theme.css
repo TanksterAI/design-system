@@ -437,6 +437,16 @@
     border-color: ButtonText;
     color: ButtonText;
   }
+  /* The primary fill keeps system colours too. In the light theme its text stayed the theme's near-white
+     on the system's white (about 1.02:1), so the text and fill are set here, not left to the forced
+     palette. Only the primary button and the default badge: glow-primary also lights the decorative
+     spark on tabs and segmented controls, which must keep their own fill. */
+  :is(button, [data-slot="button"]).glow-primary,
+  [data-slot="badge"][data-variant="default"] {
+    background-color: ButtonFace;
+    border-color: ButtonText;
+    color: ButtonText;
+  }
   /* The meter's fill and track would both become Canvas: draw the track's edge and fill in Highlight. */
   [data-slot="meter"] {
     border: 1px solid CanvasText;

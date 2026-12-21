@@ -16,16 +16,18 @@ const UNTRUSTED = { "#trusted-events": path.join(dirname, "stories/support/trust
 
 type Mode = { colorScheme: "dark" | "light"; contrast?: "more"; forcedColors?: "active"; reducedMotion?: "reduce" }
 
-// The five display modes every story and every HTML recipe is checked in: dark, light, both again
+// The six display modes every story and every HTML recipe is checked in: dark, light, both again
 // with prefers-contrast: more (where glass is opaque, so axe can measure every text pair; over live
 // glass it can only mark them "needs review", and test/contrast.test.ts covers glass itself), and
-// forced colours (Windows High Contrast), where the system repaints every colour.
+// forced colours (Windows High Contrast) in each theme, where the system repaints every colour.
 const MODES: [string, Mode][] = [
   ["dark", { colorScheme: "dark" }],
   ["light", { colorScheme: "light" }],
   ["dark-solid", { colorScheme: "dark", contrast: "more" }],
   ["light-solid", { colorScheme: "light", contrast: "more" }],
   ["forced", { colorScheme: "dark", forcedColors: "active" }],
+  // Forced colours on the light theme too: the primary button's text and fill were only ever checked in dark.
+  ["forced-light", { colorScheme: "light", forcedColors: "active" }],
 ]
 
 function browser(contextOptions: Mode) {
