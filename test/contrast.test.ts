@@ -69,6 +69,9 @@ describe.each(Object.entries(THEMES))("%s theme", (_themeName, t) => {
       expect(contrast(s.rgb("input"), s.rgb(tier)), `input edge on ${tier}`).toBeGreaterThanOrEqual(UI)
     }
     expect(contrast(s.rgb("popover"), s.rgb("surface-raised")), "raised is distinguishable from popover").toBeGreaterThan(1.02)
+    // Popover sits directly on the background, so it must step apart from it too (measured: dark 1.0708,
+    // light 1.0759; 1.05 leaves room for either theme to move a little and still show the step).
+    expect(contrast(s.rgb("popover"), s.rgb("background")), "popover is distinguishable from background").toBeGreaterThan(1.05)
   })
 
   // Every status role as text on glass over a modal's backdrop (the page behind at 70%): the pairs the
