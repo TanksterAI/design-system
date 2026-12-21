@@ -27,7 +27,7 @@
     "test:browser": "vitest run --project='stories-*' --project='recipes-*'",
     "gates": "node scripts/api.mjs --check && node scripts/agents.mjs --check && node scripts/breaking.mjs",
     "changeset:check": "node scripts/changeset-check.mjs",
-    "version-packages": "changeset version && npm run build -w @tanksterai/tokens && npm install --package-lock-only --ignore-scripts --no-audit --no-fund",
+    "version-packages": "changeset version && npm run build && cp packages/css/dist/tankster.css.ts test/fixtures/tankster.css.ts && npm install --package-lock-only --ignore-scripts --no-audit --no-fund",
     "storybook": "npm run build && storybook dev -p 6006",
     "build-storybook": "npm run build && storybook build -o storybook-static",
     "design-artifact": "node scripts/design-artifact.mjs"

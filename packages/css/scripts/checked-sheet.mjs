@@ -6,8 +6,10 @@
 // release's SHA256SUMS line for tankster.css, which is what a consumer checks against.
 import { createHash } from "node:crypto"
 
+import { EMBEDDED_SHEET_OUTPUT } from "./embed-sheet.mjs"
+
 export const CHECKED_SHEET_GENERATOR = "packages/css/scripts/checked-sheet.mjs"
-export const SHEET_SOURCE = "tankster.css"
+export const SHEET_SOURCE = EMBEDDED_SHEET_OUTPUT
 export const SHEET_MODULE = "tankster.css.ts"
 export const SHEET_HASH_FILE = "tankster.css.sha256"
 
@@ -16,6 +18,15 @@ export const SHEET_HASH_FILE = "tankster.css.sha256"
  * @returns {string}
  */
 export const sha256Hex = (text) => createHash("sha256").update(text, "utf8").digest("hex")
+
+/**
+ * A JSON string literal that is also a JavaScript one: U+2028 and U+2029 are escaped, since older JavaScript
+ * engines end a string literal at them. Text without either is unchanged.
+ *
+ * @param {string} text
+ * @returns {string}
+ */
+export const jsonLiteral = (text) => JSON.stringify(text).replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029")
 
 /**
  * @param {{ body: string, version: string }} sheet
@@ -33,7 +44,7 @@ export function renderCheckedSheet({ body, version }) {
     `// hash above and against the release's SHA256SUMS line for ${SHEET_SOURCE}.`,
     `export const EMBER_GLASS_SHEET_VERSION = ${JSON.stringify(version)}`,
     `export const EMBER_GLASS_SHEET_SHA256 = ${JSON.stringify(hash)}`,
-    `export const EMBER_GLASS_SHEET = ${JSON.stringify(body)}`,
+    `export const EMBER_GLASS_SHEET = ${jsonLiteral(body)}`,
     "",
   ].join("\n")
 }
