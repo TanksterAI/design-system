@@ -51,7 +51,7 @@ const script = (cwd: string, name: string, args: string[] = [], env: Record<stri
   return { code: r.status, out: `${r.stdout}${r.stderr}` }
 }
 
-const PR = { GITHUB_EVENT_NAME: "pull_request", BASE_REF: "main" }
+const PR = { GITHUB_EVENT_NAME: "pull_request", BASE_REF: "main", DEFAULT_BRANCH: "main" }
 const gate = (cwd: string, env: Record<string, string> = PR) => script(cwd, "baseline-gate.mjs", [], env)
 const review = (cwd: string) => script(cwd, "baseline-record.mjs", ["--reviewer", "reviewer-agent", "--finding", "the grey is darker, as intended"])
 const records = (cwd: string) => (existsSync(path.join(cwd, REVIEWS)) ? readdirSync(path.join(cwd, REVIEWS)) : [])
@@ -72,10 +72,11 @@ function record(cwd: string, changes: Record<string, string>, file = "r.json", o
   commit(cwd, "review")
 }
 
+const was = (cwd: string, file: string) => git(cwd, "rev-parse", `origin/main:${file}`)
 const all = (cwd: string) => ({
-  [`${SHOTS}/a.png`]: blob(cwd, `${SHOTS}/a.png`),
-  [`${SHOTS}/b.png`]: "deleted",
-  [`${SHOTS}/c.png`]: blob(cwd, `${SHOTS}/c.png`),
+  [`${SHOTS}/a.png`]: `${was(cwd, `${SHOTS}/a.png`)}..${blob(cwd, `${SHOTS}/a.png`)}`,
+  [`${SHOTS}/b.png`]: `${was(cwd, `${SHOTS}/b.png`)}..deleted`,
+  [`${SHOTS}/c.png`]: `added..${blob(cwd, `${SHOTS}/c.png`)}`,
 })
 
 // Each test starts several git and node processes.
@@ -126,7 +127,7 @@ describe("the baseline review gate", { timeout: 60_000 }, () => {
 
   test("fails a record that also names a picture the diff does not change", () => {
     const { cwd } = changed()
-    record(cwd, { ...all(cwd), [`${SHOTS}/d.png`]: "deleted" })
+    record(cwd, { ...all(cwd), [`${SHOTS}/d.png`]: `added..deleted` })
     expect(gate(cwd).code).toBe(1)
   })
 
@@ -137,7 +138,7 @@ describe("the baseline review gate", { timeout: 60_000 }, () => {
     git(cwd, "fetch", "-q")
     write(cwd, `${SHOTS}/a.png`, picture(11))
     commit(cwd)
-    record(cwd, { [`${SHOTS}/a.png`]: blob(cwd, `${SHOTS}/a.png`) }, "earlier.json")
+    record(cwd, { [`${SHOTS}/a.png`]: `${was(cwd, `${SHOTS}/a.png`)}..${blob(cwd, `${SHOTS}/a.png`)}` }, "earlier.json")
     const r = gate(cwd)
     expect(r.code).toBe(1)
     expect(r.out).toContain(`not reviewed: ${SHOTS}/a.png`)
@@ -167,7 +168,7 @@ describe("the baseline review gate", { timeout: 60_000 }, () => {
     rmSync(path.join(cwd, SHOTS, "a.png"))
     symlinkSync("b.png", path.join(cwd, SHOTS, "a.png"))
     commit(cwd)
-    record(cwd, { [`${SHOTS}/a.png`]: blob(cwd, `${SHOTS}/a.png`) })
+    record(cwd, { [`${SHOTS}/a.png`]: `${was(cwd, `${SHOTS}/a.png`)}..${blob(cwd, `${SHOTS}/a.png`)}` })
     const r = gate(cwd)
     expect(r.code).toBe(1)
     expect(r.out).toContain("is not a regular file")
@@ -196,8 +197,8 @@ describe("the baseline review gate", { timeout: 60_000 }, () => {
   test.each<[string, Record<string, string>]>([
     ["no event", {}],
     ["an event it does not know", { GITHUB_EVENT_NAME: "schedule" }],
-    ["a pull request without its base", { GITHUB_EVENT_NAME: "pull_request" }],
-    ["a base branch that is not fetched", { GITHUB_EVENT_NAME: "pull_request", BASE_REF: "gone" }],
+    ["a pull request without the default branch", { GITHUB_EVENT_NAME: "pull_request" }],
+    ["a default branch that is not fetched", { GITHUB_EVENT_NAME: "pull_request", DEFAULT_BRANCH: "gone" }],
     ["a push of a new branch", { GITHUB_EVENT_NAME: "push", BEFORE: "0".repeat(40) }],
     ["a dispatch without the default branch", { GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_REF: "refs/heads/feat/x" }],
   ])("fails closed on %s", (_, env) => {
@@ -216,6 +217,121 @@ describe("the baseline review gate", { timeout: 60_000 }, () => {
     const r = gate(path.join(root, "shallow"))
     expect(r.code).toBe(1)
     expect(r.out).toContain("shallow")
+  })
+})
+
+/** Makes HEAD what main holds, as a merged pull request leaves it; stays on the branch it was on. */
+function land(cwd: string) {
+  git(cwd, "push", "-q", "origin", "HEAD:main")
+  git(cwd, "fetch", "-q")
+}
+
+/** Records and commits, with the reviewer's script. */
+function approve(cwd: string) {
+  const r = review(cwd)
+  expect(r.code, r.out).toBe(0)
+  commit(cwd, "review")
+}
+
+describe("pictures nobody compared do not pass", { timeout: 60_000 }, () => {
+  test("a stacked pull request is compared with the default branch, so retargeting it changes nothing", () => {
+    const { cwd } = repo()
+    write(cwd, `${SHOTS}/a.png`, picture(11))
+    commit(cwd)
+    git(cwd, "push", "-q", "origin", "HEAD:parent")
+    git(cwd, "checkout", "-q", "-b", "child")
+    write(cwd, "README.md", "words")
+    commit(cwd)
+    const stacked = { ...PR, BASE_REF: "parent" }
+    expect(gate(cwd, stacked).code).toBe(1)
+    // An honest stack: the parent's review is part of the child's diff.
+    git(cwd, "checkout", "-q", "feat/x")
+    approve(cwd)
+    git(cwd, "push", "-q", "origin", "HEAD:parent")
+    git(cwd, "checkout", "-q", "child")
+    git(cwd, "merge", "-q", "--no-edit", "feat/x")
+    const r = gate(cwd, stacked)
+    expect(r.code, r.out).toBe(0)
+  })
+
+  test.each([
+    ["changed", (cwd: string) => write(cwd, `${SHOTS}/a.png`, picture(12))],
+    ["deleted", (cwd: string) => rmSync(path.join(cwd, SHOTS, "a.png"))],
+  ])("a record no longer holds when the picture being replaced changes (%s)", (_, mine) => {
+    const { cwd } = repo()
+    mine(cwd)
+    commit(cwd)
+    approve(cwd)
+    expect(gate(cwd).code).toBe(0)
+    git(cwd, "checkout", "-q", "-b", "other", "origin/main")
+    write(cwd, `${SHOTS}/a.png`, picture(11))
+    commit(cwd)
+    land(cwd)
+    git(cwd, "checkout", "-q", "feat/x")
+    // Merge main and keep this branch's side.
+    git(cwd, "merge", "-q", "--no-commit", "-s", "ours", "origin/main")
+    commit(cwd, "merge main")
+    const r = gate(cwd)
+    expect(r.code, r.out).toBe(1)
+    expect(r.out).toContain(`not reviewed: ${SHOTS}/a.png`)
+  })
+
+  test("a record from the history does not count again under another name", () => {
+    const { cwd } = repo()
+    write(cwd, `${SHOTS}/a.png`, picture(11))
+    commit(cwd)
+    approve(cwd)
+    land(cwd)
+    write(cwd, `${SHOTS}/a.png`, picture(10))
+    commit(cwd, "revert the picture")
+    land(cwd)
+    write(cwd, `${SHOTS}/a.png`, picture(11))
+    const [old] = records(cwd)
+    git(cwd, "mv", `${REVIEWS}/${old}`, `${REVIEWS}/again.json`)
+    commit(cwd)
+    const r = gate(cwd)
+    expect(r.code, r.out).toBe(1)
+    expect(r.out).toContain("copy of an earlier record")
+  })
+
+  test("recording the same change again on a reused branch adds a new record", () => {
+    const { cwd } = repo()
+    rmSync(path.join(cwd, SHOTS, "a.png"))
+    commit(cwd)
+    approve(cwd)
+    land(cwd)
+    write(cwd, `${SHOTS}/a.png`, picture(10))
+    commit(cwd, "bring it back")
+    land(cwd)
+    rmSync(path.join(cwd, SHOTS, "a.png"))
+    commit(cwd)
+    approve(cwd)
+    const r = gate(cwd)
+    expect(r.code, r.out).toBe(0)
+    expect(records(cwd)).toHaveLength(2)
+  })
+
+  test("pictures of the same name in two directories are all shown", () => {
+    const { root, cwd } = repo()
+    write(cwd, `${SHOTS}/v/a.png`, picture(30))
+    write(cwd, `${SHOTS}/z/a.png`, picture(40))
+    commit(cwd)
+    const out = path.join(root, "pictures")
+    const r = script(cwd, "baseline-images.mjs", ["--out", out])
+    expect(r.code, r.out).toBe(0)
+    expect(readFileSync(path.join(out, "v/a.new.png"))).toEqual(picture(30))
+    expect(readFileSync(path.join(out, "z/a.new.png"))).toEqual(picture(40))
+  })
+
+  test("a file name or a record cannot write a workflow command into the log", () => {
+    const { cwd } = repo()
+    write(cwd, `${SHOTS}/x\n::notice::name ##[error]old.png`, picture(30))
+    commit(cwd)
+    record(cwd, { "y\n::notice::key": "deleted" })
+    const r = gate(cwd)
+    expect(r.code).toBe(1)
+    expect(r.out).not.toMatch(/^::notice/m)
+    expect(r.out).not.toContain("##[")
   })
 })
 

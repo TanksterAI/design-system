@@ -196,7 +196,7 @@ describe("baselines: anyone on this repository may refresh them, and CI asks for
     expect(job).toMatch(/\n {10}fetch-depth: 0\n/)
     const gate = step(job, "Every changed screenshot is named in a review record")
     expect(gate).toContain("run: node scripts/baseline-gate.mjs")
-    for (const env of ["BASE_REF: ${{ github.base_ref }}", "BEFORE: ${{ github.event.before }}", "DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}"]) {
+    for (const env of ["BEFORE: ${{ github.event.before }}", "DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}"]) {
       expect(gate).toContain(env)
     }
   })

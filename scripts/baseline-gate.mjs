@@ -1,18 +1,20 @@
 // The baseline review gate: a change to the visual baselines (test/browser/__screenshots__) passes only
-// with a committed review record that names exactly those changes, each path with its new git blob (or
-// "deleted"). Agents may refresh the baselines (the update-baselines workflow), so this is what stands
-// where a person did: a separate agent compares the old and new pictures (scripts/baseline-images.mjs)
-// and writes the record (scripts/baseline-record.mjs). That the reviewer is separate, and looked, is a
-// rule of the process; nothing here can prove it.
+// with a committed review record that names exactly those changes, each path with the git blob it
+// replaces and the new one ("<old>..<new>", "added..<new>" or "<old>..deleted"). Agents may refresh the
+// baselines (the update-baselines workflow), so this is what stands where a person did: a separate agent
+// compares the old and new pictures (scripts/baseline-images.mjs) and writes the record
+// (scripts/baseline-record.mjs). That the reviewer is separate, and looked, is a rule of the process;
+// nothing here can prove it.
 //
 // One record is one file in test/visual-reviews/, so parallel pull requests never conflict. Only a
-// record ADDED by the diff being checked counts: an earlier pull request's record approves nothing.
-// A later change to a recorded baseline no longer matches its record, so it fails again.
+// record ADDED by the diff being checked counts, and not a copy of one in the base's history: an earlier
+// pull request's record approves nothing. A later change to either picture no longer matches the record,
+// so it fails again.
 //
 // Usage: node scripts/baseline-gate.mjs (in ci.yml). It reads committed content only, and fails closed:
 // any event, base or history it cannot work with is an error, never a pass.
-// Environment: GITHUB_EVENT_NAME and GITHUB_REF (set by Actions), BASE_REF (pull_request), BEFORE
-// (push), DEFAULT_BRANCH (workflow_dispatch).
+// Environment: GITHUB_EVENT_NAME and GITHUB_REF (set by Actions), BEFORE (push), DEFAULT_BRANCH
+// (pull_request and workflow_dispatch).
 import { execFileSync } from "node:child_process"
 import path from "node:path"
 
@@ -49,7 +51,7 @@ export function changesSince(cwd, base, dir) {
 }
 
 /** What a record must say of a change. @param {Change} change */
-export const recorded = (change) => (change.status === "D" ? "deleted" : change.newSha)
+export const recorded = (change) => `${change.status === "A" ? "added" : change.oldSha}..${change.status === "D" ? "deleted" : change.newSha}`
 
 /**
  * A record's content, checked.
@@ -63,9 +65,26 @@ export function parseReview(text) {
     if (typeof value !== "string" || !value.trim() || /[\r\n]/.test(value)) throw new Error(`"${key}" must be one non-empty line`)
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(review.date)) throw new Error(`"date" must be YYYY-MM-DD`)
-  if (typeof review.changes !== "object" || review.changes === null || Array.isArray(review.changes)) throw new Error(`"changes" must map each path to its new blob or "deleted"`)
+  if (typeof review.changes !== "object" || review.changes === null || Array.isArray(review.changes)) throw new Error(`"changes" must map each path to "<old>..<new>"`)
   return review
 }
+
+/**
+ * The blob of every review record the history of `base` has held.
+ * @param {string} cwd
+ * @param {string} base
+ */
+function earlierRecords(cwd, base) {
+  const log = git(cwd, "log", "-m", "--full-history", "--no-renames", "--no-abbrev", "--raw", "--format=", base, "--", REVIEWS)
+  return new Set(log.split("\n").flatMap((line) => (line.startsWith(":") ? [line.split(" ")[3]] : [])))
+}
+
+/**
+ * Text that came from the branch, safe to print: no new line or "##[" can start a workflow command.
+ * @param {string} text
+ */
+export const printable = (text) =>
+  text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`).replaceAll("##[", "## [")
 
 /**
  * Why the baseline changes since `base` are not reviewed; empty when they are, or when there are none.
@@ -83,8 +102,13 @@ export function check(cwd, base) {
   for (const change of changes) {
     if (change.status !== "D" && !/^100(644|755)$/.test(change.mode)) problems.push(`${change.path} is not a regular file (mode ${change.mode})`)
   }
+  const earlier = earlierRecords(cwd, base)
   for (const file of changesSince(cwd, base, REVIEWS)) {
     if (file.status !== "A" || !file.path.endsWith(".json")) continue
+    if (earlier.has(file.newSha)) {
+      problems.push(`${file.path} is a copy of an earlier record: it approves nothing`)
+      continue
+    }
     let review
     try {
       review = parseReview(git(cwd, "cat-file", "blob", file.newSha))
@@ -119,18 +143,18 @@ export function baseCommit(cwd, env) {
     return value
   }
   switch (env.GITHUB_EVENT_NAME) {
-    case "pull_request":
-      return mergeBase(`refs/remotes/origin/${need("BASE_REF")}`)
     case "push": {
       // What the push added to the branch. All zeros (a new branch) names no commit, so it fails.
       return commit(need("BEFORE"))
     }
+    case "pull_request":
     case "workflow_dispatch": {
-      // update-baselines and lockfiles start ci.yml on a branch: compare with where it left the default
-      // branch. On the default branch itself that would be HEAD, and the gate would check nothing, so
+      // Compare with where the branch left the DEFAULT branch, whatever the pull request's base: a new
+      // base starts no new run, so a green result against another branch would outlive a retarget.
+      // update-baselines and lockfiles start ci.yml on a branch, compared the same way. On the default branch itself that would be HEAD, and the gate would check nothing, so
       // there it compares with the commit before.
       const branch = need("DEFAULT_BRANCH")
-      return need("GITHUB_REF") === `refs/heads/${branch}` ? commit("HEAD^1") : mergeBase(`refs/remotes/origin/${branch}`)
+      return env.GITHUB_EVENT_NAME === "workflow_dispatch" && need("GITHUB_REF") === `refs/heads/${branch}` ? commit("HEAD^1") : mergeBase(`refs/remotes/origin/${branch}`)
     }
     default:
       throw new Error(`no base is defined for the event "${env.GITHUB_EVENT_NAME ?? ""}"`)
@@ -146,12 +170,12 @@ function main() {
       console.log(changes.length === 0 ? `No visual baselines changed since ${base}.` : `All ${changes.length} changed baseline(s) since ${base} have a review record.`)
       return
     }
-    for (const problem of problems) console.log(problem)
+    for (const problem of problems) console.log(printable(problem))
     console.log(
       `::error title=Visual baselines not reviewed::${problems.length} problem(s) with the baseline changes since ${base}. An agent that did not make the change compares the pictures (node scripts/baseline-images.mjs) and records it (node scripts/baseline-record.mjs); see the README.`,
     )
   } catch (e) {
-    console.log(`::error title=Baseline review gate could not run::${/** @type {Error} */ (e).message.replace(/\s+/g, " ")}`)
+    console.log(`::error title=Baseline review gate could not run::${printable(/** @type {Error} */ (e).message)}`)
   }
   process.exit(1)
 }

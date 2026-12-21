@@ -1,6 +1,6 @@
 // The pictures a reviewer looks at: for every visual baseline changed since the base, <name>.old.png,
 // <name>.new.png and <name>.diff.png (changed pixels in magenta over a faded copy of the new one), and
-// an index.md listing them. An added baseline has only .new.png, a deleted one only .old.png.
+// an index.md listing them. <name> is the baseline's path under __screenshots__ without ".png". An added baseline has only .new.png, a deleted one only .old.png.
 //
 // Usage: node scripts/baseline-images.mjs [--base origin/main] [--out build/visual-review]
 // Fetch first, check out the branch, and pass an empty or missing directory as --out.
@@ -115,7 +115,9 @@ function main() {
   /** @param {string} sha */
   const blob = (sha) => execFileSync("git", ["cat-file", "blob", sha], { cwd, maxBuffer: 64 * 1024 * 1024 })
   for (const change of changes) {
-    const name = path.basename(change.path, ".png")
+    // The whole path under __screenshots__: two directories may hold a picture of the same name.
+    const name = path.posix.relative(SHOTS, change.path).replace(/\.png$/, "")
+    mkdirSync(path.dirname(path.join(out, name)), { recursive: true })
     const before = change.status === "A" ? null : blob(change.oldSha)
     const after = change.status === "D" ? null : blob(change.newSha)
     if (before) writeFileSync(path.join(out, `${name}.old.png`), before)

@@ -57,7 +57,7 @@ node scripts/baseline-record.mjs --reviewer "<label>" --finding "<one line: what
 git add -A test/visual-reviews && git commit -m "test: review visual baselines" && git push
 ```
 
-The record (`test/visual-reviews/*.json`, one file per review, so pull requests do not conflict) holds the reviewer, the date, the finding and each path with its new git blob, or `deleted`. Only a record the pull request adds counts, and a later change to a baseline makes it stale. If the pictures are wrong, write no record: fix the change and refresh them again.
+The record (`test/visual-reviews/*.json`, one file per review, so pull requests do not conflict) holds the reviewer, the date, the finding and each path with the git blob it replaces and the new one. Only a record the pull request adds counts (not a copy of an earlier one), and a later change to either picture makes it stale: after merging `main` that changed the same picture, look again. A pull request is compared with where it left `main`, whatever its base branch. If the pictures are wrong, write no record: fix the change and refresh them again.
 
 What the gate cannot do: every agent here may commit as the same account, so nothing proves that the reviewer is separate or that they looked. Those are rules of the process. Nor does it stop a pull request that edits the gate, `ci.yml` or the comparison settings (`vite.config.ts`, the visual test): review such a change as a change to the gate.
 

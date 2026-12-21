@@ -1,11 +1,10 @@
 // Writes the review record the baseline gate asks for: every baseline changed since the base, with its
-// new git blob (or "deleted"), who reviewed it, when, and what they found. Run it only after looking at
+// old and new git blob, who reviewed it, when, and what they found. Run it only after looking at
 // the pictures (scripts/baseline-images.mjs), and never as the agent that made the change.
 //
 // Usage: node scripts/baseline-record.mjs --reviewer "<label>" --finding "<one line>" [--base origin/main]
 // It records what is committed, then commit the file it writes. A record this branch added earlier is
 // removed: it describes pictures that are no longer these.
-import { createHash } from "node:crypto"
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { parseArgs } from "node:util"
@@ -20,6 +19,8 @@ function main() {
   const changes = changesSince(cwd, base, SHOTS)
   if (changes.length === 0) throw new Error(`no baseline changed since ${base}: nothing to record`)
   const review = {
+    // Makes this record's content unlike an earlier one of the same change, which the gate refuses.
+    base,
     reviewer: values.reviewer ?? "",
     date: new Date().toISOString().slice(0, 10),
     finding: values.finding ?? "",
@@ -28,10 +29,10 @@ function main() {
   const text = `${JSON.stringify(review, null, 2)}\n`
   parseReview(text)
   const branch = git(cwd, "rev-parse", "--abbrev-ref", "HEAD").trim().replace(/[^A-Za-z0-9]+/g, "-")
-  const hash = createHash("sha256").update(JSON.stringify(review.changes)).digest("hex").slice(0, 10)
-  const file = `${REVIEWS}/${branch}-${hash}.json`
+  // Never the name of a record that exists: overwriting one does not count as adding one.
+  const file = `${REVIEWS}/${branch}-${new Date().toISOString().replace(/\D/g, "")}.json`
   const untracked = git(cwd, "ls-files", "-z", "--others", "--cached", "--", REVIEWS).split("\0").filter(Boolean)
-  const onBase = new Set(git(cwd, "ls-tree", "-r", "-z", "--name-only", base, "--", REVIEWS).split("\0"))
+  const onBase = new Set([base, values.base].flatMap((ref) => git(cwd, "ls-tree", "-r", "-z", "--name-only", ref, "--", REVIEWS).split("\0")))
   for (const old of untracked) if (old.endsWith(".json") && !onBase.has(old)) rmSync(path.join(cwd, old), { force: true })
   mkdirSync(path.join(cwd, REVIEWS), { recursive: true })
   writeFileSync(path.join(cwd, file), text)
