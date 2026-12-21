@@ -26,6 +26,9 @@ const body = read("tankster.embedded.css")
 const committed = readFileSync(path.join(ROOT, "dist/fixtures/tankster.css.ts"), "utf8")
 const anchorFile = readFileSync(path.join(ROOT, "dist/SHA256SUMS"), "utf8")
 const afterFirstLine = (text: string) => text.slice(text.indexOf("\n") + 1)
+// The reviewer's patterns take a plain X.Y.Z only. A pre-release (changeset pre mode) must not match them: the
+// reviewer then finds no header or anchor and reviews the file, which fails closed.
+const isPlainVersion = (v: string) => /^\d+\.\d+\.\d+$/.test(v)
 
 // TanksterAI/cerberus-review's worker/src/generated.js reads a module by these two patterns. Its copy here
 // is the contract: the header is the whole first line, and the anchor line names generator@version.
@@ -104,9 +107,19 @@ describe("the checked sheet", () => {
     expect(first).toBe(
       `/* cerberus-generated: generator=ember-glass-sheet source=@tanksterai/css version=${version} body-sha256=${sha256Hex(afterFirstLine(committed))} */`,
     )
-    expect(CERBERUS_HEADER.test(first)).toBe(true)
+    expect(CERBERUS_HEADER.test(first)).toBe(isPlainVersion(version))
     expect(committed.endsWith("\n")).toBe(true)
     expect(committed).not.toContain("\r")
+  })
+
+  test.each([
+    ["1.2.3", true],
+    ["1.2.3-next.0", false],
+  ])("the reviewer's patterns take version %s: %s", (v, taken) => {
+    const module = renderCheckedSheet({ body, version: v })
+    expect(verifyCheckedSheet(module).ok).toBe(true)
+    expect(CERBERUS_HEADER.test(module.split("\n")[0] ?? "")).toBe(taken)
+    expect(CERBERUS_CHECKSUM_LINE.test(renderAnchor(module, v).trimEnd())).toBe(taken)
   })
 
   test("the module is self-contained, so a copy of it alone compiles", () => {
@@ -125,8 +138,8 @@ describe("the checked sheet", () => {
   test("the committed anchor is this build's module: run npm run refresh-fixture if it is stale", () => {
     const fresh = renderCheckedSheet({ body, version })
     expect(anchorFile, "dist/SHA256SUMS is stale: run npm run refresh-fixture").toBe(renderAnchor(fresh, version))
-    const line = CERBERUS_CHECKSUM_LINE.exec(anchorFile.trimEnd())
-    expect(line?.slice(1)).toEqual([sha256Hex(afterFirstLine(fresh)), "ember-glass-sheet", version])
+    expect(anchorFile).toBe(`${sha256Hex(afterFirstLine(fresh))}  ember-glass-sheet@${version}\n`)
+    expect(CERBERUS_CHECKSUM_LINE.test(anchorFile.trimEnd())).toBe(isPlainVersion(version))
     expect(renderAnchor(renderCheckedSheet({ body: `${body} `, version }), version)).not.toBe(anchorFile)
   })
 

@@ -48,6 +48,7 @@ Products (the MCP front door, Browser Relay, mcp-commerce, the website, Quarterd
 
 - `npm run build`, `npm run typecheck`, `npm test` (the unit gates), `npm run test:stories`, `npm run test:recipes`, `npm run test:visual` (needs Chromium: `npx playwright install chromium`, or set `CHROMIUM_PATH`)
 - `npx changeset` for every package change
+- `npm run refresh-fixture` after any change to the built stylesheet: commit both `dist/fixtures/tankster.css.ts` and `dist/SHA256SUMS` (the release anchor a reviewer reads at the tag; never hand-edit it)
 - `npm run storybook`, `npm run build-storybook`
 - Deploys: Cloudflare Workers Builds runs `npm run build-storybook` and `npx wrangler deploy` on pushes to `main` (settings in the README). Never deploy by hand with personal credentials. The hostname is public unless the Cloudflare Access application "Tankster Storybook" protects it: never delete or loosen that application, never rename the Worker without moving the Access app first, never turn on `preview_urls`, and keep preview builds off.
 - Releases: only `release.yml` publishes. Never `npm publish` by hand.
