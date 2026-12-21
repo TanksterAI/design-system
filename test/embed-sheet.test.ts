@@ -74,13 +74,19 @@ describe("the embedded sheet's font parsing", () => {
     expect(() => stripComments(runaway)).toThrow(/unterminated string/)
   })
 
-  test.each([["CR", "\r"], ["FF", "\f"]])("a string that runs into a bare %s is refused", (_name, nl) => {
-    const runaway = `@font-face {${nl}  font-family: "open;${nl}}${nl}/* keep */ @font-face {${nl}  font-family: "x";${nl}}${nl}`
-    expect(() => stripComments(runaway)).toThrow(/unterminated string/)
+  test.each([["CR", "\r"], ["FF", "\f"]])("a string that a bare %s ends is refused", (_name, nl) => {
+    // Without the check, the string would close at the quote after the newline and pass.
+    expect(() => stripComments(`a "x${nl}y" b`)).toThrow(/unterminated string/)
   })
 
   test("a backslash followed by CRLF is one continuation inside a string", () => {
     const text = 'a "x\\\r\ny" b'
     expect(stripComments(text)).toBe(text)
+  })
+
+  test("a single-quoted string keeps a comment-like run of characters", () => {
+    const out = stripComments("a 'x/*' b /* c */ d")
+    expect(out).toContain("'x/*'")
+    expect(out).not.toContain("/* c */")
   })
 })
