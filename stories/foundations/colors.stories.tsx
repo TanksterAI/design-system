@@ -105,7 +105,7 @@ export const DataVisualisation: Story = {
           <span className="font-mono text-xs">ramp-1 … ramp-5: low to high</span>
           <div aria-hidden="true" className="flex overflow-hidden rounded-lg border border-glass-border">
             {RAMP.map((className) => (
-              <span key={className} className={`h-8 flex-1 ${className}`} />
+              <span key={className} className={`h-9 flex-1 ${className}`} />
             ))}
           </div>
         </div>
@@ -113,7 +113,7 @@ export const DataVisualisation: Story = {
           <span className="font-mono text-xs">diverge-low, diverge-high, gridline</span>
           <div aria-hidden="true" className="flex items-center gap-2">
             <span className="size-9 rounded-lg border border-glass-border bg-diverge-low" />
-            <span className="h-1.5 flex-1 bg-gridline" />
+            <span className="h-px flex-1 bg-gridline" />
             <span className="size-9 rounded-lg border border-glass-border bg-diverge-high" />
           </div>
         </div>
