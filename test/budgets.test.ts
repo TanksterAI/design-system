@@ -156,19 +156,22 @@ test("backdrop blur and saturation stay under the glass ceiling, and only overla
   expect(blur.modal, "--glass-blur-modal").toBeLessThanOrEqual(BLUR_CEILING_PX)
   expect(saturate, "--glass-saturate").toBeLessThanOrEqual(SATURATE_CEILING_PERCENT)
 
-  // Every backdrop-filter in the stylesheet: a literal blur is under the ceiling, and a variable is one of
-  // the two glass blurs. The surface level has none, and the rules that switch it off say none.
-  const filters = Array.from(css.matchAll(/(?<!-webkit-)backdrop-filter:([^;}]*)/g), (m) => m[1].trim())
-  expect(filters.length).toBeGreaterThan(0)
-  for (const value of filters) {
-    if (value === "none") continue
-    for (const [, arg] of value.matchAll(/blur\((var\(--[\w-]+\)|[\w.]+)\)/g)) {
-      const px = /^([\d.]+)px$/.exec(arg)
-      if (px) expect(Number(px[1]), value).toBeLessThanOrEqual(BLUR_CEILING_PX)
-      else expect(arg, value).toMatch(/^var\(--glass-blur(?:-modal)?\)$/)
-    }
+  // Every backdrop-filter in the stylesheet, prefixed or not, is `none`, one of the two glass blurs, or Tailwind's
+  // own composition, whose blur utilities are read below. Anything else (a calc(), a rem, a third variable) could
+  // hide a deeper blur, so it fails rather than pass unread.
+  const TAILWIND = /^(?:var\(--tw-backdrop-[a-z-]+,\)\s*)+$/
+  const GLASS = /^blur\(var\(--glass-blur(?:-modal)?\)\) saturate\(var\(--glass-saturate\)\)$/
+  const filters = Array.from(css.matchAll(/[{;](?:-webkit-)?backdrop-filter:([^;}]*)/g), (m) => m[1].trim())
+  expect(filters.filter((value) => GLASS.test(value)).length, "the scan sees the glass levels").toBeGreaterThanOrEqual(4)
+  expect(filters.filter((value) => value !== "none" && !GLASS.test(value) && !TAILWIND.test(value))).toEqual([])
+  const utilities = Array.from(css.matchAll(/--tw-backdrop-(blur|saturate):([^;}]*)/g), (m) => ({ kind: m[1], value: m[2].trim() }))
+  for (const { kind, value } of utilities) {
+    if (value === "initial") continue
+    const amount = (kind === "blur" ? /^blur\(([\d.]+)px\)$/ : /^saturate\(([\d.]+)%\)$/).exec(value)
+    expect(amount, `--tw-backdrop-${kind}: ${value} is not a plain amount`).not.toBeNull()
+    expect(Number(amount![1]), value).toBeLessThanOrEqual(kind === "blur" ? BLUR_CEILING_PX : SATURATE_CEILING_PERCENT)
   }
-  const surface = /\.glass-surface\{[^}]*\}/g
-  for (const rule of css.match(surface) ?? []) expect(rule, rule).not.toMatch(/backdrop-filter:\s*blur/)
-  expect(css.match(surface), "glass-surface is in the stylesheet").not.toBeNull()
+  const surface = css.match(/\.glass-surface\{[^}]*\}/g) ?? []
+  expect(surface.length, "glass-surface is in the stylesheet").toBeGreaterThan(0)
+  for (const rule of surface) expect(rule, rule).not.toMatch(/backdrop-filter/)
 })

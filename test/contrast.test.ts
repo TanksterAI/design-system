@@ -16,8 +16,6 @@ const built = JSON.parse(readFileSync(new URL("../packages/tokens/dist/tokens.js
 const strip = (vars: Record<string, string>) => Object.fromEntries(Object.entries(vars).map(([k, v]) => [k.replace(/^--/, ""), v]))
 const THEMES = { dark: strip(built.themes.dark), light: strip(built.themes.light) }
 
-const themeCss = readFileSync(new URL("../packages/css/src/theme.css", import.meta.url), "utf8")
-
 const TEXT = 4.5
 const UI = 3
 // Data visualisation: gridlines must show (1.5:1) and stay quieter than every series; neighbouring series
@@ -44,8 +42,9 @@ function surfaces(t: Record<string, string>) {
   // A modal dialog: glass over the dialog's backdrop (the background at 70%), over anything on the
   // page, including the page's brightest text and its glows.
   const pageBehind = [...glass, ...backdrops, rgb("foreground"), rgb("primary"), rgb("popover")]
-  const dialog = pageBehind.map((p) => over(rgb("glass"), c("glass").alpha, over(bg, 0.7, p)))
-  return { c, rgb, bg, backdrops, glass, inset, tint, mixed, dialog }
+  const scrim = pageBehind.map((p) => over(bg, 0.7, p))
+  const dialog = scrim.map((p) => over(rgb("glass"), c("glass").alpha, p))
+  return { c, rgb, bg, backdrops, glass, inset, tint, mixed, scrim, dialog }
 }
 
 describe.each(Object.entries(THEMES))("%s theme", (_themeName, t) => {
@@ -310,12 +309,11 @@ describe.each(Object.entries(THEMES))("%s theme", (_themeName, t) => {
   })
 
   // The glass scale (theme.css): text on each level over the brightest glow. The surface and popover
-  // levels share the glass fill; the modal level is the popover at --glass-modal-fill over whatever the
-  // scrim lets through (the background at 70% over anything on the page, as for a dialog). A recessed
-  // glass-inset row sits on each of them.
+  // levels share the glass fill; the modal level is --glass-modal over whatever the scrim lets
+  // through (the background at 70% over anything on the page, as for a dialog), or over the glows with no
+  // scrim. A recessed glass-inset row sits on each of them.
   describe("the glass scale", () => {
-    const modalFill = Number(/--glass-modal-fill:\s*(\d+)%/.exec(themeCss)![1]) / 100
-    const modal = [...s.backdrops, ...s.dialog].map((b) => over(s.rgb("popover"), modalFill, b))
+    const modal = [...s.backdrops, ...s.scrim].map((b) => over(s.rgb("glass-modal"), s.c("glass-modal").alpha, b))
     const modalInset = modal.map((m) => over(s.rgb("inset"), s.c("inset").alpha, m))
     const levels: [string, Rgb[]][] = [
       ["surface", s.glass],
@@ -333,6 +331,16 @@ describe.each(Object.entries(THEMES))("%s theme", (_themeName, t) => {
         }
       },
     )
+
+    test("the modal fill is the popover, nearly opaque", () => {
+      // So the opaque fallback changes how much shows through, never the colour.
+      const { alpha, ...fill } = s.c("glass-modal")
+      const { alpha: opaque, ...popover } = s.c("popover")
+      expect(fill).toEqual(popover)
+      expect(opaque).toBe(1)
+      expect(alpha).toBeGreaterThan(s.c("glass").alpha)
+      expect(alpha).toBeLessThan(1)
+    })
 
     test("the fallbacks the levels turn to are readable too", () => {
       // Reduced transparency, more contrast and no backdrop-filter all turn a level into --popover.

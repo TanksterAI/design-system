@@ -65,6 +65,35 @@ function* runs(text, file) {
 }
 
 /**
+ * Takes out the spaces a compiled stylesheet does not need and Tailwind's minifier leaves inside var() values:
+ * after a comma, and around the * and / of a calc(). Strings, url()s, comments and escapes are left alone (`.a\\, b`
+ * is a class and its descendant). No declaration, fallback or vendor prefix goes, as a second minifier would do
+ * (it drops -webkit-backdrop-filter, which Safari before 18 needs).
+ *
+ * @param {string} text
+ * @returns {string}
+ */
+export function compactSpaces(text) {
+  let out = ""
+  let code = ""
+  // A run of code is put back together first, so a pattern can see past the single characters runs() yields.
+  const flush = () => {
+    out += code.replace(/(\\[\s\S])|, +| ([*/]) (?=-?[\d.]|(?:var|calc)\()/g, (_, escape, sign) => escape ?? sign ?? ",")
+    code = ""
+  }
+  for (const run of runs(text, "tankster.css")) {
+    if (run.type === "other") {
+      code += run.text
+      continue
+    }
+    flush()
+    out += run.text
+  }
+  flush()
+  return out
+}
+
+/**
  * Removes the comments of a stylesheet, but not a comment-like text inside a quoted string or an unquoted url()
  * (a font-family of "x/*" must not swallow the rule after it).
  *

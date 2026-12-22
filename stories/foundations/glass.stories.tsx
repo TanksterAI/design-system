@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { expect } from "storybook/test"
 
 // The glass scale: surface, popover, modal. Blur is reserved for the two levels that sit above the page.
+// Every class here but the levels is one the library already uses: a new one would join the public stylesheet.
 // The ambient glows sit behind the panels, the brightest thing any of them is ever drawn over.
 const meta = {
   title: "Foundations/Glass scale",
@@ -19,20 +20,20 @@ const LEVELS = [
 
 export const Levels: Story = {
   render: () => (
-    <div className="relative grid w-[720px] grid-cols-3 gap-4 overflow-hidden rounded-2xl bg-background p-6">
-      <span aria-hidden="true" className="absolute -left-10 top-0 size-56 rounded-full bg-glow-1" />
-      <span aria-hidden="true" className="absolute -right-10 bottom-0 size-56 rounded-full bg-glow-2" />
+    <div className="relative grid w-[640px] grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-4 overflow-hidden rounded-2xl bg-background p-6">
+      <span aria-hidden="true" className="absolute -top-1/4 -left-1/4 size-[70%] rounded-full bg-[radial-gradient(circle,var(--glow-1),transparent_68%)]" />
+      <span aria-hidden="true" className="absolute right-[-15%] bottom-[-20%] size-[65%] rounded-full bg-[radial-gradient(circle,var(--glow-2),transparent_68%)]" />
       {LEVELS.map((level) => (
         <section key={level.id} data-level={level.id} aria-labelledby={`level-${level.id}`} className={`${level.utility} relative rounded-xl p-4`}>
           <h3 id={`level-${level.id}`} className="m-0 text-base font-semibold">
             {level.name}
           </h3>
           <p className="m-0 mt-1 text-sm text-muted-foreground">{level.use}</p>
-          <p className="m-0 mt-2 font-mono text-xs">
+          <p className="m-0 mt-1.5 font-mono text-xs">
             <span className="sr-only">Blur: </span>
             {level.blur}
           </p>
-          <div className="glass-inset mt-3 rounded-lg p-2 text-xs">Recessed row</div>
+          <div className="glass-inset mt-4 rounded-lg p-2 text-xs">Recessed row</div>
         </section>
       ))}
     </div>

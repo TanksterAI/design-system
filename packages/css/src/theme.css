@@ -145,31 +145,6 @@
   initial-value: 0deg;
 }
 
-/*
- * The glass scale: three depths, one rule. Blur says "what is behind this is set aside", so only the
- * levels that sit above the page and take attention away from it blur.
- *
- *   level    utility        blur                fill                                  use
- *   surface  glass-surface  none                --glass (translucent)                 panels that are part of the page
- *   popover  glass          --glass-blur        --glass (translucent)                 menus, popovers, floating panels
- *   modal    glass-modal    --glass-blur-modal  --popover at --glass-modal-fill       dialogs and sheets over a scrim
- *
- * `glass` is the popover level and has not changed; it stays the default panel. The ceiling is tested
- * (test/budgets.test.ts): no backdrop blur above 24px, no saturation above 160%, and a level's blur
- * never falls below the one beneath it. Text never relies on the blur: every level's fill alone keeps
- * each text role at 4.5:1 over the brightest glow (test/contrast.test.ts), and every level keeps the
- * same four fallbacks: no backdrop-filter, reduced transparency, more contrast and forced colours.
- */
-:root {
-  --glass-blur-modal: 24px;
-  --glass-modal-fill: 92%;
-}
-
-/*
- * Frosted glass (the popover level). Text never relies on the blur: the fill alone keeps every text
- * role at 4.5:1 over the brightest glow, and wherever transparency is unwanted or unsupported the
- * panel turns opaque.
- */
 @utility duration-feedback {
   --tw-duration: var(--duration-feedback);
   transition-duration: var(--duration-feedback);
@@ -204,6 +179,26 @@
   transition-duration: calc(var(--duration-hero) * var(--motion-exit-factor));
 }
 
+/*
+ * The glass scale: three depths, one rule. Blur says "what is behind this is set aside", so only the
+ * levels that sit above the page and take attention away from it blur.
+ *
+ *   level    utility        blur                fill                                  use
+ *   surface  glass-surface  none                --glass (translucent)                 panels that are part of the page
+ *   popover  glass          --glass-blur        --glass (translucent)                 menus, popovers, floating panels
+ *   modal    glass-modal    --glass-blur-modal  --glass-modal (the popover at 92%)    dialogs and sheets over a scrim
+ *
+ * `glass` is the popover level and has not changed; it stays the default panel. The ceiling is tested
+ * (test/budgets.test.ts): no backdrop blur above 24px, no saturation above 160%, and a level's blur
+ * never falls below the one beneath it. Text never relies on the blur: every level's fill alone keeps
+ * each text role at 4.5:1 over the brightest glow (test/contrast.test.ts), and every level keeps the
+ * same four fallbacks: no backdrop-filter, reduced transparency, more contrast and forced colours.
+ */
+/*
+ * Frosted glass (the popover level). Text never relies on the blur: the fill alone keeps every text
+ * role at 4.5:1 over the brightest glow, and wherever transparency is unwanted or unsupported the
+ * panel turns opaque.
+ */
 @utility glass {
   background-color: var(--glass);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
@@ -259,7 +254,7 @@
 
 /* The modal level: dialogs and sheets over a scrim. A near-opaque fill with the deepest blur. */
 @utility glass-modal {
-  background-color: color-mix(in oklab, var(--popover) var(--glass-modal-fill), transparent);
+  background-color: var(--glass-modal);
   -webkit-backdrop-filter: blur(var(--glass-blur-modal)) saturate(var(--glass-saturate));
   backdrop-filter: blur(var(--glass-blur-modal)) saturate(var(--glass-saturate));
   border: 1px solid var(--glass-border);
