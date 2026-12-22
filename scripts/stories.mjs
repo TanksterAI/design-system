@@ -21,16 +21,30 @@ export const TRUSTED_EVENTS_FALLBACK = path.join(ROOT, "stories/support/trusted-
  * A story's server markup as a recipe. A dialog's id must be unique on the page that uses it, so the
  * story's id is replaced with a placeholder, `{{dialog-id}}` (`{{dialog-id-2}}` and so on when a recipe
  * has more than one dialog), everywhere it is used: the dialog's id, the triggers' `commandfor`, and the
- * title's and description's ids and references. Whoever copies the recipe replaces the placeholder.
+ * title's and description's ids and references. A chart (an `<svg>` named by its `{id}-title`) is the same,
+ * with `{{chart-id}}` in its title's and description's ids and references. Whoever copies the recipe replaces
+ * each placeholder.
  * @param {string} html
  */
 export function recipeMarkup(html) {
-  const ids = [...new Set(Array.from(html.matchAll(/<dialog\b[^>]*?\sid="([^"]+)"/g), (m) => m[1]))]
+  const dialogs = placeIds(html, "dialog-id", /<dialog\b[^>]*?\sid="([^"]+)"/g, "(?:-title|-description)?")
+  return placeIds(dialogs, "chart-id", /<svg\b[^>]*?\saria-labelledby="([^"\s]+)-title"/g, "(?:-title|-desc)")
+}
+
+/**
+ * Replaces each id `find` captures with a placeholder, in every attribute that uses it.
+ * @param {string} html
+ * @param {string} name the placeholder's name
+ * @param {RegExp} find
+ * @param {string} suffix a pattern for what may follow the id
+ */
+function placeIds(html, name, find, suffix) {
+  const ids = [...new Set(Array.from(html.matchAll(find), (m) => m[1]))]
   let out = html
   ids.forEach((id, i) => {
-    const placeholder = ids.length === 1 ? "{{dialog-id}}" : `{{dialog-id-${i + 1}}}`
+    const placeholder = ids.length === 1 ? `{{${name}}}` : `{{${name}-${i + 1}}}`
     const escaped = id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-    const uses = new RegExp(`(\\s(?:id|commandfor|aria-labelledby|aria-describedby)=")${escaped}((?:-title|-description)?")`, "g")
+    const uses = new RegExp(`(\\s(?:id|commandfor|aria-labelledby|aria-describedby)=")${escaped}(${suffix}")`, "g")
     out = out.replace(uses, `$1${placeholder}$2`)
   })
   return out
@@ -78,7 +92,7 @@ export function recipeKind(title) {
 /**
  * Renders every story with renderToString, without Storybook's decorators (the ambient backdrop and
  * the glass panel are how Storybook displays a story, not part of the markup a product copies).
- * Dialog ids become placeholders (see recipeMarkup).
+ * Dialog and chart ids become placeholders (see recipeMarkup).
  * @returns {Promise<{ id: string, title: string, name: string, file: string, kind: string, surface: string, html: string }[]>}
  */
 export async function renderAllStories() {

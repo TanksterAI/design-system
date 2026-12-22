@@ -67,6 +67,8 @@ function TabsTrigger({ className, value, onClick, onKeyDown, ...props }: Omit<Re
       tabIndex={selected ? 0 : -1}
       className={cn(
         "relative inline-flex min-h-10 cursor-pointer items-center rounded-full border-0 bg-transparent px-3 text-sm text-muted-foreground transition-colors duration-feedback outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring aria-selected:bg-primary aria-selected:font-medium aria-selected:text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50 sm:px-4",
+        // Chromium matches :active on a disabled button too, and an inactive control does not answer a press.
+        !props.disabled && "active:not-aria-[haspopup]:scale-[0.97]",
         className
       )}
       onClick={(event) => {
