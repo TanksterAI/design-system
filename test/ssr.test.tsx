@@ -872,6 +872,8 @@ describe("HTML recipes", () => {
     expect(app.offers["@type"]).toBe("Offer")
     expect(read("document.html")).toContain('<html lang="en-GB">')
     for (const f of ["head-private.html", "head-public.html", "document.html"]) expect(read(f)).not.toMatch(/\sstyle=/)
+    // The page shell's backdrop is written by hand: it must stay the component's own markup.
+    expect(read("document.html")).toContain(renderToString(<ui.AmbientBackdrop />))
   })
 })
 
