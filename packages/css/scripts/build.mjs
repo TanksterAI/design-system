@@ -144,13 +144,13 @@ writeFileSync(
 // 4b. The favicon: the first Mark any story renders, filled from the tokens (scripts/brand-assets.mjs).
 writeFileSync(path.join(dist, "favicon.svg"), faviconSvg(markSvg(stories.map((s) => s.html).join("\n")), tokensJson))
 
-// 4c. The Tankster AI logo kit (src/brand): the master mark, its lockups, tile and avatars, and each product's
-//     symbol and lockup, as still and animated SVG, plus the PNG icons. Copied as they are: generated outside this
+// 4c. The Tankster AI logo kit (src/brand): the company logo and each product's symbol and lockup, still, for light
+//     pages, at small sizes and moving once, as SVG, plus the PNG icons. Copied as they are: generated outside this
 //     repository from the approved logo rounds, and checked by test/brand.test.ts.
-// The platform uploads (brand/platforms) and filmed motion (brand/motion) are for people, not products: they stay
-// in the repository and the release, out of the package, so installing it does not carry 5 MB of video.
+// The platform uploads (brand/platforms), the videos (brand/motion) and the repeating files (brand/loop) are for
+// people, not products: they stay in the repository, out of the package, so installing it does not carry them.
 const brandSrc = path.join(root, "src/brand")
-const forPeople = new Set(["platforms", "motion"])
+const forPeople = new Set(["platforms", "motion", "loop"])
 cpSync(brandSrc, path.join(dist, "brand"), {
   recursive: true,
   filter: (src) => !forPeople.has(path.relative(brandSrc, src).split(path.sep)[0]),
