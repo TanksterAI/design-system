@@ -390,12 +390,16 @@ export async function checkAccessibility(page, options = {}) {
 
 /**
  * Opens every closed `<details>` in the document at once, so the focus and state checks see what it holds,
- * and says which dialogs are closed (by position). restoreDisclosures puts it all back.
+ * and keeps the closed dialogs, returning how many. restoreDisclosures puts it all back. Throws when a check is
+ * already running on the page.
  * @param {UiPage} page
- * @returns {Promise<number[]>}
+ * @returns {Promise<number>}
  */
 async function openDisclosures(page) {
-  return page.evaluate(() => {
+  const closed = await page.evaluate(() => {
+    const w = /** @type {any} */ (window)
+    // Two checks at once would share the markers and the press guard, and undo each other's changes.
+    if (w.__uiChecksOpened) return null
     const still = new CSSStyleSheet()
     still.replaceSync("::details-content { transition: none !important; }")
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, still]
@@ -403,9 +407,13 @@ async function openDisclosures(page) {
     const opened = [...document.querySelectorAll("details")].map((d) => /** @type {const} */ ([d, d.open, d.getAttribute("name")]))
     for (const [d] of opened) d.removeAttribute("name")
     for (const [d] of opened) d.open = true
-    ;/** @type {any} */ (window).__uiChecksOpened = { still, opened }
-    return [...document.querySelectorAll("dialog")].flatMap((d, i) => (d.open ? [] : [i]))
+    // The dialogs themselves, not their positions: a handler may add or move one while the check runs.
+    const dialogs = [...document.querySelectorAll("dialog")].filter((d) => !d.open)
+    w.__uiChecksOpened = { still, opened, dialogs }
+    return dialogs.length
   })
+  if (closed === null) throw new Error("another UI check is still running on this page: run one check per page at a time (await each, or give each its own page)")
+  return closed
 }
 
 /** @param {UiPage} page */
@@ -426,16 +434,16 @@ async function restoreDisclosures(page) {
 /**
  * Runs `body` on the page, then inside each closed dialog, opened with showModal() in turn.
  * @param {UiPage} page
- * @param {(dialog: number | null, where: string) => Promise<void>} body
+ * @param {(dialog: number | null, where: string) => Promise<void>} body `dialog` is the open one's place in `__uiChecksOpened.dialogs`
  */
 async function pageAndDialogs(page, body) {
   const closed = await openDisclosures(page)
   try {
     await body(null, "")
-    for (const index of closed) {
+    for (let index = 0; index < closed; index++) {
       const id = await page.evaluate((/** @type {number} */ i) => {
-        const dialog = document.querySelectorAll("dialog")[i]
-        if (!dialog || dialog.open) return null
+        const dialog = /** @type {any} */ (window).__uiChecksOpened?.dialogs[i]
+        if (!dialog?.isConnected || dialog.open) return null
         dialog.showModal()
         document.getAnimations().forEach((a) => { try { a.finish() } catch { /* endless */ } })
         return dialog.id || "(no id)"
@@ -444,7 +452,7 @@ async function pageAndDialogs(page, body) {
       try {
         await body(index, `in dialog #${id}: `)
       } finally {
-        await page.evaluate((/** @type {number} */ i) => document.querySelectorAll("dialog")[i]?.close(), index)
+        await page.evaluate((/** @type {number} */ i) => /** @type {any} */ (window).__uiChecksOpened?.dialogs[i].close(), index)
       }
     }
   } finally {
@@ -483,6 +491,9 @@ async function pageAndDialogs(page, body) {
  * show focus fail here though a person may see them: a ring on `::before` or `::after`, a border that only
  * gets thicker, inverted colours, a heavier underline, a colour that only shows against a gradient. A frame
  * with nothing to focus in it fails as a stop with no indicator.
+ *
+ * One check at a time on a page: a second one started before the first ends, `checkInteractionStates` included, is
+ * refused with an error.
  * @param {UiKeyboardPage} page
  * @param {{ maxStops?: number }} [options]
  * @returns {Promise<string[]>}
@@ -863,7 +874,9 @@ export async function guardInteractions(page) {
  * It does not see every change a person might. A control that answers only with one of these fails here, though it
  * is not at fault: `fill-opacity`, `stroke-opacity`, a gradient's colours, a shape's own geometry (`r`, `d`),
  * `text-shadow`, `font-weight` or `background-position`. Give it a listed change too, or exempt it. And it can
- * count a colour nobody sees: a fill at zero `fill-opacity`, or on a path of several segments that all lie on one slanted line.
+ * count a colour nobody sees: a fill at zero `fill-opacity`, or on a path that
+ * encloses nothing yet is not one plain line (a slanted line in several segments, two lines that cross, a rotated `H` line).
+ * One check at a time on a page: a second one started before the first ends, `checkFocusIndicators` included, is refused with an error.
  * Stops at `maxControls` (default 200, a positive integer) and says so.
  * @param {UiMousePage} page
  * @param {{ hoverExempt?: string[], maxControls?: number }} [options]
@@ -892,7 +905,7 @@ export async function checkInteractionStates(page, options = {}) {
 }
 
 /**
- * checkInteractionStates on the page, or on the dialog at position `dialog`, already open.
+ * checkInteractionStates on the page, or on the dialog `dialog` of those the check found closed, already open.
  * @param {UiMousePage} page
  * @param {{ exempt: string, limit: number, dialog: number | null }} options
  * @returns {Promise<{ count: number, asked: number, more: boolean, problems: string[] }>} `asked`: how many had to change
@@ -905,7 +918,7 @@ async function pressControls(page, { exempt, limit, dialog }) {
     (/** @type {{ maxControls: number, dialog: number | null }} */ { maxControls, dialog }) => {
       const SELECTOR = 'a[href], button, input, select, textarea, summary, [role="button"], [role="link"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"], [role="menuitem"], [role="option"]'
       document.querySelectorAll("[data-ui-checks-state]").forEach((n) => n.removeAttribute("data-ui-checks-state"))
-      const root = dialog === null ? document : document.querySelectorAll("dialog")[dialog]
+      const root = /** @type {Document | HTMLDialogElement} */ (dialog === null ? document : /** @type {any} */ (window).__uiChecksOpened.dialogs[dialog])
       const seen = [...root.querySelectorAll(SELECTOR)].filter((el) => {
         const r = el.getBoundingClientRect()
         const s = getComputedStyle(el)
@@ -963,12 +976,14 @@ async function pressControls(page, { exempt, limit, dialog }) {
         // Inside an <svg>, CSS boxes, backgrounds and text colour paint nothing: only fill and stroke do.
         const css = !(node instanceof SVGElement) || node instanceof SVGSVGElement
         // A straight line encloses nothing, so its fill is never seen. Only what is plainly one line: a <line>, a
-        // polyline of two points, a path of one move and one L. Anything else counts its fill.
-        const d = node instanceof SVGPathElement ? (node.getAttribute("d") ?? "") : ""
+        // polyline of two points, a path of one move and one line (four numbers, and no letter but M, L and Z). Anything
+        // else counts its fill. The path is the painted one: CSS `d` can replace the attribute.
+        const d = node instanceof SVGPathElement ? (/^path\("(.*)"\)$/.exec(s.getPropertyValue("d"))?.[1] ?? node.getAttribute("d") ?? "") : ""
+        const NUMBER = /[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/gi
         const flat =
           box.width === 0 || box.height === 0 || node instanceof SVGLineElement ||
           ((node instanceof SVGPolylineElement || node instanceof SVGPolygonElement) && node.points.numberOfItems <= 2) ||
-          (/^\s*m[^a-z]+l[^a-z]+z?\s*$/i.test(d) && d.match(/[+-]?(?:\d+\.?\d*|\.\d+)/g)?.length === 4)
+          (d.match(NUMBER)?.length === 4 && /^ml?z?$/i.test(d.replace(NUMBER, "").replace(/[\s,]/g, "")))
         const sides = ["Top", "Right", "Bottom", "Left"].map((side) => {
           const width = /** @type {any} */ (s)[`border${side}Width`]
           const drawn = css && /** @type {any} */ (s)[`border${side}Style`] !== "none" && parseFloat(width) > 0

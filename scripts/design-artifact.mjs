@@ -1471,8 +1471,8 @@ lastChange, libraries and assetGroups. sync.json says what the last sync meant t
 stopped part-way, files it had already removed or not yet written differ from it. So list the page's live
 files too, with their contents, and publish any the page lacks or holds with other contents than the build
 (components/bundle.js above all), whatever sync.json says. Delete live files this release does not ship, those
-in neither manifest included (an interrupted sync of another release can leave them); project/design-system.json
-and the uploads under assets/ are the page's own and stay.
+in neither manifest included (an interrupted sync of another release can leave them); project/design-system.json,
+project/sync.json and the uploads under assets/ are the page's own and stay.
 Run one at a time for each --out: a run clears --out as it starts, so one that then fails leaves nothing
 there, not even what another run had finished. Everything under assets/ that is not text is an upload, not a
 file: upload a changed mark, record it in assetGroups.Logos, then delete the upload it replaces.
