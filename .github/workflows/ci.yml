@@ -8,6 +8,8 @@
 #            a screenshot of every story in both themes against the committed baselines, and the
 #            Storybook build. In the pinned Playwright container, so pixels match the baselines,
 #            which only the update-baselines workflow writes.
+#   review   a change to those baselines carries a review record naming exactly the changed pictures
+#            (scripts/baseline-gate.mjs): agents may refresh them, so another agent has to compare them.
 name: ci
 
 on:
@@ -126,11 +128,31 @@ jobs:
       - name: Storybook builds
         run: npx storybook build -o storybook-static
 
+  baseline-review:
+    name: Changed baselines have a review record
+    runs-on: ubuntu-latest # hosted-only: a public repository, so GitHub-hosted runners are free, and the fallback never serves public repositories
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Full history: the gate compares with the base of the pull request, push or dispatched
+          # branch, and fails on a shallow checkout.
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Every changed screenshot is named in a review record
+        env:
+          BEFORE: ${{ github.event.before }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: node scripts/baseline-gate.mjs
+
   # The one check the org-wide `ci-gate` ruleset requires. Add every new job to `needs`.
   ci-gate:
     name: ci-gate
     if: always()
-    needs: [unit, browser]
+    needs: [unit, browser, baseline-review]
     runs-on: ubuntu-latest # hosted-only: a public repository, so GitHub-hosted runners are free, and the fallback never serves public repositories
     timeout-minutes: 2
     steps:
