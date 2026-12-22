@@ -49,7 +49,7 @@ export declare function checkLayout(page: UiPage, options?: LayoutOptions): Prom
 /** The WCAG 2.2 AA violations axe finds on the page (every <details> open) and in each dialog, one line each. Needs @axe-core/playwright. */
 export declare function checkAccessibility(page: UiPage, options?: { tags?: readonly string[]; disable?: string[] }): Promise<string[]>
 
-/** The Tab stops on the page that show no focus indicator, or one painted below 85% opacity or under 3:1 against its surface, compared before and after focus. Opens each `<details>` and closed dialog, and reports a control that gives focus away. Presses Tab as a keyboard user does; maxStops (default 60) must be a positive integer, and hitting it is reported. */
+/** The Tab stops on the page that show no focus indicator, or one painted below 85% opacity or under 3:1 against its surface, compared before and after focus. Opens each `<details>` and closed dialog, and reports a control that gives focus away. Presses Tab as a keyboard user does; maxStops (default 60) must be a positive integer, and hitting it is reported. Throws when the page gives no answer for 10 seconds, as when its clock is stopped (`page.clock.pauseAt()`). */
 export declare function checkFocusIndicators(page: UiKeyboardPage, options?: { maxStops?: number }): Promise<string[]>
 
 /** Selectors for controls that need no visible hover or press change of their own: text-entry fields and textarea (their I-beam and focus ring are the interaction), range and colour inputs (pressing changes their value), what is already chosen (a checked radio, the selected tab, the current page's link) and `[data-hover-exempt]`. */

@@ -6,7 +6,7 @@ import { existsSync } from "node:fs"
 import { afterAll, beforeAll, describe, expect, test } from "vitest"
 import { chromium, type Browser, type Page } from "playwright"
 
-const { checkFocusIndicators } = await import("../packages/css/dist/ui-checks.mjs")
+const { checkFocusIndicators, checkInteractionStates } = await import("../packages/css/dist/ui-checks.mjs")
 
 const executablePath = process.env.CHROMIUM_PATH
 const available = executablePath ? existsSync(executablePath) : existsSync(chromium.executablePath())
@@ -274,6 +274,49 @@ describe.skipIf(!available)("checkFocusIndicators in Chromium", () => {
       await p.close()
     }
   })
+
+  test("a page whose clock is stopped ends the check with a clear error, and is put back as it was", async () => {
+    const body = `<style>${RING}</style><details name=g><summary>More</summary>x</details>`
+    const pauseClock = async (p: Page) => {
+      await p.clock.install({ time: 0 })
+      await p.goto("http://clock.test/")
+      await p.clock.pauseAt(1000)
+      return () => p.clock.resume()
+    }
+    const pauseVirtualTime = async (p: Page) => {
+      await p.goto("http://clock.test/")
+      const cdp = await p.context().newCDPSession(p)
+      await cdp.send("Emulation.setVirtualTimePolicy", { policy: "pause" })
+      return () => cdp.send("Emulation.setVirtualTimePolicy", { policy: "advance", budget: 1000 })
+    }
+    // A hidden page asks for no frame, so its walk gets as far as the timer at the first stop.
+    const hidden = async (p: Page) => {
+      await p.addInitScript(() => Object.defineProperty(document, "visibilityState", { get: () => "hidden" }))
+      return pauseClock(p)
+    }
+    const cases = [
+      { check: checkFocusIndicators, html: "<button>Go</button>", pause: pauseClock },
+      { check: checkFocusIndicators, html: "<p>Nothing to focus</p>", pause: pauseClock },
+      { check: checkFocusIndicators, html: "<button>Go</button>", pause: hidden },
+      { check: checkFocusIndicators, html: "<button>Go</button>", pause: pauseVirtualTime },
+      { check: checkInteractionStates, html: "<button>Go</button>", pause: pauseClock },
+    ]
+    // All at once: each waits out the limit.
+    await Promise.all(cases.map(async ({ check, html, pause }) => {
+      const p = await browser.newPage()
+      try {
+        await p.route("http://clock.test/", (route) => route.fulfill({ contentType: "text/html", body: page("", body + html) }))
+        const resume = await pause(p)
+        await expect(check(p as never)).rejects.toThrow(new RegExp(`^${check.name}: the page did not answer within 10 seconds.*page\\.clock\\.resume\\(\\)`))
+        await resume()
+        // What the page was still waiting for comes now, and must leave nothing behind.
+        await p.evaluate(() => new Promise((done) => setTimeout(() => requestAnimationFrame(done), 100)))
+        expect(await p.evaluate(() => ({ left: Object.keys(window).filter((k) => k.startsWith("__uiChecks")), open: document.querySelector("details")!.open, sheets: document.adoptedStyleSheets.length }))).toEqual({ left: [], open: false, sheets: 0 })
+      } finally {
+        await p.close()
+      }
+    }))
+  }, 25_000)
 
   test("a restore that fails does not leave later checks on the page refused", async () => {
     const p = await browser.newPage()

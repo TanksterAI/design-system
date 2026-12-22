@@ -388,11 +388,56 @@ export async function checkAccessibility(page, options = {}) {
   return [...new Set(out)]
 }
 
+/** A page whose every answer is waited for no longer than STEP_LIMIT_MS (see limited). The helpers of the focus and
+ * state checks take only this one, so a call that could wait for ever does not type-check.
+ * @typedef {{ limited: true, evaluate: UiPage["evaluate"], press: (key: string) => Promise<void>, mouse: UiMousePage["mouse"] }} LimitedPage */
+
+/** The longest one step of the focus or state check may take. A step takes about 60 ms; this is far above a slow
+ * machine's, and below the 30 s a Playwright test gets by default, so the reason is said before the test ends. */
+const STEP_LIMIT_MS = 10_000
+
+/**
+ * The page, with a time limit on each step, measured here and not in the page: a page whose clock is stopped
+ * (Playwright's `page.clock.pauseAt()`, virtual time paused over CDP) runs no timer and no animation frame, so
+ * a limit of its own would never end either.
+ * @param {UiPage} page
+ * @param {string} check the check's name, for the error
+ * @returns {LimitedPage}
+ */
+function limited(page, check) {
+  /** @template T @param {Promise<T>} step @returns {Promise<T>} */
+  const within = async (step) => {
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    let timer
+    const late = new Promise((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error(`${check}: the page did not answer within ${STEP_LIMIT_MS / 1000} seconds, so it was not checked. The check waits for animation frames and timers in the page, and they never come while its clock is stopped (Playwright's page.clock.pauseAt(), or virtual time paused over CDP): let it run first, with page.clock.resume(). If the clock runs, a script is blocking the page.`)),
+        STEP_LIMIT_MS,
+      )
+    })
+    try {
+      return await /** @type {Promise<T>} */ (Promise.race([step, late]))
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+  return {
+    limited: true,
+    evaluate: (fn, arg) => within(page.evaluate(fn, arg)),
+    press: (key) => within(/** @type {UiKeyboardPage} */ (page).keyboard.press(key)),
+    mouse: {
+      move: (x, y) => within(/** @type {UiMousePage} */ (page).mouse.move(x, y)),
+      down: () => within(/** @type {UiMousePage} */ (page).mouse.down()),
+      up: () => within(/** @type {UiMousePage} */ (page).mouse.up()),
+    },
+  }
+}
+
 /**
  * Opens every closed `<details>` in the document at once, so the focus and state checks see what it holds,
  * and keeps the closed dialogs, returning how many. restoreDisclosures puts it all back. Throws when a check is
  * already running on the page.
- * @param {UiPage} page
+ * @param {LimitedPage} page
  * @returns {Promise<number>}
  */
 async function openDisclosures(page) {
@@ -416,7 +461,7 @@ async function openDisclosures(page) {
   return closed
 }
 
-/** @param {UiPage} page */
+/** @param {LimitedPage} page */
 async function restoreDisclosures(page) {
   await page.evaluate(() => {
     const w = /** @type {any} */ (window)
@@ -434,7 +479,7 @@ async function restoreDisclosures(page) {
 
 /**
  * Runs `body` on the page, then inside each closed dialog, opened with showModal() in turn.
- * @param {UiPage} page
+ * @param {LimitedPage} page
  * @param {(dialog: number | null, where: string) => Promise<void>} body `dialog` is the open one's place in `__uiChecksOpened.dialogs`
  */
 async function pageAndDialogs(page, body) {
@@ -494,7 +539,8 @@ async function pageAndDialogs(page, body) {
  * with nothing to focus in it fails as a stop with no indicator.
  *
  * One check at a time on a page: a second one started before the first ends, `checkInteractionStates` included, is
- * refused with an error.
+ * refused with an error. The page's clock must be running: when a step gets no answer for 10 seconds the check
+ * throws and says so.
  * @param {UiKeyboardPage} page
  * @param {{ maxStops?: number }} [options]
  * @returns {Promise<string[]>}
@@ -503,13 +549,13 @@ export async function checkFocusIndicators(page, options = {}) {
   const maxStops = options.maxStops ?? 60
   if (!Number.isInteger(maxStops) || maxStops < 1) throw new RangeError(`checkFocusIndicators: maxStops must be a positive integer, got ${maxStops}`)
   if (!page.keyboard) throw new TypeError("checkFocusIndicators needs a page with a keyboard (Playwright's page)")
-  const keyboard = page.keyboard
+  const steps = limited(page, "checkFocusIndicators")
   /** @type {string[]} */
   const out = []
   let stops = 0
   let cut = false
-  await pageAndDialogs(page, async (dialog, where) => {
-    const walk = await walkStops(page, keyboard, maxStops, dialog !== null).finally(() => forgetStops(page))
+  await pageAndDialogs(steps, async (dialog, where) => {
+    const walk = await walkStops(steps, maxStops, dialog !== null).finally(() => forgetStops(steps))
     stops += walk.stops
     cut ||= walk.truncated
     out.push(...walk.problems.map((p) => where + p))
@@ -520,7 +566,7 @@ export async function checkFocusIndicators(page, options = {}) {
 
 /**
  * Takes out everything walkStops put on the page, its listener in every frame included.
- * @param {UiPage} page
+ * @param {LimitedPage} page
  */
 async function forgetStops(page) {
   await page.evaluate(() => {
@@ -535,14 +581,13 @@ async function forgetStops(page) {
 
 /**
  * One walk through the Tab order, from the top of the page (or of the modal dialog that is open).
- * @param {UiPage} page
- * @param {{ press(key: string): Promise<void> }} keyboard
+ * @param {LimitedPage} page
  * @param {number} maxStops
  * @param {boolean} modal Focus starts inside a modal dialog, on whatever it focused as it opened, and the
  *   point Tab starts from cannot be put before that: the walk goes on once round, to the stops before it.
  * @returns {Promise<{ stops: number, truncated: boolean, problems: string[] }>}
  */
-async function walkStops(page, keyboard, maxStops, modal) {
+async function walkStops(page, maxStops, modal) {
   let laps = modal ? 1 : 0
   /** @type {string[]} */
   const out = []
@@ -552,8 +597,13 @@ async function walkStops(page, keyboard, maxStops, modal) {
     // The browser applies `autofocus` in the next rendering update, just before that update's animation frame
     // callbacks, so a page that has only just loaded may not have focused it yet. Blurred too early, focus lands
     // there after the reset, and the first Tab leaves it: a false F55. A hidden page renders no frames.
-    if (document.visibilityState === "visible") await new Promise((done) => requestAnimationFrame(done))
+    // One frame is not enough while a stylesheet is still loading: it can hold autofocus back past this frame, so
+    // a check started then can still report that F55. Start it once the page has loaded (page.goto waits for that).
     const w = /** @type {any} */ (window)
+    const run = w.__uiChecksOpened
+    if (document.visibilityState === "visible") await new Promise((done) => requestAnimationFrame(done))
+    // The frame came after the check gave up on it (see limited): leave the page as it was put back.
+    if (w.__uiChecksOpened !== run) return
     w.__uiChecksStops = []
     w.__uiChecksPrevious = null
     w.__uiChecksLanded = null
@@ -599,7 +649,7 @@ async function walkStops(page, keyboard, maxStops, modal) {
   let ended = false
   let truncated = false
   for (let press = 0; press < (maxStops + 1) * MAX_PRESSES_PER_STOP; press++) {
-    await keyboard.press("Tab")
+    await page.press("Tab")
     const verdict = await page.evaluate(async (/** @type {number} */ limit) => {
       const w = /** @type {any} */ (window)
       const landed = w.__uiChecksLanded
@@ -800,9 +850,11 @@ async function walkStops(page, keyboard, maxStops, modal) {
         })
       })
       // A handler may send focus away a moment later rather than at once.
+      const run = w.__uiChecksOpened
       await new Promise((done) => setTimeout(done, 50))
       const lost = el.isConnected && el.getRootNode().activeElement !== el
-      w.__uiChecksLanded = null
+      // Not when the check has given up on this step meanwhile (see limited) and put the page back.
+      if (w.__uiChecksOpened === run) w.__uiChecksLanded = null
       return { state: "stop", strength, unparsed, lowContrast, weakBorder, name, lost, from }
     }, maxStops)
 
@@ -915,6 +967,7 @@ export async function guardInteractions(page) {
  * count a colour nobody sees: a fill at zero `fill-opacity`, or on a path that
  * encloses nothing yet is not one plain line (a slanted line in several segments, two lines that cross, a rotated `H` line).
  * One check at a time on a page: a second one started before the first ends, `checkFocusIndicators` included, is refused with an error.
+ * The page's clock must be running: when a step gets no answer for 10 seconds the check throws and says so.
  * Stops at `maxControls` (default 200, a positive integer) and says so.
  * @param {UiMousePage} page
  * @param {{ hoverExempt?: string[], maxControls?: number }} [options]
@@ -929,8 +982,9 @@ export async function checkInteractionStates(page, options = {}) {
   let checked = 0
   let asked = 0
   let more = false
-  await pageAndDialogs(page, async (dialog, where) => {
-    const round = await pressControls(page, { exempt, limit: maxControls - checked, dialog })
+  const steps = limited(page, "checkInteractionStates")
+  await pageAndDialogs(steps, async (dialog, where) => {
+    const round = await pressControls(steps, { exempt, limit: maxControls - checked, dialog })
     checked += round.count
     asked += round.asked
     more ||= round.more
@@ -944,7 +998,7 @@ export async function checkInteractionStates(page, options = {}) {
 
 /**
  * checkInteractionStates on the page, or on the dialog `dialog` of those the check found closed, already open.
- * @param {UiMousePage} page
+ * @param {LimitedPage} page
  * @param {{ exempt: string, limit: number, dialog: number | null }} options
  * @returns {Promise<{ count: number, asked: number, more: boolean, problems: string[] }>} `asked`: how many had to change
  */
@@ -1182,9 +1236,9 @@ async function pressControls(page, { exempt, limit, dialog }) {
         }, i)
         if (trapped && info.native) out.push(`${info.name}: a natively disabled control can take focus`)
         else if (trapped) {
-          await page.keyboard.press("Tab")
+          await page.press("Tab")
           const stuck = await page.evaluate((/** @type {number} */ i) => document.activeElement === document.querySelector(`[data-ui-checks-state="${i}"]`), i)
-          await page.keyboard.press("Shift+Tab")
+          await page.press("Shift+Tab")
           // Put focus back on the control, so what follows starts from a known state, then clear it.
           await page.evaluate((/** @type {number} */ i) => {
             const el = /** @type {HTMLElement | null} */ (document.querySelector(`[data-ui-checks-state="${i}"]`))
