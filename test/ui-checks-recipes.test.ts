@@ -6,7 +6,7 @@ import path from "node:path"
 import { chromium, type Browser } from "playwright"
 import { afterAll, beforeAll, describe, expect, test } from "vitest"
 
-const { checkFocusIndicators, checkInteractionStates } = await import("../packages/css/dist/ui-checks.mjs")
+const { checkFocusIndicators, checkInteractionStates, HOVER_EXEMPT } = await import("../packages/css/dist/ui-checks.mjs")
 
 const executablePath = process.env.CHROMIUM_PATH
 const available = executablePath ? existsSync(executablePath) : existsSync(chromium.executablePath())
@@ -88,7 +88,10 @@ describe.skipIf(!available)("every control in every recipe answers hover and pre
           const page = await context.newPage()
           await page.setContent(documentOf(recipe))
           const problems: string[] = await checkInteractionStates(page as never)
+          // A recipe of text fields or disabled controls has nothing to press; any other must have been measured.
+          const idle = await page.evaluate((exempt) => ![...document.querySelectorAll('a[href], button, input, select, textarea, summary, [role="tab"]')].some((el) => !el.matches(exempt) && !el.matches(':disabled, [aria-disabled="true"]')), HOVER_EXEMPT.join(","))
           const fresh = problems.filter((p) => {
+            if (idle && p.startsWith("only exempt or disabled")) return false
             const known = KNOWN_GAPS.find(({ gap }) => gap.test(p))
             if (known) met.add(known.gap)
             return !known

@@ -3,8 +3,12 @@
 // tab's words (1:1). So this reads the pixels of every option, chosen in turn, in Chromium.
 import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
+import { createElement } from "react"
+import { renderToString } from "react-dom/server"
 import { chromium, type Browser, type Locator, type Page } from "playwright"
 import { afterAll, beforeAll, describe, expect, test } from "vitest"
+
+import { Badge } from "@tanksterai/react"
 
 const executablePath = process.env.CHROMIUM_PATH
 const available = executablePath ? existsSync(executablePath) : existsSync(chromium.executablePath())
@@ -69,13 +73,20 @@ describe.skipIf(!available)("words drawn in forced colours", { timeout: 60_000 }
           text.replaceWith(span)
           span.append(text)
         })
+        // And each holds badges that bring a fill of their own.
+        const badges = [...recipe("components-badge--tones").matchAll(/<span[^>]*data-slot="badge"[^>]*>[^<]*<\/span>/g), ...["default", "secondary"].map((v) => [renderToString(createElement(Badge, { variant: v as "default" }, v))])].map((m) => m[0])
+        expect(badges.length).toBeGreaterThan(2)
+        for (const option of all) await option.evaluate((el, html) => el.insertAdjacentHTML("beforeend", html), badges.join(""))
         for (const chosen of all) {
           await chosen.evaluate((el) => {
             const radio = el.querySelector("input")
             if (radio) radio.checked = true
             else for (const tab of el.parentElement!.querySelectorAll('[role="tab"]')) tab.setAttribute("aria-selected", String(tab === el))
           })
-          for (const option of all) expect.soft(await drawnContrast(page, option), `${await option.innerText()} while ${await chosen.innerText()} is chosen`).toBeGreaterThanOrEqual(4.5)
+          for (const option of all) {
+            expect.soft(await drawnContrast(page, option), `${await option.innerText()} while ${await chosen.innerText()} is chosen`).toBeGreaterThanOrEqual(4.5)
+            for (const badge of await option.locator('[data-slot="badge"]').all()) expect.soft(await drawnContrast(page, badge), `the badge ${await badge.innerText()} in ${option === chosen ? "the chosen" : "another"} option`).toBeGreaterThanOrEqual(4.5)
+          }
         }
       } finally {
         await context.close()

@@ -16,7 +16,7 @@
 // packages/react/dist, api/public-api.json and the agent guide (scripts/agents.mjs).
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { parseArgs } from "node:util"
 
@@ -774,7 +774,8 @@ function checkoutStories(file) {
 /**
  * The component exports a story needs to render: every name its file imports from the components that is
  * used by the story, by the file's meta, or by any helper either of them reaches, wherever the helper is
- * declared. Types and the play function are left out: a preview runs neither.
+ * declared. Types and the play function are left out: a preview runs neither. So is the meta's `component`
+ * for a story with its own `render`, which the preview calls instead.
  * @param {string} source the stories file
  * @param {string} name the story's export
  * @returns {string[]}
@@ -816,7 +817,8 @@ export function storyNeeds(source, name) {
   const walk = (node) => {
     if (ts.isTypeNode(node)) return
     if (ts.isPropertyAssignment(node) || ts.isMethodDeclaration(node)) {
-      if (node.name.getText(file) === "play") return
+      const key = node.name.getText(file)
+      if (key === "play" || (key === "component" && ownRender)) return
       ts.forEachChild(node, (child) => (child === node.name ? undefined : walk(child)))
       return
     }
@@ -825,6 +827,10 @@ export function storyNeeds(source, name) {
     if (ts.isIdentifier(node)) return use(node.text)
     ts.forEachChild(node, walk)
   }
+  const story = declared.get(name)
+  let object = story && ts.isVariableDeclaration(story) ? story.initializer : undefined
+  while (object && (ts.isSatisfiesExpression(object) || ts.isAsExpression(object) || ts.isParenthesizedExpression(object))) object = object.expression
+  const ownRender = Boolean(object && ts.isObjectLiteralExpression(object) && object.properties.some((p) => p.name?.getText(file) === "render"))
   use(name)
   for (let node = queue.pop(); node; node = queue.pop()) walk(node)
   return [...needs].sort()
@@ -835,7 +841,7 @@ export function storyNeeds(source, name) {
  * against the latest release, which may lack components, parts or stories main has since added: keep
  * only the parts api/public-api.json exports and the stories the release's stories files export that need
  * nothing the release lacks, of any family (see storyNeeds), and drop a family left with no parts. A family that had stories and is left with none is an error: its
- * preview would render nothing. (The "every export has a card" check still runs against all of FAMILIES.)
+ * preview would render nothing. So is a build that lacks a component every preview is framed with. (The "every export has a card" check still runs against all of FAMILIES.)
  * @param {{ components: Record<string, unknown> }} [api]
  * @param {(file: string) => string | undefined} [storySource] a stories file's source in the build
  * @returns {{ families: Family[], omitted: { families: string[], parts: string[], stories: string[] } }}
@@ -869,7 +875,12 @@ export function releasePlan(api = readJson("api/public-api.json"), storySource =
     if (family.stories.length && !stories.length) {
       throw new Error(`${family.name}: this build has none of its stories (${family.stories.map((s) => `${s.file} ${s.name}`).join(", ")}), so its preview would be empty`)
     }
-    families.push({ ...family, parts, stories })
+    const shown = { ...family, parts, stories }
+    // The preview's own frame is built from components too (the backdrop behind every one).
+    const frame = /import \{([^}]*)\} from "@tanksterai\/react"/.exec(entryFor(shown))?.[1].split(",").map((n) => n.trim()) ?? []
+    const absent = frame.filter(lacks)
+    if (absent.length) throw new Error(`${family.name}: its preview is built with ${absent.join(", ")}, which this build lacks`)
+    families.push(shown)
   }
   return { families, omitted }
 }
@@ -1122,6 +1133,9 @@ createRoot(document.getElementById("root")).render(
     h(Card, { size: "sm" }, h(CardHeader, null, h(CardTitle, null, "Glass over the glow"), h(CardDescription, null, "The backdrop is decoration: text sits on the card.")))))
 `
 
+/** The script a family's preview runs. */
+const entryFor = (/** @type {Family} */ family) => (family.custom === "AmbientBackdrop" ? BACKDROP_ENTRY : previewEntry(family))
+
 const previewDocument = (/** @type {Family} */ family, /** @type {string} */ script) =>
   [
     `<!-- @dsCard group="${family.group}" height=${family.height} -->`,
@@ -1332,6 +1346,26 @@ export async function writeAll({ out, ref, storySource }) {
   // Cleared before any check that can throw, so a failed run never leaves the previous build's files
   // for a sync to publish.
   rmSync(out, { recursive: true, force: true })
+  // Written beside it and moved into place whole, so another run that clears --out meanwhile cannot take
+  // files out of this one and leave a manifest that lists them.
+  mkdirSync(path.dirname(out), { recursive: true })
+  const work = mkdtempSync(`${out}.run-`)
+  // Entry files go inside the repository, so Vite resolves "react" from its node_modules wherever --out is.
+  const cache = path.join(ROOT, "node_modules/.cache")
+  mkdirSync(cache, { recursive: true })
+  const tmp = mkdtempSync(path.join(cache, "design-artifact-"))
+  try {
+    const publish = await writeFiles({ out: work, tmp, ref, storySource })
+    rmSync(out, { recursive: true, force: true })
+    renameSync(work, out)
+    return publish
+  } finally {
+    for (const dir of [work, tmp]) rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+/** writeAll's work, in directories of its own. @param {{ out: string, tmp: string, ref?: string, storySource?: (file: string) => string | undefined }} options */
+async function writeFiles({ out, tmp, ref, storySource }) {
   for (const p of ["packages/tokens/dist/tokens.json", "packages/css/dist/tankster.css", "packages/react/dist/index.js", "api/public-api.json"]) {
     if (!existsSync(path.join(ROOT, p))) throw new Error(`${p} is missing: run npm run build first`)
   }
@@ -1351,10 +1385,6 @@ export async function writeAll({ out, ref, storySource }) {
   const version = readJson("packages/css/package.json").version
   const source = gitSource(ref)
   const project = path.join(out, "project")
-  // Entry files go inside the repository, so Vite resolves "react" from its node_modules wherever --out is.
-  const tmp = path.join(ROOT, "node_modules/.cache/design-artifact")
-  rmSync(tmp, { recursive: true, force: true })
-  mkdirSync(tmp, { recursive: true })
   /** @type {Map<string, string>} */
   const files = new Map()
   const put = (/** @type {string} */ rel, /** @type {string | Buffer} */ content) => {
@@ -1392,12 +1422,11 @@ export async function writeAll({ out, ref, storySource }) {
   for (const family of shown) {
     put(`components/${family.name}/README.md`, familyReadme(family))
     const entry = path.join(tmp, `${family.name}.mjs`)
-    writeFileSync(entry, family.custom === "AmbientBackdrop" ? BACKDROP_ENTRY : previewEntry(family))
+    writeFileSync(entry, entryFor(family))
     put(`components/${family.name}/preview.html`, previewDocument(family, await bundle(entry, { components: true })))
   }
   put("components/Cover/preview.html", cover())
 
-  rmSync(tmp, { recursive: true, force: true })
   const publish = {
     title: TITLE,
     namespace: NAMESPACE,

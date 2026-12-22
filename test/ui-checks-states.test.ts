@@ -37,6 +37,8 @@ describe.skipIf(!available)("checkInteractionStates in Chromium", { timeout: 30_
     }
   }
 
+  const IDLE = "only exempt or disabled controls were found: no hover or press was measured"
+
   test("a control that changes on hover and on press passes", async () => {
     expect(await run(GOOD, "<button>Go</button><a href=#x>Link</a>", undefined)).toEqual([expect.stringMatching(/a "Link": no visible change on hover/)]) // the browser itself reddens an active link
     expect(await run(GOOD + "a:hover{color:red}a:active{color:blue}", "<button>Go</button><a href=#x>Link</a>")).toEqual([])
@@ -63,11 +65,11 @@ describe.skipIf(!available)("checkInteractionStates in Chromium", { timeout: 30_
 
   test("text-entry fields and data-hover-exempt controls are exempt; a product can add selectors", async () => {
     expect(HOVER_EXEMPT).toContain("textarea")
-    expect(await run("", "<input type=text><textarea></textarea><input type=range><input type=color><button data-hover-exempt>Go</button>")).toEqual([])
+    expect(await run("", "<input type=text><textarea></textarea><input type=range><input type=color><button data-hover-exempt>Go</button>")).toEqual([IDLE])
     // A native select is not exempt: its look must change like any other control.
     expect(await run("", "<select><option>a</option></select>")).toEqual([expect.stringMatching(/select "a": no visible change on hover/), expect.stringMatching(/no visible change on press/)])
     expect(await run("", "<button class=quiet>Go</button>")).toHaveLength(2)
-    expect(await run("", "<button class=quiet>Go</button>", { hoverExempt: [".quiet"] })).toEqual([])
+    expect(await run("", "<button class=quiet>Go</button>", { hoverExempt: [".quiet"] })).toEqual([IDLE])
   })
 
   test("a covered control is reported, not skipped", async () => {
@@ -92,15 +94,15 @@ describe.skipIf(!available)("checkInteractionStates in Chromium", { timeout: 30_
 
   test("a disabled control must be marked inactive, and must not show the pointer", async () => {
     expect(await run("button{cursor:pointer}", "<button disabled>Go</button>")).toEqual([expect.stringMatching(/shows the pointer cursor/), expect.stringMatching(/not marked inactive/)])
-    expect(await run("button:disabled{opacity:.5;cursor:not-allowed}", "<button disabled>Go</button>")).toEqual([])
-    expect(await run("button[aria-disabled=true]{cursor:not-allowed}", "<button aria-disabled=true>Go</button>")).toEqual([])
-    expect(await run("[aria-disabled=true]{pointer-events:none}", "<a href=#x aria-disabled=true>Go</a>")).toEqual([])
+    expect(await run("button:disabled{opacity:.5;cursor:not-allowed}", "<button disabled>Go</button>")).toEqual([IDLE])
+    expect(await run("button[aria-disabled=true]{cursor:not-allowed}", "<button aria-disabled=true>Go</button>")).toEqual([IDLE])
+    expect(await run("[aria-disabled=true]{pointer-events:none}", "<a href=#x aria-disabled=true>Go</a>")).toEqual([IDLE])
   })
 
   test("an aria-disabled control that traps focus fails; a native disabled one cannot", async () => {
     const trap = "<button aria-disabled=true id=t>Stuck</button><script>document.getElementById('t').addEventListener('keydown',e=>{if(e.key==='Tab')e.preventDefault()})</script>"
     expect(await run("button{opacity:.5}", trap)).toEqual([expect.stringMatching(/focus is trapped on a disabled control/)])
-    expect(await run("button{opacity:.5}", "<button aria-disabled=true>Go</button><button disabled>Gone</button>")).toEqual([])
+    expect(await run("button{opacity:.5}", "<button aria-disabled=true>Go</button><button disabled>Gone</button>")).toEqual([IDLE])
   })
 
   test("the resting mouse never sits on a control: a control in the top-left corner still reads as unhovered", async () => {
@@ -159,7 +161,7 @@ describe.skipIf(!available)("checkInteractionStates in Chromium", { timeout: 30_
   })
 
   test("a control faded by a disabled fieldset is marked inactive", async () => {
-    expect(await run("fieldset:disabled{opacity:.5}", "<fieldset disabled><button>Go</button></fieldset>")).toEqual([])
+    expect(await run("fieldset:disabled{opacity:.5}", "<fieldset disabled><button>Go</button></fieldset>")).toEqual([IDLE])
     expect(await run("", "<fieldset disabled><button>Go</button></fieldset>")).toEqual([expect.stringMatching(/not marked inactive/)])
   })
 
@@ -212,6 +214,28 @@ describe.skipIf(!available)("checkInteractionStates in Chromium", { timeout: 30_
     ])
   })
 
+  test("a text colour nothing takes is not a visible change; an icon or a mark that takes it is", async () => {
+    const css = (rest: string) => `button{appearance:none;border:0;background:#ddd;width:40px;height:30px}button:hover{color:#f00}button:active{color:#00f}${rest}`
+    const icon = (fill: string) => `<button aria-label=Go><svg width=20 height=20><path fill="${fill}" d="M0 0h20v20H0z"/></svg></button>`
+    expect(await run(css(""), icon("#000"))).toEqual(NEITHER)
+    expect(await run(css(""), icon("currentColor"))).toEqual([])
+    expect(await run(css(""), icon("none").replace("<path", "<path stroke=currentColor"))).toEqual([])
+    for (const mark of ['content:"+"', 'content:"";display:block;height:9px;background:currentColor']) expect(await run(css(`button::before{${mark}}`), "<button aria-label=Go></button>"), mark).toEqual([])
+    expect(await run(css(""), "<button><span style='position:absolute;width:1px;height:1px;overflow:hidden'>Go</span></button>")).toEqual(NEITHER)
+  })
+
+  test("a control that another one's handler removes before its turn is reported", async () => {
+    expect(await run(GOOD, `<button onmouseenter="document.getElementById('b')?.remove()">A</button><button id=b>B</button>`)).toEqual([expect.stringMatching(/button#b "B": the control was removed before its turn/)])
+  })
+
+  test("a frame that hovering puts under the pointer is reported and never pressed", async () => {
+    const frame = `<iframe id=f hidden style="position:fixed;inset:0;width:100%;height:60px;border:0" srcdoc="<body onmousedown=&quot;parent.document.title='pressed'&quot;><p>Text</p>"></iframe>`
+    const out = await run(GOOD, `<button onmouseenter="document.getElementById('f').hidden=false">Go</button>${frame}`, undefined, async (p) => {
+      expect(await p.title()).toBe("")
+    })
+    expect(out).toEqual([expect.stringMatching(/button "Go": hovering it puts iframe under the pointer, so it was not pressed/)])
+  })
+
   test("a control that is replaced while it is hovered is reported, not skipped", async () => {
     expect(await run(GOOD, `<button onmouseenter="this.replaceWith(Object.assign(document.createElement('button'),{textContent:'Go'}))">Go</button>`)).toEqual([expect.stringMatching(/button "Go": the control was removed or replaced/)])
   })
@@ -251,7 +275,7 @@ describe.skipIf(!available)("checkInteractionStates in Chromium", { timeout: 30_
 test("the audit skill describes the exemptions the check has", () => {
   const skill = readFileSync(path.join(import.meta.dirname, "../.claude/skills/ui-states-audit/SKILL.md"), "utf8")
   expect(HOVER_EXEMPT.join(",")).not.toMatch(/\bselect\b/)
-  const exempt = /every control; ([^)]*?) are exempt/.exec(skill)?.[1]
+  const exempt = /every control; (.*?) are exempt/.exec(skill)?.[1]
   expect(exempt).toBeTruthy()
-  expect(exempt).not.toContain("select")
+  expect(exempt).not.toMatch(/\bselect\b/)
 })

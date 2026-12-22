@@ -56,6 +56,14 @@ describe.skipIf(!available)("checkFocusIndicators in Chromium", () => {
     expect(await run("button{outline:none;box-shadow:0 0 0 3px rgb(0 100 255)}", "<button>Go</button>")).toEqual([expect.stringMatching(/no visible focus indicator/)])
   })
 
+  test("a border that focus draws is judged against the surface, not a colour that was never painted", async () => {
+    for (const none of ["border:none", "border:0 solid"]) for (const colour of ["#123a8a", "#111"]) {
+      const css = `button{outline:none;color:#111;${none}}button:focus-visible{border:3px solid ${colour}}`
+      expect(await run(css, "<button>Go</button>"), css).toEqual([])
+    }
+    expect(await run("button{outline:none;border:none}button:focus-visible{border:3px solid #ddd}", "<button>Go</button>")).toEqual([expect.stringMatching(/too weak for 3:1/)])
+  })
+
   test("a border change that is barely distinct from its unfocused state is reported as weak", async () => {
     const css = "input{outline:none;border:1px solid rgb(200 200 200)}input:focus-visible{border-color:rgb(190 190 190)}"
     const out = await run(css, "<input aria-label=x>")
@@ -169,12 +177,23 @@ describe.skipIf(!available)("checkFocusIndicators in Chromium", () => {
     const css = "button{outline:none}form:focus-within{outline:3px solid #000}"
     expect(await run(css, "<form><button>1</button></form>")).toEqual([])
     expect(await run(css, "<form><button id=a>1</button><button id=b>2</button></form>")).toEqual(["a", "b"].map((id) => expect.stringMatching(new RegExp(`no visible focus indicator on button#${id}`))))
+    // Controls nobody can reach do not make it ambiguous.
+    for (const gone of ["style=visibility:hidden", "inert", "disabled"]) expect(await run(css, `<form><button>1</button><button ${gone}>2</button></form>`), gone).toEqual([])
+    // A search box: the wrapper's ring is the input's alone, and the clear button has its own.
+    const search = "input,button{outline:none}form:has(input:focus){box-shadow:0 0 0 3px #000}button:focus{box-shadow:0 0 0 3px #00f}"
+    expect(await run(search, "<form><input aria-label=q><button>Clear</button></form>")).toEqual([])
+    expect(await run(css.replace("outline:3px", "border:3px"), "<form><button id=a>1</button><button id=b>2</button></form>")).toHaveLength(2)
     expect(await run("button{outline:none}section:focus-within{outline:3px solid #000}", "<section data-slot=card><p><button id=a>1</button></p><p><button id=b>2</button></p></section>")).toHaveLength(2)
   })
 
   test("a control that gives focus away is reported, and the walk goes on past it", async () => {
     const out = await run(`${RING}#c:focus-visible{outline:none}`, "<button id=a>1</button><button id=b onfocus=this.blur()>2</button><button id=c>3</button>")
     expect(out).toEqual([expect.stringMatching(/focus leaves button#b as soon as it arrives.*F55/), expect.stringMatching(/no visible focus indicator on button#c/)])
+  })
+
+  test("a control that gives focus away a moment later is reported too", async () => {
+    const out = await run(RING, `<button id=a>1</button><button id=b onfocus="setTimeout(()=>this.blur(),20)">2</button><button id=c>3</button>`)
+    expect(out).toEqual([expect.stringMatching(/focus leaves button#b as soon as it arrives.*F55/)])
   })
 
   test("what a closed disclosure or dialog holds is walked, and both are closed again", async () => {

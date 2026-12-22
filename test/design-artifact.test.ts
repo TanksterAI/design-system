@@ -183,9 +183,18 @@ export const One: Story = { render: () => <Helper />, play: async () => { check(
 function Helper() { return <Bee aria-label="C">C {map[H]}</Bee> }
 const unused = <F />
 export const Two: Story = { render: () => <A><Icon /></A> }
+export const Three: Story = { args: { children: "D" } }
 `
-    expect(storyNeeds(source, "One")).toEqual(["B", "G", "H"])
-    expect(storyNeeds(source, "Two")).toEqual(["A", "G"])
+    expect(storyNeeds(source, "One")).toEqual(["B", "H"])
+    expect(storyNeeds(source, "Two")).toEqual(["A"])
+    // With no render of its own, a story is drawn by the meta's component.
+    expect(storyNeeds(source, "Three")).toEqual(["G"])
+  })
+
+  test("a build that lacks what every preview is framed with is refused", () => {
+    const all = Object.fromEntries(FAMILIES.flatMap((f) => f.parts).map((part) => [part, {}]))
+    const { AmbientBackdrop: _gone, ...components } = all
+    expect(() => releasePlan({ components })).toThrow(/its preview is built with AmbientBackdrop, which this build lacks/)
   })
 
   test("dropped families and parts are reported", () => {
@@ -263,6 +272,23 @@ describe("writeAll", () => {
       expect(existsSync(path.join(out, "project/stale.txt"))).toBe(false)
     } finally {
       rmSync(out, { recursive: true, force: true })
+    }
+  }, 300_000)
+
+  test("a run that fails cannot take files out of one that is still writing", async () => {
+    const parent = mkdtempSync(path.join(os.tmpdir(), "design-artifact-"))
+    const out = path.join(parent, "out")
+    try {
+      const first = writeAll({ out, ref: "test" })
+      const storySource = (file: string) => (file === button.stories[0].file ? undefined : real(file))
+      await new Promise((done) => setTimeout(done, 200)) // the first run is writing by now
+      await expect(writeAll({ out, ref: "test", storySource })).rejects.toThrow(/Button/)
+      const { files } = await first
+      expect(Object.keys(files).filter((f) => !existsSync(path.join(out, "project", f)))).toEqual([])
+      // Neither run leaves its workspace behind.
+      expect(readdirSync(parent)).toEqual(["out"])
+    } finally {
+      rmSync(parent, { recursive: true, force: true })
     }
   }, 300_000)
 

@@ -153,6 +153,8 @@ async function opensTable(canvasElement: HTMLElement, name: string) {
   await expect(region).toBeVisible()
   await userEvent.click(summary)
   await expect(region).not.toBeVisible()
+  // The click left focus on the summary, and its ring.
+  summary.closest("summary")!.blur()
 }
 
 export const LineChart: Story = {

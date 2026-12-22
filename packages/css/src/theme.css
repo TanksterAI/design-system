@@ -265,7 +265,7 @@
  *   Table header and cells, caption           --density-head-h, --density-cell-py
  *   list rows (SettingRow)                    --density-row-min, --density-row-py
  *   Field                                     --density-field-gap
- * Compact never goes under 2rem (32 px) for a control, well above the 24 px target floor, and it applies
+ * Compact never goes under 2rem for a control: 32 px at a 16 px root, above the 24 px target floor. It applies
  * only where the primary pointer is not coarse: under (pointer: coarse) compact keeps the default sizes, so a
  * touch screen is never made smaller. Comfortable is 2.75rem (44 px) for products that want that larger
  * target everywhere. These rules are unlayered on purpose: they must beat the component utilities
@@ -653,9 +653,11 @@
     box-shadow: none;
   }
   /* The browser paints a plate behind text here, in the fill's own Highlight or over it, which hid the
-     words; the chosen item opts out, so its colours are set all the way down. */
+     words. The chosen item opts out, so its colours are set all the way down: a badge in it loses the fill
+     it brings, which would hide the same words. */
   [data-spark-scope] :is(label:has(:checked), [aria-selected="true"], label:has(:checked) *, [aria-selected="true"] *) {
     forced-color-adjust: none;
+    background-color: transparent;
     color: HighlightText;
   }
   /* Without anchor positioning there is no indicator, so the chosen item carries the fill itself. */
