@@ -1,5 +1,11 @@
 # @tanksterai/tokens
 
+## 1.11.0
+
+### Minor Changes
+
+- f273100: Visual change: `AskPanel`'s hint now says "Asking does not approve or refuse this request." in place of "Asking changes nothing about this request."; pass `askingNote` to say it your own way. `AskPanel` also takes `waitingLabel`, `limitLabel` and `remainingLabel` for its other fixed sentences, `level` (2 or 3) for its heading and `id` to keep separately rendered panels apart, and its section is now a region named by the heading. `method="get"` still works but is discouraged.
+
 ## 1.10.1
 
 No changes in this release.
