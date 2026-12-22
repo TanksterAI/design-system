@@ -287,7 +287,8 @@ describe.skipIf(!available)("checkFocusIndicators in Chromium", () => {
       await p.goto("http://clock.test/")
       const cdp = await p.context().newCDPSession(p)
       await cdp.send("Emulation.setVirtualTimePolicy", { policy: "pause" })
-      return () => cdp.send("Emulation.setVirtualTimePolicy", { policy: "advance", budget: 1000 })
+      // No budget: when one is spent, virtual time stops again.
+      return () => cdp.send("Emulation.setVirtualTimePolicy", { policy: "advance" })
     }
     // A hidden page asks for no frame, so its walk gets as far as the timer at the first stop.
     const hidden = async (p: Page) => {
