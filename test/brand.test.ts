@@ -180,6 +180,19 @@ describe("the checks report a fault planted in a real file", () => {
     expect(closestStrikes(sooner)).toBeLessThan(1.2);
     expect(closestStrikes(sooner)).toBeGreaterThan(1);
   });
+  test("a strike moved by its begin, or a begin the check cannot read", () => {
+    const svg = read("svg/master/once/tile.svg");
+    // Every fade that begins the second strike, 0.7 s later: 0.55 s before the third. (Nearer than 0.4 s, two strikes read as one.)
+    const second = strikes(svg)[1];
+    const later = svg.replace(/<animate\b[^>]*attributeName="opacity"[^>]*>/g, (tag) => {
+      const dur = Number(/\sdur="([\d.]+)s"/.exec(tag)?.[1]);
+      const times = (/\skeyTimes="([^"]*)"/.exec(tag)?.[1] ?? "").split(";").map((t) => Number(t) * dur);
+      return times.some((t) => Math.abs(t - second) < 0.002) ? tag.replace('begin="0.00s"', 'begin="0.70s"') : tag;
+    });
+    expect(later).not.toBe(svg);
+    expect(closestStrikes(later)).toBeLessThan(1.2);
+    expect(() => strikes(svg.replaceAll('begin="0.00s"', 'begin="arrive.end"'))).toThrow(/not a plain number of seconds/);
+  });
   test("a favicon of another size, or another picture in the .ico", () => {
     const [small, large] = ["favicon-16.png", "icon-512.png"].map((f) => readFileSync(path.join(SRC, "png", f)));
     expect(pngSize(small)).toBe("16x16");

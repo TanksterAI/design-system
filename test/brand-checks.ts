@@ -52,6 +52,13 @@ export function reducedMotionFaults(svg: string): string[] {
 
 const LANDING = 0.5; // seconds: the arrival's strike, the first full one in every file
 
+/** When an animation starts, in seconds. Only a plain number of seconds is understood; anything else is refused, not read as 0. */
+function begins(node: Node): number {
+  const begin = attr(node, "begin") ?? "0s";
+  if (!/^\d+(\.\d+)?s$/.test(begin)) throw new Error(`begin="${begin}" is not a plain number of seconds`);
+  return Number.parseFloat(begin);
+}
+
 /** The moment each strike starts. The effects of one strike follow each other within 0.4 s; the strikes are further apart. */
 export function strikes(svg: string): number[] {
   const starts: number[] = [];
@@ -63,7 +70,7 @@ export function strikes(svg: string): number[] {
     const times = (attr(fade, "keyTimes") ?? "").split(";").map((t) => Number(t) * dur);
     const lit = (attr(fade, "values") ?? "").split(";").flatMap((v, i) => (Number(v) > 0 ? [i] : []));
     // The logo itself, which stays lit to the end, is no strike.
-    if (lit.length && times[Math.min(times.length - 1, lit[lit.length - 1] + 1)] < dur) starts.push(times[Math.max(0, lit[0] - 1)]);
+    if (lit.length && times[Math.min(times.length - 1, lit[lit.length - 1] + 1)] < dur) starts.push(begins(fade) + times[Math.max(0, lit[0] - 1)]);
   }
   starts.sort((a, b) => a - b);
   return [LANDING, ...starts.filter((t, i) => i > 0 && t > LANDING && t - starts[i - 1] > 0.4)];

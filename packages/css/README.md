@@ -27,9 +27,9 @@ file in the package (its path under `brand/`) and what it is for.
   (`avatar-square.svg`, circle-safe; `avatar-circle.svg`).
 - `brand/svg/products/<product>/`: `symbol.svg` (the product's symbol on the tile) and `lockup.svg` (symbol, then
   TANKSTER with the lightning T, over the product name).
-- Beside the stills, in both:
-  - `light/`: the same logo for white and pale pages. The letters turn dark; the colour blend stays the same.
-  - small sizes: `master/small/small-16.svg`, `-24` and `-32` (and one-colour ones), and each product's
+- Beside the stills:
+  - `light/`: the mark, the lockup, the stacked logo and the product lockups for white and pale pages. The letters turn dark; the colour blend stays the same.
+  - small sizes, in both folders: `master/small/small-16.svg`, `-24` and `-32` (and one-colour ones), and each product's
     `symbol-16.svg`, `symbol-24.svg` and `symbol-32.svg`. They are the same drawing, scaled; no size is redrawn.
 - `brand/svg/master/once/` (and `light/once/`): the company logo, moving. It plays its lightning once, then rests. Use it
   through `<img>`: it never runs script, and under `prefers-reduced-motion` it shows the still.
@@ -43,7 +43,7 @@ Four folders live in this repository and are left out of the package. Each has a
   wants its own copies the one file it needs.
 - `src/brand/loop/`: the moving logos, repeating.
 - `src/brand/motion/`: the moving logos as MP4, once and loop, for dark and light pages, with a GIF of the lockup that
-  plays once.
+  plays once. Unlike the SVGs, these cannot follow `prefers-reduced-motion`: show the still there yourself.
 - `src/brand/platforms/`: avatars and covers sized for Slack, Linear, Sentry, GitHub, Discord, Notion, LinkedIn, X and
   YouTube.
 
@@ -60,7 +60,9 @@ would come out smaller, so give each file its own size:
 
 To line them up, use one scale for both. For a still shown `w` wide, scale = `w` ÷ its canvas width; show the moving file
 at its canvas width × scale, and move it left and up by the corner × scale. A lockup shown 429 px wide has the scale 0.5:
-its moving file is 624 × 123 px, moved 103 px left and 17.5 px up. Leave room round it, or let it overlap what is empty.
+its moving file is 624 × 123 px, moved 103 px left and 17.5 px up. Set both the
+width and the height: the files' own sizes are rounded, so with a width alone the logo can shift by a pixel or two. Leave
+room round it, or let it overlap what is empty.
 
 `once/tile-contained.svg` keeps the still's 256 × 256 canvas, and so does every product's moving symbol: swap those as they
 are. A product's moving lockup keeps the still's coordinates; its corner is the first two numbers of its `viewBox`, without
