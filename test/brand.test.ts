@@ -123,16 +123,17 @@ test("no size is redrawn: every small file is the full drawing, scaled", () => {
   }
 });
 
-// The keyTimes lists that have times inside the loop (not 0 or 1) and none of them with three decimals or more.
+// The keyTimes lists with any time written to fewer than three decimals. "0" and "1", the ends, are exact as they are;
+// "0.0" is not: it is what a tenth-of-the-loop rounding makes of every early time.
 function coarseKeyTimes(svg: string): string[] {
-  return Array.from(svg.matchAll(/\skeyTimes="([^"]*)"/g), (m) => m[1]).filter((list) => {
-    const inner = list.split(";").map((t) => t.trim()).filter((t) => t !== "" && Number(t) !== 0 && Number(t) !== 1);
-    return inner.length > 0 && inner.every((t) => (t.split(".")[1]?.length ?? 0) < 3);
-  });
+  return Array.from(svg.matchAll(/\skeyTimes="([^"]*)"/g), (m) => m[1]).filter((list) =>
+    list.split(";").some((t) => !/^(?:[01]|[01]\.\d{3,})$/.test(t.trim())),
+  );
 }
 
-test("the timing check catches a rounded list beside a precise one", () => {
-  expect(coarseKeyTimes('<a keyTimes="0;0.1234;1"/><b keyTimes="0;0.1;0.2;1"/>')).toEqual(["0;0.1;0.2;1"]);
+test("the timing check catches a rounded list, or one rounded time, beside precise ones", () => {
+  const lists = ["0;0.1234;1", "0;0.1;0.2;1", "0;0.0;0.0;1", "0;0.1234;0.2;1", "0.0000;0.0689;1.0000"];
+  expect(coarseKeyTimes(lists.map((l) => `<a keyTimes="${l}"/>`).join(""))).toEqual(["0;0.1;0.2;1", "0;0.0;0.0;1", "0;0.1234;0.2;1"]);
 });
 
 const SRC = path.resolve(import.meta.dirname, "../packages/css/src/brand");
