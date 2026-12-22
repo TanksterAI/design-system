@@ -1,12 +1,14 @@
 // The Tankster AI logo kit, on the built @tanksterai/css (dist/brand). The kit is generated outside this repository
-// (the private TanksterAI/logo-engine); these checks hold whatever it writes. Every file is listed in index.json with
+// by the private logo engine; these checks hold whatever it writes. Every file is listed in index.json with
 // its use; nothing runs script or reaches the network; stills never move; every moving file plays once, stops under
-// prefers-reduced-motion and falls back to its still; sizes stay small enough for a page or an <img>. The repeating
-// files (src/brand/loop) stay out of the package and keep the same rules.
+// prefers-reduced-motion and falls back to its still; sizes stay small enough for a page or an <img>. The products'
+// moving files (src/brand/once) and the repeating ones (src/brand/loop) stay out of the package and keep the same rules.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
 import { describe, expect, test } from "vitest";
+
+import { closestStrikes, gifPlaysOnce, icoPictures, pngSize, reducedMotionFaults, strikes } from "./brand-checks.ts";
 
 const DIST = path.resolve(import.meta.dirname, "../packages/css/dist/brand");
 
@@ -75,7 +77,7 @@ test("the kit has the company logo's parts and all twenty products", () => {
   );
   expect([...products].sort()).toEqual(PRODUCTS);
   for (const p of PRODUCTS)
-    for (const f of ["symbol", "symbol-16", "symbol-24", "symbol-32", "lockup", "light/lockup", "once/symbol", "once/lockup", "light/once/lockup"])
+    for (const f of ["symbol", "symbol-16", "symbol-24", "symbol-32", "lockup", "light/lockup"])
       expect(svgs).toContain(`svg/products/${p}/${f}.svg`);
   for (const f of [
     "favicon-16.png",
@@ -134,11 +136,75 @@ test("the timing check catches a rounded list beside a precise one", () => {
 });
 
 const SRC = path.resolve(import.meta.dirname, "../packages/css/src/brand");
-const loops = walk(path.join(SRC, "loop")).filter((f) => f.endsWith(".svg"));
+const kept = (folder: string) => walk(path.join(SRC, folder)).filter((f) => f.endsWith(".svg"));
+const [onces, loops] = [kept("once"), kept("loop")];
 
-// Every SVG in the kit: the package's, then the repeating ones that stay in the repository.
+test("the package's only moving files are the company's, for dark and light pages", () => {
+  const moving = svgs.filter((f) => /<animate/.test(readFileSync(path.join(DIST, f), "utf8")));
+  expect(moving.sort()).toEqual(
+    ["once/tile", "once/tile-contained", "once/lockup", "once/stacked", "light/once/lockup", "light/once/stacked"].map((f) => `svg/master/${f}.svg`).sort(),
+  );
+  // The products' are in the repository, each beside its repeating twin.
+  expect(onces).toEqual(PRODUCTS.flatMap((p) => ["light/lockup", "lockup", "symbol"].map((f) => `products/${p}/${f}.svg`)));
+  expect(loops.filter((f) => f.startsWith("products/"))).toEqual(onces);
+});
+
+describe("the checks report a fault planted in a real file", () => {
+  const read = (f: string) => readFileSync(path.join(SRC, f), "utf8");
+  test.each(["svg/master/once/tile.svg", "svg/master/once/lockup.svg", "once/products/grit/symbol.svg", "loop/products/grit/lockup.svg"])("a renamed reduced-motion class in %s", (f) => {
+    const svg = read(f);
+    expect(reducedMotionFaults(svg)).toEqual([]);
+    const parts = svg.split('class="mo"');
+    expect(parts.length).toBeGreaterThan(2);
+    // Each layer that moves on its own, not only all of them together. An empty layer has nothing to hide.
+    const planted = parts.slice(1).map((_, i) => reducedMotionFaults(`${parts.slice(0, i + 1).join('class="mo"')}class="mx"${parts.slice(i + 1).join('class="mo"')}`));
+    const empty = parts.slice(1).filter((p) => /^>\s*<\/g>/.test(p)).length;
+    expect(planted.filter((found) => found.length === 0)).toHaveLength(empty);
+    expect(planted.flat()[0]).toMatch(/moves and is not hidden/);
+  });
+  test("a still that is gone", () => {
+    expect(reducedMotionFaults(read("svg/master/once/lockup.svg").replace('class="st"', 'class="mo"'))).toContain("nothing is left to show");
+  });
+  test("strikes closer than 1.2 s", () => {
+    const svg = read("svg/master/once/tile.svg");
+    expect(strikes(svg)).toHaveLength(5);
+    expect(closestStrikes(svg)).toBeGreaterThanOrEqual(1.2);
+    // As the tile once was: every strike after the landing 0.12 s sooner.
+    const first = strikes(svg)[1];
+    const sooner = svg.replace(/keyTimes="([^"]*)"/g, (_, list: string) => {
+      const times = list.split(";").map(Number);
+      const inner = times.filter((t) => t > 0 && t < 1);
+      return inner.length && inner[0] * 9 >= first - 0.001 ? `keyTimes="${times.map((t) => (t > 0 && t < 1 ? t - 0.12 / 9 : t).toFixed(4)).join(";")}"` : `keyTimes="${list}"`;
+    });
+    expect(closestStrikes(sooner)).toBeLessThan(1.2);
+    expect(closestStrikes(sooner)).toBeGreaterThan(1);
+  });
+  test("a favicon of another size, or another picture in the .ico", () => {
+    const [small, large] = ["favicon-16.png", "icon-512.png"].map((f) => readFileSync(path.join(SRC, "png", f)));
+    expect(pngSize(small)).toBe("16x16");
+    expect(pngSize(large)).toBe("512x512");
+    expect(pngSize(Buffer.alloc(0))).toBe("not a PNG");
+    expect(icoPictures(small)).toEqual([]);
+    expect(icoPictures(Buffer.alloc(0))).toEqual([]);
+  });
+});
+
+// The size each picture's name gives: favicon-16.png, og-1200x630.png.
+test.each(all.filter((f) => f.endsWith(".png")))("%s has the size its name says", (f) => {
+  const [, w, h = w] = /-(\d+)(?:x(\d+))?\.png$/.exec(f) ?? [];
+  expect(pngSize(readFileSync(path.join(DIST, f)))).toBe(`${w}x${h}`);
+});
+
+test("favicon.ico holds the four favicon PNGs", () => {
+  const held = icoPictures(readFileSync(path.join(DIST, "png/favicon.ico")));
+  expect(held.map((p) => p.size)).toEqual(["16x16", "24x24", "32x32", "48x48"]);
+  for (const { size, png } of held) expect(png.equals(readFileSync(path.join(DIST, `png/favicon-${size.split("x")[0]}.png`))), size).toBe(true);
+});
+
+// Every SVG in the kit: the package's, then the moving ones that stay in the repository.
 describe.each([
   ...svgs.map((f) => ({ file: f, root: DIST, plays: f.includes("/once/") ? "once" : "never" })),
+  ...onces.map((f) => ({ file: `once/${f}`, root: SRC, plays: "once" })),
   ...loops.map((f) => ({ file: `loop/${f}`, root: SRC, plays: "again" })),
 ])("$file", ({ file, root, plays }) => {
   const text = readFileSync(path.join(root, file), "utf8");
@@ -168,7 +234,12 @@ describe.each([
         expect(text).toContain("keyTimes=");
         expect(coarseKeyTimes(text)).toEqual([]);
       }
-      // Under reduced motion every moving layer (.mo) is hidden and the still (.st, hidden otherwise) shows.
+      if (moves) {
+        // Light safety: strikes at least 1.2 s apart, the restart of a repeating file included.
+        expect(closestStrikes(text)).toBeGreaterThanOrEqual(1.2);
+        // Under reduced motion every moving layer (.mo) is hidden and the still (.st, hidden otherwise) shows.
+        expect(reducedMotionFaults(text)).toEqual([]);
+      }
       if (moves)
         expect(text).toContain(
           "<style>.st{display:none}@media (prefers-reduced-motion: reduce){.mo{display:none}.st{display:inline}}</style>",
@@ -182,11 +253,20 @@ describe.each([
   });
 });
 
-test("loop: index.json lists every repeating file with its use, and none ships in the package", () => {
-  const listed: Record<string, string> = JSON.parse(readFileSync(path.join(SRC, "loop/index.json"), "utf8"));
-  expect(Object.keys(listed).sort()).toEqual([...loops].sort());
+test.each([
+  ["once", onces],
+  ["loop", loops],
+])("%s/: index.json lists every file with its use, and none ships in the package", (folder, files) => {
+  const listed: Record<string, string> = JSON.parse(readFileSync(path.join(SRC, folder, "index.json"), "utf8"));
+  expect(Object.keys(listed).sort()).toEqual([...files].sort());
   for (const use of Object.values(listed)) expect(use.length).toBeGreaterThan(0);
-  expect(all.some((f) => f.split("/").includes("loop"))).toBe(false);
+  expect(all.filter((f) => f.startsWith(`${folder}/`))).toEqual([]);
+});
+
+test("a GIF called once plays once", () => {
+  const gifs = readdirSync(path.join(SRC, "motion")).filter((f) => f.endsWith(".gif"));
+  expect(gifs).toEqual(["lockup-once.gif"]);
+  for (const f of gifs) expect(gifPlaysOnce(readFileSync(path.join(SRC, "motion", f))), f).toBe(true);
 });
 
 // The platform uploads and filmed motion are for people: kept in the repository, out of the package.

@@ -29,25 +29,49 @@ file in the package (its path under `brand/`) and what it is for.
   TANKSTER with the lightning T, over the product name).
 - Beside the stills, in both:
   - `light/`: the same logo for white and pale pages. The letters turn dark; the colour blend stays the same.
-  - `once/` (and `light/once/`): the moving logo. It plays its lightning once, then rests. Use it through `<img>`: it
-    never runs script, and under `prefers-reduced-motion` it shows the still.
   - small sizes: `master/small/small-16.svg`, `-24` and `-32` (and one-colour ones), and each product's
     `symbol-16.svg`, `symbol-24.svg` and `symbol-32.svg`. They are the same drawing, scaled; no size is redrawn.
+- `brand/svg/master/once/` (and `light/once/`): the company logo, moving. It plays its lightning once, then rests. Use it
+  through `<img>`: it never runs script, and under `prefers-reduced-motion` it shows the still.
 - `brand/png/`: favicons (16, 24, 32, 48 and `favicon.ico`; the mark alone), `apple-touch-icon-180.png`,
   `icon-192.png`, `icon-512.png`, the avatars at 800 px and `og-1200x630.png`. The SVG favicon is `dist/favicon.svg`;
   serve `favicon.ico` at `/favicon.ico` too where old browsers matter.
 
-Three folders are for people, not for products, so they live in this repository and are left out of the package:
-`src/brand/loop/` (the moving logos, repeating), `src/brand/motion/` (the moving logos as MP4, once and loop, for dark
-and light pages, with a GIF of the lockup) and `src/brand/platforms/` (avatars and covers sized for Slack, Linear,
-Sentry, GitHub, Discord, Notion, LinkedIn, X and YouTube). Each has an `index.json` giving every file's use.
+Four folders live in this repository and are left out of the package. Each has an `index.json` giving every file's use.
+
+- `src/brand/once/`: the products' moving logos, playing once. They would be most of the package's size, so a product that
+  wants its own copies the one file it needs.
+- `src/brand/loop/`: the moving logos, repeating.
+- `src/brand/motion/`: the moving logos as MP4, once and loop, for dark and light pages, with a GIF of the lockup that
+  plays once.
+- `src/brand/platforms/`: avatars and covers sized for Slack, Linear, Sentry, GitHub, Discord, Notion, LinkedIn, X and
+  YouTube.
+
+### Swapping a still for its moving file
+
+A moving logo has a larger canvas than its still, because the lightning reaches past the logo. At the same width the logo
+would come out smaller, so give each file its own size:
+
+| Company logo (dark and light) | Still canvas | Moving canvas | Still's top left corner on the moving canvas |
+| --- | --- | --- | --- |
+| `lockup.svg` | 858 × 170 | 1248 × 246 | 206, 35 |
+| `stacked.svg` | 571 × 250 | 843 × 442 | 136, 110 |
+| `tile.svg` | 256 × 256 | 660 × 660 | 202, 202 |
+
+To line them up, use one scale for both. For a still shown `w` wide, scale = `w` ÷ its canvas width; show the moving file
+at its canvas width × scale, and move it left and up by the corner × scale. A lockup shown 429 px wide has the scale 0.5:
+its moving file is 624 × 123 px, moved 103 px left and 17.5 px up. Leave room round it, or let it overlap what is empty.
+
+`once/tile-contained.svg` keeps the still's 256 × 256 canvas, and so does every product's moving symbol: swap those as they
+are. A product's moving lockup keeps the still's coordinates; its corner is the first two numbers of its `viewBox`, without
+the minus signs.
 
 Which to use:
 
 - The bare T in browser tabs (the favicons) and wherever a name sits beside it.
 - The tile only where the logo stands alone (app and home-screen icons, avatars); the circle only for avatars.
 - The `light/` file on a white or pale page, the plain one on a dark page. A product's symbol keeps its dark tile on both.
-- One moving logo on a screen, and `once/` on a page: a logo that repeats beside text draws the eye away from it.
+- One moving logo on a screen, and one that plays once on a page: a logo that repeats beside text draws the eye away from it.
 - Never redraw, recolour or rearrange a logo, or redraw it for a small size: use the file whose job fits. The house line
   in a product lockup is always smaller than the product name.
 

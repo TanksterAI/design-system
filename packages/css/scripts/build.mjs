@@ -144,12 +144,13 @@ writeFileSync(
 copyFileSync(path.join(root, "src/brand", FAVICON), path.join(dist, "favicon.svg"))
 
 // 4c. The Tankster AI logo kit (src/brand): the company logo and each product's symbol and lockup, still, for light
-//     pages, at small sizes and moving once, as SVG, plus the PNG icons. Copied as they are: generated outside this
+//     pages and at small sizes, as SVG, the company logo moving once, plus the PNG icons. Copied as they are: generated outside this
 //     repository from the approved logo rounds, and checked by test/brand.test.ts.
-// The platform uploads (brand/platforms), the videos (brand/motion) and the repeating files (brand/loop) are for
-// people, not products: they stay in the repository, out of the package, so installing it does not carry them.
+// The platform uploads (brand/platforms), the videos (brand/motion), the products' moving files (brand/once) and the
+// repeating ones (brand/loop) stay in the repository, out of the package: they would be most of its size. Adding one
+// later breaks nobody; taking one out would.
 const brandSrc = path.join(root, "src/brand")
-const forPeople = new Set(["platforms", "motion", "loop"])
+const forPeople = new Set(["platforms", "motion", "once", "loop"])
 cpSync(brandSrc, path.join(dist, "brand"), {
   recursive: true,
   filter: (src) => !forPeople.has(path.relative(brandSrc, src).split(path.sep)[0]),

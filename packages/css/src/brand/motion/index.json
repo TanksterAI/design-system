@@ -1,6 +1,6 @@
 {
  "lockup-once.mp4": "1200×400, 7.3 s at 30 fps, for dark pages: the whole sequence once, ending at rest",
- "lockup-once.gif": "600 px wide GIF of the same, for places that only play GIFs; it opens on the resting logo",
+ "lockup-once.gif": "600 px wide GIF of the same, for places that only play GIFs; it opens on the resting logo, plays once and stops",
  "lockup-loop.mp4": "1200×400, 9.0 s at 30 fps, for dark pages: one whole round, to repeat without a join",
  "lockup-once-light.mp4": "1200×400, 7.3 s at 30 fps, for light pages: the whole sequence once, ending at rest",
  "lockup-loop-light.mp4": "1200×400, 9.0 s at 30 fps, for light pages: one whole round, to repeat without a join",
