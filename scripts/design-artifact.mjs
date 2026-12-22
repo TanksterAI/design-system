@@ -13,7 +13,7 @@
 //   --ref  the name recorded with the commit (default: the @tanksterai/css tag at HEAD, else HEAD)
 //
 // Reads, and so needs `npm run build` first: packages/tokens/dist, packages/css/dist,
-// packages/react/dist, api/public-api.json and the agent guide (scripts/agents.mjs).
+// packages/react/dist, api/public-api.json and the agent guide (packages/css/AGENTS.md).
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
@@ -21,8 +21,6 @@ import path from "node:path"
 import { parseArgs } from "node:util"
 
 import ts from "typescript-api"
-
-import { generate as agentGuide } from "./agents.mjs"
 
 const ROOT = path.resolve(import.meta.dirname, "..")
 const read = (/** @type {string} */ p) => readFileSync(path.join(ROOT, p), "utf8")
@@ -254,7 +252,14 @@ function typeTokens(families) {
    */
   const from = (name, file, classes, style, usage) => {
     const source = read(`${REACT_SRC}/${file}`)
-    const strings = [...source.matchAll(/"([^"\n]*)"/g)].map((m) => ` ${m[1]} `)
+    // The strings the code has, not those a comment quotes.
+    /** @type {string[]} */
+    const strings = []
+    const collect = (/** @type {import("typescript-api").Node} */ node) => {
+      if (ts.isStringLiteralLike(node)) strings.push(` ${node.text} `)
+      ts.forEachChild(node, collect)
+    }
+    collect(parse(source))
     if (!strings.some((s) => classes.every((c) => s.includes(` ${c} `)))) {
       throw new Error(`type style ${name}: ${file} no longer has one class string with ${classes.join(" ")}`)
     }
@@ -314,6 +319,7 @@ function typeTokens(families) {
  *   name: string, src: string, parts: string[], group: string, height: number,
  *   stories: { file: string, name: string }[], summary: string, rules?: string[], custom?: string
  * }} Family
+ * @typedef {{ families: string[], parts: string[], stories: string[], rules: string[] }} Omitted what the build lacks, or cannot use
  */
 
 /** @type {Family[]} */
@@ -771,40 +777,79 @@ function checkoutStories(file) {
   return existsSync(full) ? readFileSync(full, "utf8") : undefined
 }
 
+/** A TSX file's syntax tree: what the code says, whatever its comments and strings quote. */
+const parse = (/** @type {string} */ source) => ts.createSourceFile("source.tsx", source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TSX)
+
+/**
+ * What a stories file declares at its top level, and what it exports under which name.
+ * @param {import("typescript-api").SourceFile} file
+ */
+function storyModule(file) {
+  /** Every top-level name to its declaration. @type {Map<string, import("typescript-api").Node>} */
+  const declared = new Map()
+  /** Exported name to the local one. A re-export from another module is no story of this file's. @type {Map<string, string>} */
+  const exported = new Map()
+  /** @type {import("typescript-api").Expression | undefined} */
+  let meta
+  for (const statement of file.statements) {
+    /** @type {string[]} */
+    const names = []
+    /** @type {(name: import("typescript-api").BindingName, owner: import("typescript-api").Node) => void} */
+    const bind = (name, owner) => {
+      if (ts.isIdentifier(name)) {
+        declared.set(name.text, owner)
+        names.push(name.text)
+      } else for (const e of name.elements) if (ts.isBindingElement(e)) bind(e.name, owner)
+    }
+    if (ts.isVariableStatement(statement)) for (const d of statement.declarationList.declarations) bind(d.name, d)
+    else if ((ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) && statement.name) bind(statement.name, statement)
+    else if (ts.isExportAssignment(statement)) meta = statement.expression
+    else if (ts.isExportDeclaration(statement) && !statement.isTypeOnly && !statement.moduleSpecifier && statement.exportClause && ts.isNamedExports(statement.exportClause)) {
+      for (const e of statement.exportClause.elements) if (!e.isTypeOnly) exported.set(e.name.text, (e.propertyName ?? e.name).text)
+    }
+    if (ts.canHaveModifiers(statement) && ts.getModifiers(statement)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) for (const name of names) exported.set(name, name)
+  }
+  return { declared, exported, meta }
+}
+
+/** What a stories file exports, by name: only real exports of its own values. */
+export const storyExports = (/** @type {string} */ source) => [...storyModule(parse(source)).exported.keys()]
+
 /**
  * The component exports a story needs to render: every name its file imports from the components that is
  * used by the story, by the file's meta, or by any helper either of them reaches, wherever the helper is
  * declared. Types and the play function are left out: a preview runs neither. So is the meta's `component`
- * for a story with its own `render`, which the preview calls instead.
+ * for a story with its own `render`, which the preview calls instead. A namespace import (`import * as Parts`)
+ * counts each member it is asked for; one used whole could need any part, so it is an error.
  * @param {string} source the stories file
  * @param {string} name the story's export
  * @returns {string[]}
  */
 export function storyNeeds(source, name) {
-  const file = ts.createSourceFile("story.tsx", source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TSX)
+  const file = parse(source)
+  const { declared, exported, meta } = storyModule(file)
   /** Local name to the component export it stands for. @type {Map<string, string>} */
   const imported = new Map()
-  /** @type {Map<string, import("typescript-api").Node>} */
-  const declared = new Map()
+  /** The local names of namespace imports of the components. @type {Set<string>} */
+  const namespaces = new Set()
   /** @type {import("typescript-api").Node[]} */
-  const queue = []
+  const queue = meta ? [meta] : []
   for (const statement of file.statements) {
-    if (ts.isImportDeclaration(statement)) {
-      const from = /** @type {import("typescript-api").StringLiteral} */ (statement.moduleSpecifier).text
-      const bindings = statement.importClause?.namedBindings
-      // The bundler reads these modules from the release's bundle (see bundle()); anything else is bundled itself.
-      if (!/^(?:\.\.?\/|@\/)/.test(from) || /\.stories$|^(?:\.\.\/){3,}/.test(from) || !bindings || !ts.isNamedImports(bindings)) continue
-      for (const e of bindings.elements) if (!e.isTypeOnly) imported.set(e.name.text, (e.propertyName ?? e.name).text)
-    } else if (ts.isVariableStatement(statement)) {
-      for (const d of statement.declarationList.declarations) if (ts.isIdentifier(d.name)) declared.set(d.name.text, d)
-    } else if ((ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) && statement.name) declared.set(statement.name.text, statement)
-    else if (ts.isExportAssignment(statement)) queue.push(statement.expression)
+    if (!ts.isImportDeclaration(statement)) continue
+    const from = /** @type {import("typescript-api").StringLiteral} */ (statement.moduleSpecifier).text
+    const clause = statement.importClause
+    // The bundler reads these modules from the release's bundle (see bundle()); anything else is bundled itself.
+    if (!clause || clause.isTypeOnly || !/^(?:\.\.?\/|@\/|@tanksterai\/react$)/.test(from) || /\.stories$|^(?:\.\.\/){3,}/.test(from)) continue
+    if (clause.name) imported.set(clause.name.text, "default")
+    if (clause.namedBindings && ts.isNamespaceImport(clause.namedBindings)) namespaces.add(clause.namedBindings.name.text)
+    else if (clause.namedBindings) for (const e of clause.namedBindings.elements) if (!e.isTypeOnly) imported.set(e.name.text, (e.propertyName ?? e.name).text)
   }
   /** @type {Set<string>} */
   const needs = new Set()
   /** @type {Set<string>} */
   const seen = new Set()
   const use = (/** @type {string} */ id) => {
+    if (namespaces.has(id)) throw new Error(`story ${name}: it uses all of the namespace import ${id}, so which components it needs cannot be told: name the members (${id}.Button)`)
     const part = imported.get(id)
     if (part) needs.add(part)
     const declaration = declared.get(id)
@@ -815,23 +860,39 @@ export function storyNeeds(source, name) {
   }
   /** @type {(node: import("typescript-api").Node) => void} */
   const walk = (node) => {
+    if (ts.isExpressionWithTypeArguments(node)) return walk(node.expression)
     if (ts.isTypeNode(node)) return
-    if (ts.isPropertyAssignment(node) || ts.isMethodDeclaration(node)) {
+    if (ts.isObjectLiteralElementLike(node) && node.name) {
       const key = node.name.getText(file)
-      if (key === "play" || (key === "component" && ownRender)) return
-      ts.forEachChild(node, (child) => (child === node.name ? undefined : walk(child)))
+      if ((key === "play" && configs.has(node.parent)) || (key === "component" && ownRender && node.parent === metaObject)) return
+      if (ts.isShorthandPropertyAssignment(node)) return use(key)
+      ts.forEachChild(node, (child) => (child === node.name && !ts.isComputedPropertyName(child) ? undefined : walk(child)))
       return
+    }
+    const member = ts.isPropertyAccessExpression(node) ? node.name.text : ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression) ? node.argumentExpression.text : undefined
+    if (member !== undefined) {
+      const of = /** @type {import("typescript-api").PropertyAccessExpression} */ (node).expression
+      if (ts.isIdentifier(of) && namespaces.has(of.text)) return void needs.add(member)
     }
     if (ts.isJsxAttribute(node)) return node.initializer ? walk(node.initializer) : undefined
     if (ts.isPropertyAccessExpression(node)) return walk(node.expression)
     if (ts.isIdentifier(node)) return use(node.text)
     ts.forEachChild(node, walk)
   }
-  const story = declared.get(name)
-  let object = story && ts.isVariableDeclaration(story) ? story.initializer : undefined
-  while (object && (ts.isSatisfiesExpression(object) || ts.isAsExpression(object) || ts.isParenthesizedExpression(object))) object = object.expression
-  const ownRender = Boolean(object && ts.isObjectLiteralExpression(object) && object.properties.some((p) => p.name?.getText(file) === "render"))
-  use(name)
+  /** The object literal an expression is, or that the name it gives is declared as. @type {(node?: import("typescript-api").Node) => import("typescript-api").ObjectLiteralExpression | undefined} */
+  const literal = (node) => {
+    while (node && (ts.isSatisfiesExpression(node) || ts.isAsExpression(node) || ts.isParenthesizedExpression(node))) node = node.expression
+    if (node && ts.isIdentifier(node)) node = declared.get(node.text)
+    if (node && ts.isVariableDeclaration(node)) return literal(node.initializer)
+    return node && ts.isObjectLiteralExpression(node) ? node : undefined
+  }
+  const local = exported.get(name) ?? name
+  const metaObject = literal(meta)
+  // Only the meta and the stories have a play function; a `play` or `component` in a helper's data is just data.
+  /** @type {Set<import("typescript-api").Node | undefined>} */
+  const configs = new Set([meta, ...[...exported.values()].map((n) => declared.get(n))].map(literal))
+  const ownRender = Boolean(literal(declared.get(local))?.properties.some((p) => p.name?.getText(file) === "render"))
+  use(local)
   for (let node = queue.pop(); node; node = queue.pop()) walk(node)
   return [...needs].sort()
 }
@@ -841,14 +902,14 @@ export function storyNeeds(source, name) {
  * against the latest release, which may lack components, parts or stories main has since added: keep
  * only the parts api/public-api.json exports and the stories the release's stories files export that need
  * nothing the release lacks, of any family (see storyNeeds), and drop a family left with no parts. A family that had stories and is left with none is an error: its
- * preview would render nothing. So is a build that lacks a component every preview is framed with. (The "every export has a card" check still runs against all of FAMILIES.)
+ * preview would render nothing. A rule that names a part the build lacks goes too. So is a build that lacks a component every preview is framed with. (The "every export has a card" check still runs against all of FAMILIES.)
  * @param {{ components: Record<string, unknown> }} [api]
  * @param {(file: string) => string | undefined} [storySource] a stories file's source in the build
- * @returns {{ families: Family[], omitted: { families: string[], parts: string[], stories: string[] } }}
+ * @returns {{ families: Family[], omitted: Omitted }}
  */
 export function releasePlan(api = readJson("api/public-api.json"), storySource = checkoutStories) {
-  /** @type {{ families: string[], parts: string[], stories: string[] }} */
-  const omitted = { families: [], parts: [], stories: [] }
+  /** @type {Omitted} */
+  const omitted = { families: [], parts: [], stories: [], rules: [] }
   /** @type {Map<string, string | undefined>} */
   const sources = new Map()
   const sourceOf = (/** @type {string} */ file) => {
@@ -857,8 +918,11 @@ export function releasePlan(api = readJson("api/public-api.json"), storySource =
   }
   const exportsStory = (/** @type {{ file: string, name: string }} */ story) => {
     const source = sourceOf(story.file)
-    return source !== undefined && new RegExp(`export const ${story.name}\\b`).test(source)
+    return source !== undefined && storyExports(source).includes(story.name)
   }
+  const missing = new Set(FAMILIES.flatMap((f) => f.parts).filter((part) => !(part in api.components)))
+  // A rule names parts in code spans (`PageTitle`, `<Button type="submit">`), so plain words never match.
+  const names = (/** @type {string} */ rule) => [...rule.matchAll(/`([^`]+)`/g)].flatMap((m) => m[1].match(/\w+/g) ?? [])
   // The preview takes the components from the release's bundle, so what it lacks would render as undefined.
   const lacks = (/** @type {string} */ part) => !(part in api.components) && part !== "cn"
   /** @type {Family[]} */
@@ -875,7 +939,9 @@ export function releasePlan(api = readJson("api/public-api.json"), storySource =
     if (family.stories.length && !stories.length) {
       throw new Error(`${family.name}: this build has none of its stories (${family.stories.map((s) => `${s.file} ${s.name}`).join(", ")}), so its preview would be empty`)
     }
-    const shown = { ...family, parts, stories }
+    const rules = family.rules?.filter((rule) => !names(rule).some((n) => missing.has(n)))
+    for (const rule of family.rules ?? []) if (!rules?.includes(rule)) omitted.rules.push(`${family.name}: ${rule}`)
+    const shown = { ...family, parts, stories, ...(rules && { rules }) }
     // The preview's own frame is built from components too (the backdrop behind every one).
     const frame = /import \{([^}]*)\} from "@tanksterai\/react"/.exec(entryFor(shown))?.[1].split(",").map((n) => n.trim()) ?? []
     const absent = frame.filter(lacks)
@@ -897,13 +963,14 @@ export function releasedFamilies(api, storySource) {
 
 /**
  * What a sync leaves out, in words, or "" when it leaves out nothing.
- * @param {{ families: string[], parts: string[], stories: string[] }} omitted
+ * @param {Omitted} omitted
  */
 export function omissionNote(omitted) {
   const lines = [
     omitted.families.length ? `  families: ${omitted.families.join(", ")}` : "",
     omitted.parts.length ? `  parts: ${omitted.parts.join(", ")}` : "",
     omitted.stories.length ? `  stories: ${omitted.stories.join(", ")}` : "",
+    ...omitted.rules.map((rule) => `  rule: ${rule}`),
   ].filter(Boolean)
   return lines.length ? `left out, because this build lacks them:\n${lines.join("\n")}` : ""
 }
@@ -1163,7 +1230,8 @@ function guideSection(/** @type {string} */ guide, /** @type {string} */ heading
 }
 
 function readme(/** @type {{ version: string, ref: string, sha: string }} */ info) {
-  const guide = agentGuide()
+  // The guide this build ships, not the one this script's checkout of agents.mjs would write.
+  const guide = read("packages/css/AGENTS.md")
   const spring = readJson("packages/tokens/dist/tokens.json").shared["--easing-spring"]
   return `Ember Glass is the look of every Tankster AI product: warm charcoal and paper grounds, an ember primary, a mint signal, and frosted glass over soft ember and rose glows. It ships as three packages released together at one version (now ${info.version}): \`@tanksterai/tokens\`, \`@tanksterai/css\` and \`@tanksterai/react\`. This page shows release ${info.ref} (commit ${info.sha}) and is regenerated from the repository on every release, so change the repository, never the page.
 
@@ -1471,13 +1539,13 @@ lastChange, libraries and assetGroups. sync.json says what the last sync meant t
 stopped part-way, files it had already removed or not yet written differ from it. So list the page's live
 files too, with their contents, and publish any the page lacks or holds with other contents than the build
 (components/bundle.js above all), whatever sync.json says. Delete live files this release does not ship, those
-in neither manifest included (an interrupted sync of another release can leave them); project/design-system.json
-and the uploads under assets/ are the page's own and stay.
+in neither manifest included (an interrupted sync of another release can leave them); project/design-system.json,
+project/sync.json and the uploads under assets/ are the page's own and stay.
 Run one at a time for each --out: a run clears --out as it starts, so one that then fails leaves nothing
 there, not even what another run had finished. Everything under assets/ that is not text is an upload, not a
 file: upload a changed mark, record it in assetGroups.Logos, then delete the upload it replaces.
 index.d.ts goes as text/plain. publish.json's omitted lists the families, parts and stories main has
-that this build lacks (also printed): expected on a release older than main, and worth a look otherwise.`)
+that this build lacks, and the rules that name such a part (also printed): expected on a release older than main, and worth a look otherwise.`)
     process.exit(0)
   }
   const out = path.resolve(ROOT, values.out ?? "build/design-artifact")

@@ -1,5 +1,5 @@
-// Density on a touch screen, in Chromium: compact must never make a control smaller there, a product's own 44 px
-// (h-11) included, and comfortable still applies. With a mouse, compact does its work.
+// Density on a touch screen, in Chromium: compact must never take a control under its own size there, a product's own
+// 44 px (h-11) included; inside a comfortable region it returns them to those sizes; and comfortable still applies. With a mouse, compact does its work.
 import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { chromium, type Browser } from "playwright"

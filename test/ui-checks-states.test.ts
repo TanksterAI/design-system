@@ -7,7 +7,7 @@ import path from "node:path"
 import { afterAll, beforeAll, describe, expect, test } from "vitest"
 import { chromium, type Browser, type Page } from "playwright"
 
-const { checkInteractionStates, guardInteractions, HOVER_EXEMPT } = await import("../packages/css/dist/ui-checks.mjs")
+const { checkFocusIndicators, checkInteractionStates, guardInteractions, HOVER_EXEMPT } = await import("../packages/css/dist/ui-checks.mjs")
 
 const executablePath = process.env.CHROMIUM_PATH
 const available = executablePath ? existsSync(executablePath) : existsSync(chromium.executablePath())
@@ -229,8 +229,8 @@ describe.skipIf(!available)("checkInteractionStates in Chromium", { timeout: 30_
     }
     // Only a shape that is plainly one straight line has no fill to see; any other counts its fill.
     const filled = (shape: string) => `<button aria-label=Go><svg width=20 height=20 fill="currentColor">${shape}</svg></button>`
-    for (const shape of ['<path d="M0 0h2v2H0z M18 18h2v2h-2z"/>', '<path d="M2 2L18 18L2 18"/>', '<path d="M2 2 18 18 2 18"/>', '<path d="M2 18Q10 2 18 18"/>', '<path d="M2 2L18 18M2 9h9v9z"/>', '<polyline points="2,2 18,2 18,18"/>', '<circle cx=10 cy=10 r=8 />']) expect(await run(css(""), filled(shape)), shape).toEqual([])
-    for (const shape of ['<path d="M2 2L18 18"/>', '<path d="m2-2l1.5.5z"/>', '<line x1=2 y1=2 x2=18 y2=18 />', '<polyline points="2,2 18,18"/>', '<path d="M2 10H9H18"/>']) expect(await run(css(""), filled(shape)), shape).toEqual(NEITHER)
+    for (const shape of ['<path d="M0 0h2v2H0z M18 18h2v2h-2z"/>', '<path d="M2 2L18 18L2 18"/>', '<path d="M2 2 18 18 2 18"/>', '<path d="M2 18Q10 2 18 18"/>', '<path d="M2 2L18 18M2 9h9v9z"/>', '<path d="M2 2 18 18M2 9 9 9 9 18"/>', '<path d="M2e0 2 18 18 2 18"/>', '<path d="M2 2L18 18" style="d:path(\'M2 2H18V18z\')"/>', '<polyline points="2,2 18,2 18,18"/>', '<circle cx=10 cy=10 r=8 />']) expect(await run(css(""), filled(shape)), shape).toEqual([])
+    for (const shape of ['<path d="M2 2L18 18"/>', '<path d="m2-2l1.5.5z"/>', '<path d="M2 2 18 18"/>', '<path d="M2e0 2L18 18"/>', '<path d="m2 2 16 16"/>', '<path d="M2,2,18,18"/>', '<path d="M2 2 18 18Z"/>', '<path d="m.2e1+2l1.6E+1 16 z"/>', '<path d="M2 2H18V18z" style="d:path(\'M2 2 18 18\')"/>', '<line x1=2 y1=2 x2=18 y2=18 />', '<polyline points="2,2 18,18"/>', '<path d="M2 10H9H18"/>']) expect(await run(css(""), filled(shape)), shape).toEqual(NEITHER)
     // A background on a shape paints nothing.
     expect(await run("button{background:#ddd}button:hover path{background:#f00}button:active path{background:#00f}", icon("#000"))).toEqual(NEITHER)
     for (const mark of ['content:"+"', 'content:"";display:block;height:9px;background:currentColor']) expect(await run(css(`button::before{${mark}}`), "<button aria-label=Go></button>"), mark).toEqual([])
@@ -315,6 +315,40 @@ describe.skipIf(!available)("checkInteractionStates in Chromium", { timeout: 30_
     expect(guarded.during).toBe("")
     // Switched off afterwards: the page works again.
     expect(guarded.after).toBe("pmmc")
+  })
+
+  test("a second check on the same page is refused, and the first still cancels every press", async () => {
+    const p = await browser.newPage()
+    try {
+      await p.setContent(doc(GOOD, `<button onclick="document.title='clicked'">Go</button><button>On</button>`))
+      const first = checkInteractionStates(p as never)
+      await p.waitForSelector("[data-ui-checks-state]", { state: "attached" })
+      await expect(checkInteractionStates(p as never)).rejects.toThrow(/one check per page at a time/)
+      await expect(checkFocusIndicators(p as never)).rejects.toThrow(/one check per page at a time/)
+      expect(await first).toEqual([])
+      expect(await p.title()).toBe("")
+      // Once it has ended, the next one runs.
+      expect(await checkInteractionStates(p as never)).toEqual([])
+    } finally {
+      await p.close()
+    }
+  })
+
+  test("a dialog is closed by identity when a handler puts another in front of it", async () => {
+    const add = `onmouseenter="document.getElementById('x')||document.body.prepend(Object.assign(document.createElement('dialog'),{id:'x'}))"`
+    const out = await run(GOOD, `<button>Go</button><dialog id=d><button ${add}>In</button></dialog><dialog id=e><button id=plain style="background:#ddd">No</button></dialog>`, undefined, async (p) => {
+      expect(await p.evaluate(() => [...document.querySelectorAll("dialog")].map((d) => d.id + d.open))).toEqual(["xfalse", "dfalse", "efalse"])
+    })
+    expect(out).toEqual(["hover", "press"].map((w) => expect.stringMatching(new RegExp(`^in dialog #e: .*button#plain "No": no visible change on ${w}`))))
+  })
+
+  test("controls in a frame or shadow root inside another are reported as not checked, at any depth", async () => {
+    const shadow = (inner: string) => `<button>Go</button><div id=h></div><script>const r=h.attachShadow({mode:"open"});${inner}</script>`
+    const said = [expect.stringMatching(/the controls in the shadow root of div#h were not checked/)]
+    expect(await run(GOOD, shadow(`r.innerHTML="<iframe srcdoc='<button>In</button>'></iframe>";`), undefined)).toEqual(said)
+    expect(await run(GOOD, shadow(`r.innerHTML="<p></p>";r.firstChild.attachShadow({mode:"open"}).innerHTML="<button>In</button>";`))).toEqual(said)
+    expect(await run(GOOD, `<button>Go</button><iframe id=f srcdoc="<iframe srcdoc='<button>In</button>'></iframe>"></iframe>`)).toEqual([expect.stringMatching(/the controls in the frame iframe#f were not checked/)])
+    expect(await run(GOOD, shadow(`r.innerHTML="<p>Text</p>";`))).toEqual([])
   })
 
   test("maxControls ends the walk and says so; it must be a positive integer", async () => {

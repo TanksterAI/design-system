@@ -10,7 +10,7 @@ import { SettingGroup, SettingRow } from "@/components/tankster/setting-row"
 // `data-density` on a container remaps the spacing and control heights of Table, Field, Button, Input and
 // list rows inside it. One story per mode, the same screen in each: the default is today's sizes, compact
 // is for dense tables and toolbars, comfortable is the larger target. Variation is the attribute, never
-// a style; a touch screen (pointer: coarse) keeps the default sizes in compact.
+// a style; a touch screen (pointer: coarse) gets the default sizes in compact, inside a comfortable region too.
 const meta = {
   title: "Patterns/Density",
   parameters: { surface: "none" },
