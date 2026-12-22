@@ -220,10 +220,12 @@ function WorkToken({
       aria-pressed={selected ? "true" : "false"}
       className={cn(
         "flex w-full min-w-0 items-start gap-1.5 rounded-lg border border-input bg-popover px-2 py-1.5 text-start text-xs text-foreground",
-        "transition-[border-color,box-shadow] duration-150 outline-none",
+        "transition-[border-color,box-shadow] duration-feedback outline-none",
         "data-[state=held]:border-warning data-[state=working]:border-signal",
-        "hover:border-ring focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        "hover:border-ring hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         "aria-pressed:outline-solid aria-pressed:outline-2 aria-pressed:-outline-offset-4 aria-pressed:outline-ring",
+        // Chromium matches :active on a disabled button too, and an inactive control does not answer a press.
+        !props.disabled && "active:not-aria-[haspopup]:scale-[0.97]",
         className,
       )}
       {...props}

@@ -377,6 +377,8 @@ jobs:
         run: npm run test:stories
       - name: Recipes, five modes
         run: npm run test:recipes
+      - name: Focus and interaction-state checks against Chromium
+        run: npm run test:ui-checks
       - name: Screenshots, both themes
         run: npm run test:visual
       - name: Pack exactly what was tested

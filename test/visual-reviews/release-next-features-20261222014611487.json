@@ -1,0 +1,24 @@
+{
+  "base": "3964e601461a7afe64845d36eeb7bb98c0860840",
+  "reviewer": "Claude independent visual reviewer (did not author PR #85)",
+  "date": "2026-12-22",
+  "finding": "Looked at all 16 pictures: Table Wide's focus ring is now full strength in both themes and nothing else in it changed (intended, #71); the Data visualisation, Line chart, Bar chart and four Density stories are new, unclipped and readable in both themes, compact is tighter and comfortable looser than default, and Default and No attribute are byte-identical.",
+  "changes": {
+    "test/browser/__screenshots__/visual.browser.test.tsx/components-table-wide-dark-chromium-linux.png": "b246c18594e6edf3f7a66ece2fa29e871fa794cd..48ff94fb7fa3cd45bb0282a15c7acfb80875307c",
+    "test/browser/__screenshots__/visual.browser.test.tsx/components-table-wide-light-chromium-linux.png": "971985b947d4c54cc39c304653cef72c3d10e98a..9c727dc6018047dce4681ce2c485b4b9a4a781ad",
+    "test/browser/__screenshots__/visual.browser.test.tsx/foundations-colors-data-visualisation-dark-chromium-linux.png": "added..70bfa461951bcdc8ce901cc8bf52a7c3abc9eb8c",
+    "test/browser/__screenshots__/visual.browser.test.tsx/foundations-colors-data-visualisation-light-chromium-linux.png": "added..5238c9440778979d6079b55c55c7f3b42410ca7e",
+    "test/browser/__screenshots__/visual.browser.test.tsx/patterns-chart-bar-chart-dark-chromium-linux.png": "added..1b2e249c5695b0a023160d78ecad21d114c388dc",
+    "test/browser/__screenshots__/visual.browser.test.tsx/patterns-chart-bar-chart-light-chromium-linux.png": "added..e50607f5d13ec2533e3e379147d33bf2343241a0",
+    "test/browser/__screenshots__/visual.browser.test.tsx/patterns-chart-line-chart-dark-chromium-linux.png": "added..6ce4f5f2b0aee31fa993dd15de78df54ce622660",
+    "test/browser/__screenshots__/visual.browser.test.tsx/patterns-chart-line-chart-light-chromium-linux.png": "added..d5c1d33557f2acc8aab44949d195c342fdc47075",
+    "test/browser/__screenshots__/visual.browser.test.tsx/patterns-density-comfortable-dark-chromium-linux.png": "added..ee22f1f04e418a3fd7dea37dc1e0b87f5d65415f",
+    "test/browser/__screenshots__/visual.browser.test.tsx/patterns-density-comfortable-light-chromium-linux.png": "added..a387690b36156c0ed887bbaf515588adb9369934",
+    "test/browser/__screenshots__/visual.browser.test.tsx/patterns-density-compact-dark-chromium-linux.png": "added..a1fde180dc0d978a15fb86cee9bb34531aa337a7",
+    "test/browser/__screenshots__/visual.browser.test.tsx/patterns-density-compact-light-chromium-linux.png": "added..33884ca4fb4ea87aa899d57f92d69bb076902a28",
+    "test/browser/__screenshots__/visual.browser.test.tsx/patterns-density-default-dark-chromium-linux.png": "added..01231834db5cb5b2b85e96dd35f005aa3bcb2af6",
+    "test/browser/__screenshots__/visual.browser.test.tsx/patterns-density-default-light-chromium-linux.png": "added..1198733bc59c6807e796d8db118a28c8739d4927",
+    "test/browser/__screenshots__/visual.browser.test.tsx/patterns-density-no-attribute-dark-chromium-linux.png": "added..01231834db5cb5b2b85e96dd35f005aa3bcb2af6",
+    "test/browser/__screenshots__/visual.browser.test.tsx/patterns-density-no-attribute-light-chromium-linux.png": "added..1198733bc59c6807e796d8db118a28c8739d4927"
+  }
+}

@@ -32,6 +32,8 @@ test("every story is screenshotted", () => {
 test.each(stories.map((s) => [s.id, s] as const))("%s looks as approved", async (id, Story) => {
   const canvasElement = document.createElement("div")
   canvasElement.id = "storybook-root"
+  // A play function may leave out a round trip that ends where it began (see the chart stories).
+  canvasElement.dataset.screenshot = ""
   document.body.append(canvasElement)
   // Renders and runs the play function, so open states (the open dialog) are captured too.
   await Story.run({ canvasElement })
