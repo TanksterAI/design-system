@@ -23,6 +23,7 @@ The one design system for Tankster AI's interfaces, published as three private n
 | Releases happen only from `main`; the commit-back workflows never push to `main`; every action is pinned to a commit | `test/workflows.test.ts` |
 | Every component renders completely on the server with no `style` attribute, and every recipe is exactly its story's server output | `test/ssr.test.tsx` |
 | Every story looks as approved, in both themes | `npm run test:visual` (Vitest `toMatchScreenshot`, baselines from CI) |
+| A changed baseline is merged only with a review record naming exactly that change | the `baseline-review` job (`scripts/baseline-gate.mjs`), `test/baseline-gate.test.ts` |
 | Nothing public is removed or renamed without a major version | `api/public-api.json`, `scripts/breaking.mjs` |
 | The compiled CSS, the fonts and the infinite animations stay within budget, and one reduced-motion rule stops all motion | `test/budgets.test.ts`, `budgets.json` |
 | No raw colours outside the tokens, no inline styles anywhere | `test/source-rules.test.ts` |
@@ -42,7 +43,25 @@ npm run test:recipes
 npm run storybook       # http://localhost:6006
 ```
 
-Visual baselines are never written on a laptop: add the label `update-baselines` to your pull request (or run the **update-baselines** workflow on the branch), and CI commits fresh ones in its Playwright container. Change a token in `packages/tokens/tokens/`, then `npm run build` and commit `packages/tokens/dist/` and `api/public-api.json` with it.
+Visual baselines are never written on a laptop: add the label `update-baselines` to your pull request (or run the **update-baselines** workflow on the branch), and CI commits fresh ones in its Playwright container. People and agents may both do this. (The guard this replaced refused only senders of type `Bot`, so it never proved a person was there: an agent using a person's token passed it.) The run rewrites only screenshots that are missing or differ beyond the comparison's tolerance, and removes those of deleted stories; to force one that differs within it, delete the file, commit and run again. A pull request with merge conflicts starts nothing when labelled: resolve them first, or run the workflow by hand. Change a token in `packages/tokens/tokens/`, then `npm run build` and commit `packages/tokens/dist/` and `api/public-api.json` with it.
+
+### Reviewing changed baselines
+
+CI's `baseline-review` job, part of the required `ci-gate`, fails while any file under `test/browser/__screenshots__` is added, changed or deleted without a review record for exactly that change. **The reviewer must be an agent (or person) that did not make the change, and must look at the pictures.** On the branch, after the new baselines are committed:
+
+```sh
+git fetch origin && git pull
+git merge origin/main                   # CI compares the merged result, so compare that too
+rm -rf build/visual-review              # pictures of an earlier review; the script refuses to mix them
+node scripts/baseline-images.mjs        # old, new and diff pictures in build/visual-review/ (--out, --base)
+# open every picture and compare it with what the pull request says it changes
+node scripts/baseline-record.mjs --reviewer "<label>" --finding "<one line: what changed, and why it is right>"
+git add -A test/visual-reviews && git commit -m "test: review visual baselines" && git push
+```
+
+The record (`test/visual-reviews/*.json`, one file per review, so pull requests do not conflict) holds what was compared (from the comparison the pictures came from: if the branch changes afterwards, look again), the reviewer, the date, the finding and each path with the git blob it replaces and the new one. Only a record the pull request adds counts (not a copy of an earlier one), and a later change to either picture makes it stale: after merging `main` that changed the same picture, look again. A pull request is compared with where it left `main`, whatever its base branch. If the pictures are wrong, write no record: fix the change and refresh them again.
+
+What the gate cannot do: every agent here may commit as the same account, so nothing proves that the reviewer is separate or that they looked. Those are rules of the process. Nor does it stop a pull request that edits the gate, `ci.yml` or the comparison settings (`vite.config.ts`, the visual test): review such a change as a change to the gate.
 
 ## Releasing
 
