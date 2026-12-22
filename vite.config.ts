@@ -92,6 +92,8 @@ function visualProject(scheme: "dark" | "light") {
 // on the BUILT packages: under Vitest, builtReact() points the stories' component imports at
 // packages/react/dist, and the stylesheet is always packages/css/dist/tankster.css. Run `npm run
 // build` first. Storybook itself reads the component sources, so its docs keep their prop tables.
+const UI_CHECKS_TESTS = ["test/ui-checks-focus.test.ts", "test/ui-checks-states.test.ts", "test/ui-checks-recipes.test.ts", "test/forced-colours.test.ts", "test/density.test.ts", "test/backdrop.test.ts"]
+
 export default defineConfig({
   plugins: [process.env.VITEST ? builtReact() : null, react()],
   resolve: {
@@ -105,9 +107,16 @@ export default defineConfig({
         test: {
           name: "unit",
           include: ["test/**/*.test.{ts,tsx}"],
-          exclude: ["test/browser/**"],
+          exclude: ["test/browser/**", ...UI_CHECKS_TESTS],
           environment: "node",
         },
+      },
+      {
+        // Node tests that drive Chromium through Playwright directly. They run only where Chromium is
+        // installed (the Playwright job), so the unit job excludes them.
+        extends: true,
+        resolve: { alias: UNTRUSTED },
+        test: { name: "ui-checks", include: UI_CHECKS_TESTS, environment: "node" },
       },
       ...MODES.map(([name, mode]) => storyProject(name, mode)),
       ...MODES.map(([name, mode]) => recipeProject(name, mode)),

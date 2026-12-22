@@ -168,7 +168,7 @@ describe("ui-checks (@tanksterai/css/ui-checks)", async () => {
   test("is exported with its types, and ships with the package", () => {
     expect(pkg.exports["./ui-checks"]).toEqual({ types: "./dist/ui-checks.d.mts", default: "./dist/ui-checks.mjs" })
     expect(existsSync(new URL("../packages/css/dist/ui-checks.d.mts", import.meta.url))).toBe(true)
-    expect(Object.keys(checks).sort()).toEqual(["AXE_TAGS", "UI_CHECK_WIDTHS", "checkAccessibility", "checkLayout", "defineUiChecks", "finishAnimations", "layoutProblems"])
+    expect(Object.keys(checks).sort()).toEqual(["AXE_TAGS", "HOVER_EXEMPT", "UI_CHECK_WIDTHS", "checkAccessibility", "checkFocusIndicators", "checkInteractionStates", "checkLayout", "defineUiChecks", "finishAnimations", "guardInteractions", "layoutProblems"])
   })
 
   test("imports nothing at load time, so it runs where Playwright sends it", () => {
@@ -209,7 +209,7 @@ describe("ui-checks (@tanksterai/css/ui-checks)", async () => {
     await expect(checks.checkAccessibility({} as never)).rejects.toThrow(/needs @axe-core\/playwright/)
   })
 
-  test("defineUiChecks writes a layout and an axe test per route per width", () => {
+  test("defineUiChecks writes a layout and an axe test per route per width, and focus and state tests only when asked", () => {
     const names: string[] = []
     const uses: unknown[] = []
     const t = Object.assign((name: string) => names.push(name), { describe: (name: string, body: () => void) => (names.push(name), body()), use: (o: unknown) => uses.push(o) })
@@ -217,7 +217,23 @@ describe("ui-checks (@tanksterai/css/ui-checks)", async () => {
     expect(names).toEqual(["at 320 px", "/ keeps its layout", "/ has no WCAG 2.2 AA violations", "/rules keeps its layout", "/rules has no WCAG 2.2 AA violations", "at 1280 px", "/ keeps its layout", "/ has no WCAG 2.2 AA violations", "/rules keeps its layout", "/rules has no WCAG 2.2 AA violations"])
     expect(uses).toEqual([{ viewport: { width: 320, height: 900 } }, { viewport: { width: 1280, height: 900 } }])
     names.length = 0
+    for (const focus of [true, { maxStops: 5 }]) {
+      checks.defineUiChecks(t as never, (() => ({})) as never, { routes: ["/"], widths: [320], focus })
+      expect(names, JSON.stringify(focus)).toEqual(["at 320 px", "/ keeps its layout", "/ shows a focus indicator at every Tab stop", "/ has no WCAG 2.2 AA violations"])
+      names.length = 0
+    }
+    for (const states of [true, { maxControls: 5 }]) {
+      checks.defineUiChecks(t as never, (() => ({})) as never, { routes: ["/"], widths: [320], states })
+      expect(names, JSON.stringify(states)).toEqual(["at 320 px", "/ keeps its layout", "/ changes on hover and press and handles disabled controls", "/ has no WCAG 2.2 AA violations"])
+      names.length = 0
+    }
+    checks.defineUiChecks(t as never, (() => ({})) as never, { routes: ["/"], widths: [320], axe: false, states: false })
+    expect(names).toEqual(["at 320 px", "/ keeps its layout"])
+    names.length = 0
     checks.defineUiChecks(t as never, (() => ({})) as never, { routes: ["/"], widths: [320], axe: false })
+    expect(names).toEqual(["at 320 px", "/ keeps its layout"])
+    names.length = 0
+    checks.defineUiChecks(t as never, (() => ({})) as never, { routes: ["/"], widths: [320], axe: false, focus: false })
     expect(names).toEqual(["at 320 px", "/ keeps its layout"])
     expect(() => checks.defineUiChecks(t as never, (() => ({})) as never, { routes: [] })).toThrow(/at least one route/)
   })
@@ -277,6 +293,10 @@ describe("packaging", () => {
     expect(Object.keys(pkg.dependencies).sort()).toEqual(
       ["@base-ui/react", "@tanksterai/css", "class-variance-authority", "clsx", "lucide-react", "tailwind-merge"].sort(),
     )
-    for (const [dep, range] of Object.entries(pkg.dependencies)) expect(range, `${dep} is pinned exactly`).toMatch(/^\d+\.\d+\.\d+$/)
+    const EXACT = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/
+    for (const [dep, range] of Object.entries(pkg.dependencies)) expect(range, `${dep} is pinned exactly`).toMatch(EXACT)
+    // A pre-release (changeset pre mode) pins its own @tanksterai/css as X.Y.Z-next.N; a range is still refused.
+    expect("1.2.3-next.0").toMatch(EXACT)
+    for (const range of ["^1.2.3", "~1.2.3", "1.2.x", "1.2.3 - 2.0.0", "1.2.3 || 2.0.0"]) expect(range).not.toMatch(EXACT)
   })
 })

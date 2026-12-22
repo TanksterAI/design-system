@@ -24,6 +24,10 @@
  * major release, not before. inline() makes Tailwind emit them even though no source names them.
  */
 @source inline("duration-150 duration-(--duration-base)");
+/* The faint input halo 1.10.0 shipped. Deprecated: inputs now use the full ring; remove only in a major. */
+@source inline("focus-visible:ring-[color-mix(in_oklab,var(--ring),transparent_60%)]");
+/* Words in prose ("blur", "backdrop-filter") that Tailwind reads as class names. */
+@source not inline("{blur,transform,backdrop-filter}");
 
 /*
  * Chrome extension pages (browser-relay's popup and settings page). Chrome injects its own stylesheet
