@@ -548,7 +548,11 @@ async function walkStops(page, keyboard, maxStops, modal) {
   const out = []
   // Start before the first stop even when the page autofocused something: blur it and move the
   // sequential-focus starting point to the top of the document.
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
+    // The browser applies `autofocus` in the next rendering update, just before that update's animation frame
+    // callbacks, so a page that has only just loaded may not have focused it yet. Blurred too early, focus lands
+    // there after the reset, and the first Tab leaves it: a false F55. A hidden page renders no frames.
+    if (document.visibilityState === "visible") await new Promise((done) => requestAnimationFrame(done))
     const w = /** @type {any} */ (window)
     w.__uiChecksStops = []
     w.__uiChecksPrevious = null
