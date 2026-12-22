@@ -280,9 +280,20 @@ test("density rules: no inline styles, compact only for a fine pointer, an unkno
   const css = compiledCss
   // Compact shares the default sizes, and its smaller ones sit behind (pointer: coarse) negated: a coarse pointer keeps the default.
   expect(css).toMatch(/@media not all and \(pointer:\s*coarse\)\{\[data-density=compact\]\{--density-control-h:2rem/)
-  // Each rule applies only under a known value, so data-density="x" leaves var() undefined and unused.
-  expect(css).not.toMatch(/\[data-density\] \[data-slot/)
-  expect(css).toMatch(/\[data-density=default\],\[data-density=compact\]\{--density-control-h:2\.5rem/)
+  // An unknown value sets no property, and every rule falls back to the control's own classes.
+  const uses = css.match(/var\(--density-[^)]*\)/g) ?? []
+  expect(uses.length).toBeGreaterThan(5)
+  for (const use of uses) expect(use).toMatch(/,\s*revert-layer\)$/)
+  expect(css).toMatch(/\[data-density=default\],\[data-density=compact\]\{--density-control-h:initial/)
+  // "default" hands every control back to its own classes, a product's override included, inside compact too.
+  const sizes = (density: string) => {
+    document.body.innerHTML = `<div data-density="compact"><div ${density}><button data-slot="button" data-size="default" class="h-11 px-5">Go</button><input data-slot="input" class="h-11 py-1.5" aria-label="x"></div></div>`
+    return [...document.body.querySelectorAll("button, input")].map((el) => [getComputedStyle(el).height, getComputedStyle(el).paddingTop, getComputedStyle(el).paddingLeft].join())
+  }
+  const nested = sizes('data-density="default"')
+  document.body.innerHTML = '<button data-slot="button" data-size="default" class="h-11 px-5">Go</button><input data-slot="input" class="h-11 py-1.5" aria-label="x">'
+  expect(nested).toEqual([...document.body.querySelectorAll("button, input")].map((el) => [getComputedStyle(el).height, getComputedStyle(el).paddingTop, getComputedStyle(el).paddingLeft].join()))
+  expect(nested[0]).toMatch(/^44px/)
   document.body.innerHTML = `<div data-density="bogus"><button data-slot="button" data-size="default" class="h-10 px-4">Go</button></div>`
   expect(document.body.querySelector("button")!.getBoundingClientRect().height).toBe(40)
   expect(document.body.querySelector("[style]")).toBeNull()

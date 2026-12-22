@@ -196,6 +196,16 @@ describe.skipIf(!available)("checkFocusIndicators in Chromium", () => {
     expect(out).toEqual([expect.stringMatching(/focus leaves button#b as soon as it arrives.*F55/)])
   })
 
+  test("a control that passes focus straight to another is reported, and the other is still checked", async () => {
+    const css = `${RING}#c:focus-visible{outline:none}`
+    const pass = (to: string) => `<button id=a>1</button><button id=b onfocus="document.getElementById('${to}').focus()">2</button><button id=c>3</button>`
+    expect(await run(css, pass("c"))).toEqual([expect.stringMatching(/focus leaves button#b as soon as it arrives.*F55/), expect.stringMatching(/no visible focus indicator on button#c/)])
+    expect((await run(css, pass("a")))[0]).toMatch(/focus leaves button#b/)
+    expect(await run(RING, `<button id=a>1</button><button id=b onfocus="setTimeout(()=>document.getElementById('c').focus(),20)">2</button><button id=c>3</button>`)).toEqual([expect.stringMatching(/focus leaves button#b/)])
+    // A focus guard passes focus on by design, and is hidden from everyone.
+    expect(await run(RING, `<button id=a>1</button><span tabindex=0 aria-hidden=true onfocus="document.getElementById('c').focus()"></span><button id=c>3</button>`)).toEqual([])
+  })
+
   test("what a closed disclosure or dialog holds is walked, and both are closed again", async () => {
     const body = "<button id=a>1</button><details name=g><summary>More</summary><button id=in>2</button></details><details name=g open><summary>Two</summary>x</details><dialog id=d><button id=ok autofocus>OK</button><button id=no>No</button></dialog>"
     const p = await browser.newPage()

@@ -523,10 +523,12 @@ async function walkStops(page, keyboard, maxStops, modal) {
     w.__uiChecksStops = []
     w.__uiChecksPrevious = null
     w.__uiChecksLanded = null
-    // The control focus last landed on, even if a handler of its own sent focus away again.
+    w.__uiChecksGave = []
+    // The control this Tab first landed on, even if a handler of its own sent focus away again. A focus guard
+    // (aria-hidden, there to pass focus on) is not a control.
     w.__uiChecksLanding = (/** @type {FocusEvent} */ e) => {
       const target = e.composedPath()[0]
-      if (target instanceof Element) w.__uiChecksLanded = target
+      if (target instanceof Element && !target.closest('[aria-hidden="true"]')) w.__uiChecksLanded ??= target
     }
     window.addEventListener("focus", w.__uiChecksLanding, true)
     const active = /** @type {HTMLElement | null} */ (document.activeElement)
@@ -573,15 +575,18 @@ async function walkStops(page, keyboard, maxStops, modal) {
         w.__uiChecksPrevious = null
         return { state: "threw", name: nameOf(landed) }
       }
-      if (el === w.__uiChecksPrevious) return { state: "same" }
+      // It landed on one control and is on another: the first gave it away. Said once, however often Tab returns.
+      const from = landed && landed !== el && landed.isConnected && !w.__uiChecksGave.includes(landed) ? nameOf(landed) : null
+      if (from !== null) w.__uiChecksGave.push(landed)
+      if (el === w.__uiChecksPrevious) return { state: "same", from }
       w.__uiChecksPrevious = el
       const name = nameOf(el)
       const index = w.__uiChecksStops.indexOf(el)
-      if (index === 0) return { state: "wrapped" }
-      if (index > 0) return { state: "back", name }
-      if (w.__uiChecksStops.length >= limit) return { state: "truncated" }
+      if (index === 0) return { state: "wrapped", from }
+      if (index > 0) return { state: "back", name, from }
+      if (w.__uiChecksStops.length >= limit) return { state: "truncated", from }
       w.__uiChecksStops.push(el)
-      if (foreign) return { state: "foreign", name }
+      if (foreign) return { state: "foreign", name, from }
 
       const doc = el.ownerDocument
       const view = doc.defaultView
@@ -739,11 +744,13 @@ async function walkStops(page, keyboard, maxStops, modal) {
       })
       // A handler may send focus away a moment later rather than at once.
       await new Promise((done) => setTimeout(done, 50))
-      const lost = el.isConnected && doc.activeElement === doc.body
+      const lost = el.isConnected && el.getRootNode().activeElement !== el
       w.__uiChecksLanded = null
-      return { state: "stop", strength, unparsed, lowContrast, weakBorder, name, lost }
+      return { state: "stop", strength, unparsed, lowContrast, weakBorder, name, lost, from }
     }, maxStops)
 
+    const F55 = "as soon as it arrives, so nobody can use it from the keyboard (WCAG failure F55)"
+    if (verdict.from) out.push(`focus leaves ${verdict.from} ${F55}`)
     if (verdict.state === "same") {
       if (++repeats < MAX_PRESSES_PER_STOP) continue
       out.push("Tab stayed on one element (a focus trap): later stops were not checked")
@@ -767,7 +774,7 @@ async function walkStops(page, keyboard, maxStops, modal) {
       break
     }
     stops++
-    if (verdict.state === "threw" || verdict.lost) out.push(`focus leaves ${verdict.name} as soon as it arrives, so nobody can use it from the keyboard (WCAG failure F55)`)
+    if (verdict.state === "threw" || verdict.lost) out.push(`focus leaves ${verdict.name} ${F55}`)
     if (verdict.state === "foreign") out.push(`focus moved into a cross-origin frame (${verdict.name}): the controls inside it were not checked`)
     if (verdict.state !== "stop" || verdict.strength >= 0.85) continue
     if (verdict.unparsed) out.push(`focus indicator on ${verdict.name} has a colour the check cannot parse (unparsed)`)
@@ -779,7 +786,7 @@ async function walkStops(page, keyboard, maxStops, modal) {
   await page.evaluate(() => {
     const w = /** @type {any} */ (window)
     window.removeEventListener("focus", w.__uiChecksLanding, true)
-    for (const key of ["__uiChecksStops", "__uiChecksPrevious", "__uiChecksLanded", "__uiChecksLanding"]) delete w[key]
+    for (const key of ["__uiChecksStops", "__uiChecksPrevious", "__uiChecksLanded", "__uiChecksLanding", "__uiChecksGave"]) delete w[key]
   })
   if (truncated) out.push(`focus check stopped after ${maxStops} Tab stops with more left unchecked: raise maxStops`)
   else if (!ended) out.push("focus check did not reach the end of the page: later stops were not checked")
@@ -939,7 +946,10 @@ async function pressControls(page, { exempt, limit, dialog }) {
       const look = (/** @type {Element} */ node) => {
         const s = getComputedStyle(node)
         const box = node.getBoundingClientRect()
-        if (!node.isConnected || box.width === 0 || box.height === 0 || (box.width <= 1 && box.height <= 1) || s.visibility !== "visible") return null
+        // An icon's shape. Its box leaves the stroke out, so a straight line (a menu, a minus) has no width or height.
+        const shape = node instanceof SVGGeometryElement || node instanceof SVGTextContentElement || node instanceof SVGUseElement
+        const line = shape && s.stroke !== "none" && parseFloat(s.strokeWidth) > 0 && box.width + box.height > 1
+        if (!node.isConnected || (!line && (box.width === 0 || box.height === 0)) || (box.width <= 1 && box.height <= 1) || s.visibility !== "visible") return null
         let opacity = 1
         for (let n = /** @type {Element | null} */ (node); n; n = n.parentElement) opacity *= parseFloat(getComputedStyle(n).opacity)
         if (opacity === 0) return null
@@ -958,8 +968,7 @@ async function pressControls(page, { exempt, limit, dialog }) {
           const drawn = p.content !== "none" && p.content !== "normal"
           return { text: drawn && !/^(?:""|'')$/.test(p.content) ? p.color : null, fill: drawn ? p.backgroundColor : null, content: p.content }
         })
-        // An icon's shapes: a `currentColor` one changes its computed fill or stroke with `color`, a fixed one does not.
-        const shape = node instanceof SVGGeometryElement || node instanceof SVGTextContentElement || node instanceof SVGUseElement
+        // A `currentColor` shape changes its computed fill or stroke with `color`, a fixed one does not.
         const paint = (/** @type {string} */ value) => (shape && /^(?:#|[a-z]+\()/.test(value) && !value.startsWith("url(") ? value : null)
         return {
           colours: [words ? s.color : null, ...pseudos.flatMap((p) => [p.text, p.fill]), paint(s.fill), parseFloat(s.strokeWidth) > 0 ? paint(s.stroke) : null, s.backgroundColor, ...sides.map((side) => side.colour), outlined ? s.outlineColor : null, decorated ? s.textDecorationColor : null],
@@ -1131,11 +1140,12 @@ async function pressControls(page, { exempt, limit, dialog }) {
       const over = await page.evaluate((/** @type {{ i: number, x: number, y: number }} */ { i, x, y }) => {
         const el = document.querySelector(`[data-ui-checks-state="${i}"]`)
         const hit = document.elementFromPoint(x, y)
-        return !el || hit === el || el.contains(hit) || hit?.contains(el) ? null : (hit?.tagName.toLowerCase() ?? "nothing")
+        if (!el) return ""
+        return hit === el || el.contains(hit) || hit?.contains(el) ? null : (hit?.tagName.toLowerCase() ?? "nothing")
       }, { i, x: info.x, y: info.y })
       if (over !== null) {
         await page.mouse.move(info.rest.x, info.rest.y)
-        out.push(`${info.name}: hovering it puts ${over} under the pointer, so it was not pressed`)
+        out.push(over ? `${info.name}: hovering it puts ${over} under the pointer, so it was not pressed` : `${info.name}: the control was removed or replaced while it was hovered, so it was not pressed`)
         continue
       }
       await page.mouse.down()

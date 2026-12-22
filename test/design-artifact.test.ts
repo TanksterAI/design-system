@@ -275,6 +275,18 @@ describe("writeAll", () => {
     }
   }, 300_000)
 
+  test("a run that cannot set up its workspace leaves nothing behind", async () => {
+    const parent = mkdtempSync(path.join(os.tmpdir(), "design-artifact-"))
+    try {
+      const cache = path.join(parent, "cache")
+      writeFileSync(cache, "a file where the directory should be")
+      await expect(writeAll({ out: path.join(parent, "out"), ref: "test", cache })).rejects.toThrow(/EEXIST/)
+      expect(readdirSync(parent)).toEqual(["cache"])
+    } finally {
+      rmSync(parent, { recursive: true, force: true })
+    }
+  })
+
   test("a run that fails cannot take files out of one that is still writing", async () => {
     const parent = mkdtempSync(path.join(os.tmpdir(), "design-artifact-"))
     const out = path.join(parent, "out")

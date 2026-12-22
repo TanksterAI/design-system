@@ -1339,28 +1339,34 @@ function gitSource(/** @type {string | undefined} */ ref) {
 /**
  * Writes every file under <out>/project/, plus <out>/publish.json: the paths to publish, the index
  * keys the page needs (title, namespace, libraries, asset groups) and a digest of each file.
- * @param {{ out: string, ref?: string, storySource?: (file: string) => string | undefined }} options
+ * @param {{ out: string, ref?: string, storySource?: (file: string) => string | undefined, cache?: string }} options
  *   `storySource`: a stories file's source in the build (default: the checkout's; tests pass their own).
+ *   `cache`: where entry files go: inside the repository, so Vite resolves "react" from its node_modules.
  */
-export async function writeAll({ out, ref, storySource }) {
+export async function writeAll({ out, ref, storySource, cache = path.join(ROOT, "node_modules/.cache") }) {
   // Cleared before any check that can throw, so a failed run never leaves the previous build's files
   // for a sync to publish.
   rmSync(out, { recursive: true, force: true })
   // Written beside it and moved into place whole, so another run that clears --out meanwhile cannot take
   // files out of this one and leave a manifest that lists them.
   mkdirSync(path.dirname(out), { recursive: true })
-  const work = mkdtempSync(`${out}.run-`)
-  // Entry files go inside the repository, so Vite resolves "react" from its node_modules wherever --out is.
-  const cache = path.join(ROOT, "node_modules/.cache")
-  mkdirSync(cache, { recursive: true })
-  const tmp = mkdtempSync(path.join(cache, "design-artifact-"))
+  /** @type {string[]} */
+  const made = []
+  const temporary = (/** @type {string} */ prefix) => {
+    const dir = mkdtempSync(prefix)
+    made.push(dir)
+    return dir
+  }
   try {
+    const work = temporary(`${out}.run-`)
+    mkdirSync(cache, { recursive: true })
+    const tmp = temporary(path.join(cache, "design-artifact-"))
     const publish = await writeFiles({ out: work, tmp, ref, storySource })
     rmSync(out, { recursive: true, force: true })
     renameSync(work, out)
     return publish
   } finally {
-    for (const dir of [work, tmp]) rmSync(dir, { recursive: true, force: true })
+    for (const dir of made) rmSync(dir, { recursive: true, force: true })
   }
 }
 
@@ -1461,7 +1467,9 @@ To sync the page: check out a release tag, npm ci, npm run build, npm run design
 compare <out>/publish.json with the page's project/sync.json (the manifest of its last sync) and
 publish to the page only what differs: changed and new files, null for removed ones, project/sync.json
 itself, and the index (project/design-system.json) last, read again just before and changed only in
-lastChange, libraries and assetGroups. Everything under assets/ that is not text is an upload, not a
+lastChange, libraries and assetGroups. sync.json says what the last sync meant to leave there: if that sync
+stopped part-way, files it had already removed or not yet written differ from it. So list the page's live
+files too, and publish any the build has and the page lacks, whatever sync.json says. Everything under assets/ that is not text is an upload, not a
 file: upload a changed mark, record it in assetGroups.Logos, then delete the upload it replaces.
 index.d.ts goes as text/plain. publish.json's omitted lists the families, parts and stories main has
 that this build lacks (also printed): expected on a release older than main, and worth a look otherwise.`)

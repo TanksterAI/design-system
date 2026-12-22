@@ -220,6 +220,12 @@ describe.skipIf(!available)("checkInteractionStates in Chromium", { timeout: 30_
     expect(await run(css(""), icon("#000"))).toEqual(NEITHER)
     expect(await run(css(""), icon("currentColor"))).toEqual([])
     expect(await run(css(""), icon("none").replace("<path", "<path stroke=currentColor"))).toEqual([])
+    // Straight strokes, as in a menu or a minus icon: their boxes have no height, or no width.
+    for (const d of ["M2 10H18", "M10 2V18"]) {
+      const straight = (stroke: string) => `<button aria-label=Go><svg width=20 height=20><path fill="none" stroke="${stroke}" stroke-width="2" d="${d}"/></svg></button>`
+      expect(await run(css(""), straight("currentColor")), d).toEqual([])
+      expect(await run(css(""), straight("#000")), d).toEqual(NEITHER)
+    }
     for (const mark of ['content:"+"', 'content:"";display:block;height:9px;background:currentColor']) expect(await run(css(`button::before{${mark}}`), "<button aria-label=Go></button>"), mark).toEqual([])
     expect(await run(css(""), "<button><span style='position:absolute;width:1px;height:1px;overflow:hidden'>Go</span></button>")).toEqual(NEITHER)
   })
@@ -234,6 +240,13 @@ describe.skipIf(!available)("checkInteractionStates in Chromium", { timeout: 30_
       expect(await p.title()).toBe("")
     })
     expect(out).toEqual([expect.stringMatching(/button "Go": hovering it puts iframe under the pointer, so it was not pressed/)])
+  })
+
+  test("a control that hovering removes is never pressed, so what is behind it is not either", async () => {
+    const out = await run(`${GOOD}button{position:fixed;left:20px;top:20px;margin:0;z-index:1}iframe{position:fixed;inset:0;width:100%;height:200px;border:0}`, `<button onmouseenter="this.remove()">Go</button><iframe srcdoc="<body onmousedown=&quot;parent.document.title='pressed'&quot;><p>Text</p>"></iframe>`, undefined, async (p) => {
+      expect(await p.title()).toBe("")
+    })
+    expect(out).toEqual([expect.stringMatching(/button "Go": the control was removed or replaced while it was hovered, so it was not pressed/)])
   })
 
   test("a control that is replaced while it is hovered is reported, not skipped", async () => {
