@@ -257,6 +257,17 @@ test.each(SCREENS.map((r) => [r.id, r] as const))("%s reflows to 320 px", async 
   }
 })
 
+test.each(["line-chart", "bar-chart"])("patterns-chart--%s: the values are one press away, as a table", async (name) => {
+  document.body.innerHTML = html(`patterns-chart--${name}.html`)
+  const table = document.body.querySelector("table")!
+  const summary = document.body.querySelector("summary")!
+  expect(table.checkVisibility()).toBe(false)
+  summary.click()
+  await expect.poll(() => table.checkVisibility()).toBe(true)
+  summary.click()
+  await expect.poll(() => table.checkVisibility()).toBe(false)
+})
+
 // Density modes (data-density): the same screen in each mode must keep the layout invariants at the
 // three widths products are checked at, and never put a control under the 24 px target floor.
 const DENSITY_RECIPES = stories.filter((r) => r.id.startsWith("patterns-density--") && !r.id.endsWith("no-attribute"))
@@ -280,20 +291,26 @@ test("density rules: no inline styles, compact only for a fine pointer, an unkno
   const css = compiledCss
   // Compact shares the default sizes, and its smaller ones sit behind (pointer: coarse) negated: a coarse pointer keeps the default.
   expect(css).toMatch(/@media not all and \(pointer:\s*coarse\)\{\[data-density=compact\]\{--density-control-h:2rem/)
-  // An unknown value sets no property, and every rule falls back to the control's own classes.
-  const uses = css.match(/var\(--density-[^)]*\)/g) ?? []
-  expect(uses.length).toBeGreaterThan(5)
-  for (const use of uses) expect(use).toMatch(/,\s*revert-layer\)$/)
-  expect(css).toMatch(/\[data-density=default\],\[data-density=compact\]\{--density-control-h:initial/)
-  // "default" hands every control back to its own classes, a product's override included, inside compact too.
-  const sizes = (density: string) => {
-    document.body.innerHTML = `<div data-density="compact"><div ${density}><button data-slot="button" data-size="default" class="h-11 px-5">Go</button><input data-slot="input" class="h-11 py-1.5" aria-label="x"></div></div>`
-    return [...document.body.querySelectorAll("button, input")].map((el) => [getComputedStyle(el).height, getComputedStyle(el).paddingTop, getComputedStyle(el).paddingLeft].join())
+  expect(css).toMatch(/\[data-density=compact\]\{--density-control-h:2\.5rem/)
+  // Outside a compact or comfortable region nothing is overridden: not a product's class, nor its own unlayered rule.
+  const controls = `<button data-slot="button" data-size="default" class="h-11 px-5">Go</button><button data-slot="button" data-size="icon" class="size-10 own">x</button><input data-slot="input" class="own py-1.5" aria-label="x"><div data-slot="field" class="flex gap-2 own"></div><div data-slot="setting-row" class="min-h-11 own"></div><table><tr><th data-slot="table-head" class="h-10 own"></th><td data-slot="table-cell" class="py-2.5 own"></td></tr></table>`
+  const sizes = (wrap: (html: string) => string) => {
+    document.body.innerHTML = `<style>.own { height: 51px; min-height: 13px; padding-block: 3px; gap: 5px }</style>${wrap(controls)}`
+    return [...document.body.querySelectorAll("[data-slot]")].map((el) => {
+      const s = getComputedStyle(el)
+      return [s.height, s.minHeight, s.paddingTop, s.paddingLeft, s.gap].join()
+    })
   }
-  const nested = sizes('data-density="default"')
-  document.body.innerHTML = '<button data-slot="button" data-size="default" class="h-11 px-5">Go</button><input data-slot="input" class="h-11 py-1.5" aria-label="x">'
-  expect(nested).toEqual([...document.body.querySelectorAll("button, input")].map((el) => [getComputedStyle(el).height, getComputedStyle(el).paddingTop, getComputedStyle(el).paddingLeft].join()))
-  expect(nested[0]).toMatch(/^44px/)
+  const plain = sizes((html) => html)
+  expect(plain[0]).toMatch(/^44px/)
+  expect(plain[1]).toMatch(/^51px/)
+  for (const value of ["default", "bogus"]) expect(sizes((html) => `<div data-density="${value}">${html}</div>`), value).toEqual(plain)
+  expect(sizes((html) => `<div data-density="compact"><div data-density="default">${html}</div></div>`)).toEqual(plain)
+  // The nearest region decides, however they nest.
+  const compact = sizes((html) => `<div data-density="compact">${html}</div>`)
+  expect(compact[0]).toMatch(/^32px/)
+  expect(sizes((html) => `<div data-density="comfortable"><div data-density="default"><div data-density="compact">${html}</div></div></div>`)).toEqual(compact)
+  expect(sizes((html) => `<div data-density="comfortable"><div data-density="compact">${html}</div></div>`)).toEqual(compact)
   document.body.innerHTML = `<div data-density="bogus"><button data-slot="button" data-size="default" class="h-10 px-4">Go</button></div>`
   expect(document.body.querySelector("button")!.getBoundingClientRect().height).toBe(40)
   expect(document.body.querySelector("[style]")).toBeNull()

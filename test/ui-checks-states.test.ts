@@ -221,11 +221,14 @@ describe.skipIf(!available)("checkInteractionStates in Chromium", { timeout: 30_
     expect(await run(css(""), icon("currentColor"))).toEqual([])
     expect(await run(css(""), icon("none").replace("<path", "<path stroke=currentColor"))).toEqual([])
     // Straight strokes, as in a menu or a minus icon: their boxes have no height, or no width.
-    for (const d of ["M2 10H18", "M10 2V18"]) {
+    for (const d of ["M2 10H18", "M10 2V18", "M2 2L18 18"]) {
       const straight = (stroke: string) => `<button aria-label=Go><svg width=20 height=20><path fill="none" stroke="${stroke}" stroke-width="2" d="${d}"/></svg></button>`
       expect(await run(css(""), straight("currentColor")), d).toEqual([])
       expect(await run(css(""), straight("#000")), d).toEqual(NEITHER)
+      expect(await run(css(""), straight("#000").replace('fill="none"', 'fill="currentColor"')), d).toEqual(NEITHER)
     }
+    // A background on a shape paints nothing.
+    expect(await run("button{background:#ddd}button:hover path{background:#f00}button:active path{background:#00f}", icon("#000"))).toEqual(NEITHER)
     for (const mark of ['content:"+"', 'content:"";display:block;height:9px;background:currentColor']) expect(await run(css(`button::before{${mark}}`), "<button aria-label=Go></button>"), mark).toEqual([])
     expect(await run(css(""), "<button><span style='position:absolute;width:1px;height:1px;overflow:hidden'>Go</span></button>")).toEqual(NEITHER)
   })
@@ -240,6 +243,17 @@ describe.skipIf(!available)("checkInteractionStates in Chromium", { timeout: 30_
       expect(await p.title()).toBe("")
     })
     expect(out).toEqual([expect.stringMatching(/button "Go": hovering it puts iframe under the pointer, so it was not pressed/)])
+  })
+
+  test("a frame inside the control is reported and never pressed", async () => {
+    const frame = `<iframe style="border:0;width:100%;height:60px" srcdoc="<body onmousedown=&quot;top.document.title='pressed'&quot;><p>Text</p>"></iframe>`
+    const shadow = `<span id=h></span></div><script>h.attachShadow({mode:"open"}).innerHTML=${JSON.stringify(frame)}</script>`
+    for (const inside of [`${frame}</div>`, shadow]) {
+      const out = await run("div{background:#ddd}div:hover{background:#bbb}div:active{background:#888}", `<div role=button aria-label=Go>${inside}`, undefined, async (p) => {
+        expect(await p.title()).toBe("")
+      })
+      expect(out).toEqual([expect.stringMatching(/hovering it puts iframe under the pointer, so it was not pressed/)])
+    }
   })
 
   test("a control that hovering removes is never pressed, so what is behind it is not either", async () => {

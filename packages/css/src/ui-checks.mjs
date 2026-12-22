@@ -855,7 +855,7 @@ export async function guardInteractions(page) {
  * asked for either change. Nor is an element made clickable with `tabindex` and a script but no role: the
  * check cannot tell it from such a region, so give it its role or, better, use a `button`. A page with
  * nothing to hover or press, only exempt or disabled controls, says so rather than pass. Every `<details>` is opened first, and each closed dialog is opened and checked in
- * turn; popovers are not. A page with no control at all is reported, and so are controls in an open shadow
+ * turn; popovers are not, and a closed shadow root cannot be seen into. A page with no control at all is reported, and so are controls in an open shadow
  * root or a frame, which it cannot measure.
  * Stops at `maxControls` (default 200, a positive integer) and says so.
  * @param {UiMousePage} page
@@ -953,26 +953,30 @@ async function pressControls(page, { exempt, limit, dialog }) {
         let opacity = 1
         for (let n = /** @type {Element | null} */ (node); n; n = n.parentElement) opacity *= parseFloat(getComputedStyle(n).opacity)
         if (opacity === 0) return null
+        // Inside an <svg>, CSS boxes, backgrounds and text colour paint nothing: only fill and stroke do.
+        const css = !(node instanceof SVGElement) || node instanceof SVGSVGElement
+        // A straight line encloses nothing, so its fill is never seen: it is exactly as long as its box's diagonal.
+        const flat = box.width === 0 || box.height === 0 || (node instanceof SVGGeometryElement && node.getTotalLength() <= Math.hypot(node.getBBox().width, node.getBBox().height) + 0.01)
         const sides = ["Top", "Right", "Bottom", "Left"].map((side) => {
           const width = /** @type {any} */ (s)[`border${side}Width`]
-          const drawn = /** @type {any} */ (s)[`border${side}Style`] !== "none" && parseFloat(width) > 0
+          const drawn = css && /** @type {any} */ (s)[`border${side}Style`] !== "none" && parseFloat(width) > 0
           return { width: drawn ? width : "0px", colour: drawn ? /** @type {any} */ (s)[`border${side}Color`] : null }
         })
         const outlined = s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0
         const decorated = s.textDecorationLine !== "none"
         // `color` is inherited by everything; it is painted only where there are words to paint.
-        const words = [...node.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim()) || node.matches('select, textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="hidden"], [type="image"])')
+        const words = css && ([...node.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim()) || node.matches('select, textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="hidden"], [type="image"])'))
         // What `::before` and `::after` draw: their words and their fill.
         const pseudos = ["::before", "::after"].map((name) => {
           const p = getComputedStyle(node, name)
-          const drawn = p.content !== "none" && p.content !== "normal"
-          return { text: drawn && !/^(?:""|'')$/.test(p.content) ? p.color : null, fill: drawn ? p.backgroundColor : null, content: p.content }
+          const drawn = css && p.content !== "none" && p.content !== "normal"
+          return { text: drawn && !/^(?:""|'')$/.test(p.content) ? p.color : null, fill: drawn ? p.backgroundColor : null, content: drawn ? p.content : "" }
         })
         // A `currentColor` shape changes its computed fill or stroke with `color`, a fixed one does not.
         const paint = (/** @type {string} */ value) => (shape && /^(?:#|[a-z]+\()/.test(value) && !value.startsWith("url(") ? value : null)
         return {
-          colours: [words ? s.color : null, ...pseudos.flatMap((p) => [p.text, p.fill]), paint(s.fill), parseFloat(s.strokeWidth) > 0 ? paint(s.stroke) : null, s.backgroundColor, ...sides.map((side) => side.colour), outlined ? s.outlineColor : null, decorated ? s.textDecorationColor : null],
-          other: [s.backgroundImage, s.boxShadow, outlined ? s.outlineStyle + s.outlineWidth : "none", ...sides.map((side) => side.width), s.transform, s.scale, s.translate, s.rotate, s.textDecorationLine, s.opacity, s.filter, ...pseudos.map((p) => p.content), shape ? [s.fill, s.stroke].map((v) => (paint(v) ? "colour" : v)).join() + s.strokeWidth : ""].join("|"),
+          colours: [words ? s.color : null, ...pseudos.flatMap((p) => [p.text, p.fill]), flat ? null : paint(s.fill), parseFloat(s.strokeWidth) > 0 ? paint(s.stroke) : null, css ? s.backgroundColor : null, ...sides.map((side) => side.colour), outlined ? s.outlineColor : null, decorated ? s.textDecorationColor : null],
+          other: [css ? s.backgroundImage + s.boxShadow : "", outlined ? s.outlineStyle + s.outlineWidth : "none", ...sides.map((side) => side.width), s.transform, s.scale, s.translate, s.rotate, s.textDecorationLine, s.opacity, s.filter, ...pseudos.map((p) => p.content), shape ? [flat ? "" : s.fill, s.stroke].map((v) => (paint(v) ? "colour" : v)).join() + s.strokeWidth : ""].join("|"),
         }
       }
       return {
@@ -1139,8 +1143,11 @@ async function pressControls(page, { exempt, limit, dialog }) {
       // Hovering can put something else under the pointer, a frame included, where a press is not cancelled.
       const over = await page.evaluate((/** @type {{ i: number, x: number, y: number }} */ { i, x, y }) => {
         const el = document.querySelector(`[data-ui-checks-state="${i}"]`)
-        const hit = document.elementFromPoint(x, y)
+        let hit = document.elementFromPoint(x, y)
+        while (hit?.shadowRoot && hit.shadowRoot.elementFromPoint(x, y) && hit.shadowRoot.elementFromPoint(x, y) !== hit) hit = hit.shadowRoot.elementFromPoint(x, y)
         if (!el) return ""
+        // A frame takes the press itself, wherever it is: inside the control too.
+        if (hit?.matches("iframe, object, embed")) return hit.tagName.toLowerCase()
         return hit === el || el.contains(hit) || hit?.contains(el) ? null : (hit?.tagName.toLowerCase() ?? "nothing")
       }, { i, x: info.x, y: info.y })
       if (over !== null) {

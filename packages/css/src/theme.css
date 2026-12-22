@@ -258,10 +258,11 @@
 
 /*
  * Density. `data-density="compact" | "comfortable"` on any element (the page's <html>, an app shell, one
- * table) remaps the spacing and control heights of everything inside it. Without the attribute nothing
- * here applies, so every existing page is byte-for-byte as it was; "default" unsets
- * the remap, which hands each control back to its own classes (`revert-layer`), an `h-11` of the product's
- * included: it switches a region back inside a compact or comfortable one. What it remaps:
+ * table) remaps the spacing and control heights of that element and everything inside it. Without the attribute nothing
+ * here applies, so every existing page is byte-for-byte as it was; "default" switches a region back inside a
+ * compact or comfortable one, and no rule reaches into it. In a compact or comfortable region the density
+ * wins over classes (they are layered); an unlayered rule of a product's competes with it as usual. `@scope` is in Chrome 118, Safari 17.4 and
+ * Firefox 146; an older browser shows the default sizes. What it remaps:
  *   Button (default and icon sizes), Input    --density-control-h, --density-control-px, --density-input-py
  *   Table header and cells, caption           --density-head-h, --density-cell-py
  *   list rows (SettingRow)                    --density-row-min, --density-row-py
@@ -273,16 +274,15 @@
  * (h-10, py-2.5), which are in a layer, and a nested attribute beats its ancestor's through the cascade
  * of the custom properties; an unknown value does nothing. Express variation with the attribute, never with inline styles.
  */
-[data-density="default"],
 [data-density="compact"] {
-  --density-control-h: initial;
-  --density-control-px: initial;
-  --density-input-py: initial;
-  --density-head-h: initial;
-  --density-cell-py: initial;
-  --density-row-min: initial;
-  --density-row-py: initial;
-  --density-field-gap: initial;
+  --density-control-h: 2.5rem;
+  --density-control-px: 1rem;
+  --density-input-py: 0.5rem;
+  --density-head-h: 2.5rem;
+  --density-cell-py: 0.625rem;
+  --density-row-min: 2.75rem;
+  --density-row-py: 0.75rem;
+  --density-field-gap: 0.5rem;
 }
 [data-density="comfortable"] {
   --density-control-h: 2.75rem;
@@ -306,33 +306,34 @@
     --density-field-gap: 0.25rem;
   }
 }
-/* Where a property is unset ("default", an unknown value) the fallback leaves the control as it was. */
-[data-density] {
-  & [data-slot="button"]:is([data-size="default"], [data-size="icon"]) {
-    height: var(--density-control-h, revert-layer);
+/* The scope is a compact or comfortable region, up to any "default" one in it: there, outside, and under an
+   unknown value no rule matches at all, so nothing of a product's is overridden, layered or not. */
+@scope ([data-density="compact"], [data-density="comfortable"]) to ([data-density="default"]) {
+  [data-slot="button"]:is([data-size="default"], [data-size="icon"]) {
+    height: var(--density-control-h);
   }
-  & [data-slot="button"][data-size="default"] {
-    padding-inline: var(--density-control-px, revert-layer);
+  [data-slot="button"][data-size="default"] {
+    padding-inline: var(--density-control-px);
   }
-  & [data-slot="button"][data-size="icon"] {
-    width: var(--density-control-h, revert-layer);
+  [data-slot="button"][data-size="icon"] {
+    width: var(--density-control-h);
   }
-  & [data-slot="input"] {
-    height: var(--density-control-h, revert-layer);
-    padding-block: var(--density-input-py, revert-layer);
+  [data-slot="input"] {
+    height: var(--density-control-h);
+    padding-block: var(--density-input-py);
   }
-  & [data-slot="table-head"] {
-    height: var(--density-head-h, revert-layer);
+  [data-slot="table-head"] {
+    height: var(--density-head-h);
   }
-  & :is([data-slot="table-cell"], [data-slot="table-caption"]) {
-    padding-block: var(--density-cell-py, revert-layer);
+  :is([data-slot="table-cell"], [data-slot="table-caption"]) {
+    padding-block: var(--density-cell-py);
   }
-  & [data-slot="setting-row"] {
-    min-height: var(--density-row-min, revert-layer);
-    padding-block: var(--density-row-py, revert-layer);
+  [data-slot="setting-row"] {
+    min-height: var(--density-row-min);
+    padding-block: var(--density-row-py);
   }
-  & [data-slot="field"] {
-    gap: var(--density-field-gap, revert-layer);
+  [data-slot="field"] {
+    gap: var(--density-field-gap);
   }
 }
 
