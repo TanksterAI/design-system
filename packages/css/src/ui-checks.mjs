@@ -476,6 +476,9 @@ async function pageAndDialogs(page, body) {
  * `<details>` is opened first, and each closed dialog is opened and walked in turn; popovers and what a
  * script renders on demand are not opened.
  *
+ * A focusable group that hands focus to its active item (roving focus) is reported as giving focus away, because
+ * the check cannot tell it from a control that does: put `tabindex="0"` on the active item, not on the group.
+ *
  * It recognises an outline, a `box-shadow` ring with a spread and a border that changes colour. Other ways to
  * show focus fail here though a person may see them: a ring on `::before` or `::after`, a border that only
  * gets thicker, inverted colours, a heavier underline, a colour that only shows against a gradient. A frame
@@ -857,6 +860,10 @@ export async function guardInteractions(page) {
  * nothing to hover or press, only exempt or disabled controls, says so rather than pass. Every `<details>` is opened first, and each closed dialog is opened and checked in
  * turn; popovers are not, and a closed shadow root cannot be seen into. A page with no control at all is reported, and so are controls in an open shadow
  * root or a frame, which it cannot measure.
+ * It does not see every change a person might. A control that answers only with one of these fails here, though it
+ * is not at fault: `fill-opacity`, `stroke-opacity`, a gradient's colours, a shape's own geometry (`r`, `d`),
+ * `text-shadow`, `font-weight` or `background-position`. Give it a listed change too, or exempt it. And it can
+ * count a colour nobody sees: a fill at zero `fill-opacity`, or on a line drawn there and back.
  * Stops at `maxControls` (default 200, a positive integer) and says so.
  * @param {UiMousePage} page
  * @param {{ hoverExempt?: string[], maxControls?: number }} [options]

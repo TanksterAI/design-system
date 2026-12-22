@@ -92,7 +92,7 @@ function visualProject(scheme: "dark" | "light") {
 // on the BUILT packages: under Vitest, builtReact() points the stories' component imports at
 // packages/react/dist, and the stylesheet is always packages/css/dist/tankster.css. Run `npm run
 // build` first. Storybook itself reads the component sources, so its docs keep their prop tables.
-const UI_CHECKS_TESTS = ["test/ui-checks-focus.test.ts", "test/ui-checks-states.test.ts", "test/ui-checks-recipes.test.ts", "test/forced-colours.test.ts"]
+const UI_CHECKS_TESTS = ["test/ui-checks-focus.test.ts", "test/ui-checks-states.test.ts", "test/ui-checks-recipes.test.ts", "test/forced-colours.test.ts", "test/density.test.ts"]
 
 export default defineConfig({
   plugins: [process.env.VITEST ? builtReact() : null, react()],

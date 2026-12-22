@@ -1469,7 +1469,8 @@ publish to the page only what differs: changed and new files, null for removed o
 itself, and the index (project/design-system.json) last, read again just before and changed only in
 lastChange, libraries and assetGroups. sync.json says what the last sync meant to leave there: if that sync
 stopped part-way, files it had already removed or not yet written differ from it. So list the page's live
-files too, and publish any the build has and the page lacks, whatever sync.json says.
+files too, with their contents, and publish any the page lacks or holds with other contents than the build
+(components/bundle.js above all), whatever sync.json says.
 Run one at a time for each --out: a run clears --out as it starts, so one that then fails leaves nothing
 there, not even what another run had finished. Everything under assets/ that is not text is an upload, not a
 file: upload a changed mark, record it in assetGroups.Logos, then delete the upload it replaces.

@@ -257,83 +257,74 @@
 }
 
 /*
- * Density. `data-density="compact" | "comfortable"` on any element (the page's <html>, an app shell, one
- * table) remaps the spacing and control heights of that element and everything inside it. Without the attribute nothing
- * here applies, so every existing page is byte-for-byte as it was; "default" switches a region back inside a
- * compact or comfortable one, and no rule reaches into it. In a compact or comfortable region the density
- * wins over classes (they are layered); an unlayered rule of a product's competes with it as usual. `@scope` is in Chrome 118, Safari 17.4 and
- * Firefox 146; an older browser shows the default sizes. What it remaps:
- *   Button (default and icon sizes), Input    --density-control-h, --density-control-px, --density-input-py
- *   Table header and cells, caption           --density-head-h, --density-cell-py
- *   list rows (SettingRow)                    --density-row-min, --density-row-py
- *   Field                                     --density-field-gap
- * Compact never goes under 2rem for a control: 32 px at a 16 px root, above the 24 px target floor. It applies
- * only where the primary pointer is not coarse: under (pointer: coarse) compact keeps the default sizes, so a
- * touch screen is never made smaller. Comfortable is 2.75rem (44 px) for products that want that larger
- * target everywhere. These rules are unlayered on purpose: they must beat the component utilities
- * (h-10, py-2.5), which are in a layer, and a nested attribute beats its ancestor's through the cascade
- * of the custom properties; an unknown value does nothing. Express variation with the attribute, never with inline styles.
+ * Density. `data-density="compact" | "comfortable"` on a container (the page's <html>, an app shell, a table's
+ * wrapper) remaps the control heights and spacing of what is inside it, not of the element itself: Button (default
+ * and icon sizes), Input, Table header, cells and caption, list rows (SettingRow) and Field. The nearest region
+ * decides; "default" ends one, and what it holds keeps its own sizes. An unknown value is ignored, so the region
+ * around it, if any, carries on. Outside a region no rule here matches, and every page is as it was.
+ * Compact is 2rem for a control: 32 px at a 16 px root, above the 24 px target floor. It exists only where the
+ * primary pointer is not coarse, so a touch screen is never made smaller. Comfortable is 2.75rem (44 px), for
+ * products that want that larger target everywhere. These rules are unlayered on purpose: in a region they beat the
+ * size utilities (h-10, py-2.5), which are in a layer; a product's own unlayered rule competes with them as usual.
+ * `@scope` is in Chrome 118, Safari 17.4 and Firefox 146; an older browser shows the default sizes. Express
+ * variation with the attribute, never with inline styles.
  */
-[data-density="compact"] {
-  --density-control-h: 2.5rem;
-  --density-control-px: 1rem;
-  --density-input-py: 0.5rem;
-  --density-head-h: 2.5rem;
-  --density-cell-py: 0.625rem;
-  --density-row-min: 2.75rem;
-  --density-row-py: 0.75rem;
-  --density-field-gap: 0.5rem;
-}
-[data-density="comfortable"] {
-  --density-control-h: 2.75rem;
-  --density-control-px: 1.25rem;
-  --density-input-py: 0.5rem;
-  --density-head-h: 3rem;
-  --density-cell-py: 0.875rem;
-  --density-row-min: 3.25rem;
-  --density-row-py: 1rem;
-  --density-field-gap: 0.75rem;
-}
-@media not (pointer: coarse) {
-  [data-density="compact"] {
-    --density-control-h: 2rem;
-    --density-control-px: 0.75rem;
-    --density-input-py: 0.25rem;
-    --density-head-h: 2rem;
-    --density-cell-py: 0.375rem;
-    --density-row-min: 2.25rem;
-    --density-row-py: 0.5rem;
-    --density-field-gap: 0.25rem;
-  }
-}
-/* The scope is a compact or comfortable region, up to any "default" one in it: there, outside, and under an
-   unknown value no rule matches at all, so nothing of a product's is overridden, layered or not. */
-@scope ([data-density="compact"], [data-density="comfortable"]) to ([data-density="default"]) {
+@scope ([data-density="comfortable"]) to ([data-density="default"], [data-density="compact"]) {
   [data-slot="button"]:is([data-size="default"], [data-size="icon"]) {
-    height: var(--density-control-h);
+    height: 2.75rem;
   }
   [data-slot="button"][data-size="default"] {
-    padding-inline: var(--density-control-px);
+    padding-inline: 1.25rem;
   }
   [data-slot="button"][data-size="icon"] {
-    width: var(--density-control-h);
+    width: 2.75rem;
   }
   [data-slot="input"] {
-    height: var(--density-control-h);
-    padding-block: var(--density-input-py);
+    height: 2.75rem;
+    padding-block: 0.5rem;
   }
   [data-slot="table-head"] {
-    height: var(--density-head-h);
+    height: 3rem;
   }
   :is([data-slot="table-cell"], [data-slot="table-caption"]) {
-    padding-block: var(--density-cell-py);
+    padding-block: 0.875rem;
   }
   [data-slot="setting-row"] {
-    min-height: var(--density-row-min);
-    padding-block: var(--density-row-py);
+    min-height: 3.25rem;
+    padding-block: 1rem;
   }
   [data-slot="field"] {
-    gap: var(--density-field-gap);
+    gap: 0.75rem;
+  }
+}
+@media not (pointer: coarse) {
+  @scope ([data-density="compact"]) to ([data-density="default"], [data-density="comfortable"]) {
+    [data-slot="button"]:is([data-size="default"], [data-size="icon"]) {
+      height: 2rem;
+    }
+    [data-slot="button"][data-size="default"] {
+      padding-inline: 0.75rem;
+    }
+    [data-slot="button"][data-size="icon"] {
+      width: 2rem;
+    }
+    [data-slot="input"] {
+      height: 2rem;
+      padding-block: 0.25rem;
+    }
+    [data-slot="table-head"] {
+      height: 2rem;
+    }
+    :is([data-slot="table-cell"], [data-slot="table-caption"]) {
+      padding-block: 0.375rem;
+    }
+    [data-slot="setting-row"] {
+      min-height: 2.25rem;
+      padding-block: 0.5rem;
+    }
+    [data-slot="field"] {
+      gap: 0.25rem;
+    }
   }
 }
 
