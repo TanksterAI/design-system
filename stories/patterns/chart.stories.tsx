@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import { expect, within } from "storybook/test"
+import { expect, userEvent, within } from "storybook/test"
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -144,6 +144,24 @@ function LineChartFigure({ id }: { id: string }) {
   )
 }
 
+/**
+ * The values are one press away: the table opens, and closes again. Not before a screenshot (the visual test marks
+ * its canvas): the browser can then paint the text a pixel off, with nothing left moving (#91).
+ */
+async function opensTable(canvasElement: HTMLElement, name: string) {
+  const summary = within(canvasElement).getByText("Show the values as a table")
+  const region = canvasElement.querySelector(`[aria-label="${name}"]`)
+  await expect(summary).toBeVisible()
+  await expect(region).not.toBeVisible()
+  if (canvasElement.dataset.screenshot !== undefined) return
+  await userEvent.click(summary)
+  await expect(region).toBeVisible()
+  await expect(within(canvasElement).getAllByRole("row").length).toBeGreaterThan(3)
+  await userEvent.click(summary)
+  await expect(region).not.toBeVisible()
+  summary.closest("summary")!.blur()
+}
+
 export const LineChart: Story = {
   render: () => <LineChartFigure id="chart-approvals-weeks" />,
   play: async ({ canvasElement }) => {
@@ -154,9 +172,7 @@ export const LineChart: Story = {
       await expect(canvasElement.querySelector("svg")!.textContent).toContain(name)
     }
     await expect(canvas.getByText(/approved rose from 12 to 24/i)).toBeVisible()
-    // That it opens is tested on the recipe (test/browser/recipes.browser.test.ts): a toggle here can leave the text
-    // drawn a pixel off, with nothing left moving, and the screenshot with it.
-    await expect(canvas.getByText("Show the values as a table")).toBeVisible()
+    await opensTable(canvasElement, "Approvals each week")
   },
 }
 
@@ -259,5 +275,6 @@ export const BarChart: Story = {
     await expect(canvas.getByRole("img", { name: /approvals by channel/i })).toBeInTheDocument()
     await expect(canvasElement.querySelector("figcaption")).toBeVisible()
     await expect(canvasElement.querySelector("figcaption")!.textContent).toMatch(/phone had the most/i)
+    await opensTable(canvasElement, "Approvals by channel")
   },
 }

@@ -863,7 +863,7 @@ export async function guardInteractions(page) {
  * It does not see every change a person might. A control that answers only with one of these fails here, though it
  * is not at fault: `fill-opacity`, `stroke-opacity`, a gradient's colours, a shape's own geometry (`r`, `d`),
  * `text-shadow`, `font-weight` or `background-position`. Give it a listed change too, or exempt it. And it can
- * count a colour nobody sees: a fill at zero `fill-opacity`, or on a line drawn there and back.
+ * count a colour nobody sees: a fill at zero `fill-opacity`, or on a path of several segments that all lie on one slanted line.
  * Stops at `maxControls` (default 200, a positive integer) and says so.
  * @param {UiMousePage} page
  * @param {{ hoverExempt?: string[], maxControls?: number }} [options]
@@ -962,8 +962,13 @@ async function pressControls(page, { exempt, limit, dialog }) {
         if (opacity === 0) return null
         // Inside an <svg>, CSS boxes, backgrounds and text colour paint nothing: only fill and stroke do.
         const css = !(node instanceof SVGElement) || node instanceof SVGSVGElement
-        // A straight line encloses nothing, so its fill is never seen: it is exactly as long as its box's diagonal.
-        const flat = box.width === 0 || box.height === 0 || (node instanceof SVGGeometryElement && node.getTotalLength() <= Math.hypot(node.getBBox().width, node.getBBox().height) + 0.01)
+        // A straight line encloses nothing, so its fill is never seen. Only what is plainly one line: a <line>, a
+        // polyline of two points, a path of one move and one L. Anything else counts its fill.
+        const d = node instanceof SVGPathElement ? (node.getAttribute("d") ?? "") : ""
+        const flat =
+          box.width === 0 || box.height === 0 || node instanceof SVGLineElement ||
+          ((node instanceof SVGPolylineElement || node instanceof SVGPolygonElement) && node.points.numberOfItems <= 2) ||
+          (/^\s*m[^a-z]+l[^a-z]+z?\s*$/i.test(d) && d.match(/[+-]?(?:\d+\.?\d*|\.\d+)/g)?.length === 4)
         const sides = ["Top", "Right", "Bottom", "Left"].map((side) => {
           const width = /** @type {any} */ (s)[`border${side}Width`]
           const drawn = css && /** @type {any} */ (s)[`border${side}Style`] !== "none" && parseFloat(width) > 0
@@ -1150,11 +1155,13 @@ async function pressControls(page, { exempt, limit, dialog }) {
       // Hovering can put something else under the pointer, a frame included, where a press is not cancelled.
       const over = await page.evaluate((/** @type {{ i: number, x: number, y: number }} */ { i, x, y }) => {
         const el = document.querySelector(`[data-ui-checks-state="${i}"]`)
-        let hit = document.elementFromPoint(x, y)
-        while (hit?.shadowRoot && hit.shadowRoot.elementFromPoint(x, y) && hit.shadowRoot.elementFromPoint(x, y) !== hit) hit = hit.shadowRoot.elementFromPoint(x, y)
+        const hit = document.elementFromPoint(x, y)
+        // The same point inside open shadow roots, only to find a frame there.
+        let deepest = hit
+        for (let inner = hit?.shadowRoot?.elementFromPoint(x, y); inner && inner !== deepest; inner = inner.shadowRoot?.elementFromPoint(x, y)) deepest = inner
         if (!el) return ""
         // A frame takes the press itself, wherever it is: inside the control too.
-        if (hit?.matches("iframe, object, embed")) return hit.tagName.toLowerCase()
+        if (deepest?.matches("iframe, object, embed")) return deepest.tagName.toLowerCase()
         return hit === el || el.contains(hit) || hit?.contains(el) ? null : (hit?.tagName.toLowerCase() ?? "nothing")
       }, { i, x: info.x, y: info.y })
       if (over !== null) {
@@ -1162,9 +1169,13 @@ async function pressControls(page, { exempt, limit, dialog }) {
         out.push(over ? `${info.name}: hovering it puts ${over} under the pointer, so it was not pressed` : `${info.name}: the control was removed or replaced while it was hovered, so it was not pressed`)
         continue
       }
+      let pressed = null
       await page.mouse.down()
-      const pressed = await snapshot(i)
-      await page.mouse.up()
+      try {
+        pressed = await snapshot(i)
+      } finally {
+        await page.mouse.up()
+      }
       await page.mouse.move(info.rest.x, info.rest.y)
       if (!rest || !hovered || !pressed) {
         out.push(`${info.name}: the control was removed or replaced while it was hovered or pressed, so its states were not measured`)

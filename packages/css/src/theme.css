@@ -262,8 +262,9 @@
  * and icon sizes), Input, Table header, cells and caption, list rows (SettingRow) and Field. The nearest region
  * decides; "default" ends one, and what it holds keeps its own sizes. An unknown value is ignored, so the region
  * around it, if any, carries on. Outside a region no rule here matches, and every page is as it was.
- * Compact is 2rem for a control: 32 px at a 16 px root, above the 24 px target floor. It exists only where the
- * primary pointer is not coarse, so a touch screen is never made smaller. Comfortable is 2.75rem (44 px), for
+ * Compact is 2rem for a control: 32 px at a 16 px root, above the 24 px target floor. The primary
+ * pointer decides: where it is coarse (a phone, a tablet) compact does not exist and nothing gets smaller; a laptop
+ * with a trackpad and a touch screen still gets it. Comfortable is 2.75rem (44 px), for
  * products that want that larger target everywhere. These rules are unlayered on purpose: in a region they beat the
  * size utilities (h-10, py-2.5), which are in a layer; a product's own unlayered rule competes with them as usual.
  * `@scope` is in Chrome 118, Safari 17.4 and Firefox 146; an older browser shows the default sizes. Express

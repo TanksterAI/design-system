@@ -227,6 +227,10 @@ describe.skipIf(!available)("checkInteractionStates in Chromium", { timeout: 30_
       expect(await run(css(""), straight("#000")), d).toEqual(NEITHER)
       expect(await run(css(""), straight("#000").replace('fill="none"', 'fill="currentColor"')), d).toEqual(NEITHER)
     }
+    // Only a shape that is plainly one straight line has no fill to see; any other counts its fill.
+    const filled = (shape: string) => `<button aria-label=Go><svg width=20 height=20 fill="currentColor">${shape}</svg></button>`
+    for (const shape of ['<path d="M0 0h2v2H0z M18 18h2v2h-2z"/>', '<path d="M2 2L18 18L2 18"/>', '<path d="M2 2 18 18 2 18"/>', '<path d="M2 18Q10 2 18 18"/>', '<path d="M2 2L18 18M2 9h9v9z"/>', '<polyline points="2,2 18,2 18,18"/>', '<circle cx=10 cy=10 r=8 />']) expect(await run(css(""), filled(shape)), shape).toEqual([])
+    for (const shape of ['<path d="M2 2L18 18"/>', '<path d="m2-2l1.5.5z"/>', '<line x1=2 y1=2 x2=18 y2=18 />', '<polyline points="2,2 18,18"/>', '<path d="M2 10H9H18"/>']) expect(await run(css(""), filled(shape)), shape).toEqual(NEITHER)
     // A background on a shape paints nothing.
     expect(await run("button{background:#ddd}button:hover path{background:#f00}button:active path{background:#00f}", icon("#000"))).toEqual(NEITHER)
     for (const mark of ['content:"+"', 'content:"";display:block;height:9px;background:currentColor']) expect(await run(css(`button::before{${mark}}`), "<button aria-label=Go></button>"), mark).toEqual([])
@@ -253,6 +257,28 @@ describe.skipIf(!available)("checkInteractionStates in Chromium", { timeout: 30_
         expect(await p.title()).toBe("")
       })
       expect(out).toEqual([expect.stringMatching(/hovering it puts iframe under the pointer, so it was not pressed/)])
+    }
+  })
+
+  test("what a shadow root inside the control draws is part of it; what covers the control is not", async () => {
+    const host = `<span id=h></span></button><script>h.attachShadow({mode:"open"}).innerHTML="<span>Go<b> on</b></span>"</script>`
+    expect(await run(GOOD, `<button>${host}`)).toEqual([])
+    const cover = (body: string) => `<button onmouseenter="c.hidden=false">Go</button><div id=c hidden style="position:fixed;inset:0">${body}</div>`
+    expect(await run(GOOD, cover(""))).toEqual([expect.stringMatching(/hovering it puts div under the pointer, so it was not pressed/)])
+    expect(await run(GOOD, cover("") + `<script>c.attachShadow({mode:"open"}).innerHTML="<p style='height:100vh'>x</p>"</script>`)).toEqual([expect.stringMatching(/hovering it puts div under the pointer, so it was not pressed/)])
+  })
+
+  test("the mouse is released even when the pressed look cannot be read", async () => {
+    const p = await browser.newPage()
+    try {
+      await p.setContent(doc(GOOD, "<button>Go</button>"))
+      const events: string[] = []
+      const mouse = { move: (x: number, y: number) => p.mouse.move(x, y), down: async () => (events.push("down"), p.mouse.down()), up: async () => (events.push("up"), p.mouse.up()) }
+      const evaluate = (fn: never, arg: never) => (events.at(-1) === "down" ? Promise.reject(new Error("navigated away")) : p.evaluate(fn, arg))
+      await expect(checkInteractionStates({ evaluate, mouse, keyboard: p.keyboard } as never)).rejects.toThrow("navigated away")
+      expect(events).toEqual(["down", "up"])
+    } finally {
+      await p.close()
     }
   })
 
