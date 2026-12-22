@@ -113,6 +113,33 @@ describe.skipIf(!available)("checkFocusIndicators in Chromium", () => {
     expect(out).toEqual([expect.stringMatching(/no visible focus indicator on button#first/)])
   })
 
+  test("an autofocus the browser has not applied yet when the walk starts is not taken for a control that gives focus away", async () => {
+    const p = await browser.newPage()
+    try {
+      await p.setContent(page("button{outline:none}button.ok:focus-visible{outline:3px solid rgb(0 100 255)}", "<button id=first>A</button>"))
+      // The control goes in and the walk's reset starts in one task, so no frame can apply autofocus in between.
+      // One frame later, before the first Tab, the browser has applied it.
+      const active: { before: string; after: string }[] = []
+      const evaluate = async (fn: (arg?: unknown) => unknown, arg?: unknown) => {
+        if (!String(fn).includes("w.__uiChecksStops = []")) return p.evaluate(fn, arg)
+        active.push(await p.evaluate(`(async () => {
+          document.body.insertAdjacentHTML("beforeend", "<button id=late class=ok autofocus>B</button>")
+          let focused = false
+          document.getElementById("late").addEventListener("focus", () => { focused = true }, { once: true })
+          const before = document.activeElement.tagName
+          await (${String(fn)})()
+          await new Promise((done) => requestAnimationFrame(done))
+          return { before, after: focused ? "autofocused" : "not focused" }
+        })()`))
+      }
+      const out = await checkFocusIndicators({ evaluate, keyboard: p.keyboard } as never)
+      expect(active).toEqual([{ before: "BODY", after: "autofocused" }])
+      expect(out).toEqual([expect.stringMatching(/no visible focus indicator on button#first/)])
+    } finally {
+      await p.close()
+    }
+  })
+
   test("a colour that serialises like a sentinel is still measured", async () => {
     expect(await run("button{outline:none}button:focus-visible{outline:3px solid #123456}", "<button>Go</button>")).toEqual([])
     expect(await run("button{outline:none}button:focus-visible{outline:3px solid #654321}", "<button>Go</button>")).toEqual([])
