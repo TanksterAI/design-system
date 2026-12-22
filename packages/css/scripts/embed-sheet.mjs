@@ -78,7 +78,7 @@ export function compactSpaces(text) {
   let code = ""
   // A run of code is put back together first, so a pattern can see past the single characters runs() yields.
   const flush = () => {
-    out += code.replace(/(\\[\s\S])|, +| ([*/]) (?=-?[\d.]|(?:var|calc)\()/g, (_, escape, sign) => escape ?? sign ?? ",")
+    out += code.replace(/(\\[\s\S])|, +| ([*/]) (?=-?\.?\d|(?:var|calc)\()/g, (_, escape, sign) => escape ?? sign ?? ",")
     code = ""
   }
   for (const run of runs(text, "tankster.css")) {

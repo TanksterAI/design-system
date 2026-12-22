@@ -124,8 +124,8 @@ describe("the embedded sheet's font parsing", () => {
 
 describe("the compiled sheet's spaces", () => {
   test("a space goes after a comma and around a calc()'s * and /", () => {
-    expect(compactSpaces("a{color:color-mix(in oklab, var(--a) 9%, transparent);top:calc(var(--s) * -4);left:calc(1px / var(--n) * calc(2 + 1))}")).toBe(
-      "a{color:color-mix(in oklab,var(--a) 9%,transparent);top:calc(var(--s)*-4);left:calc(1px/var(--n)*calc(2 + 1))}",
+    expect(compactSpaces("a{color:color-mix(in oklab, var(--a) 9%, transparent);top:calc(var(--s) * -4);left:calc(1px / var(--n) * calc(2 + 1));right:calc(1px * .5 / -.5)}")).toBe(
+      "a{color:color-mix(in oklab,var(--a) 9%,transparent);top:calc(var(--s)*-4);left:calc(1px/var(--n)*calc(2 + 1));right:calc(1px*.5/-.5)}",
     )
   })
 
@@ -134,6 +134,7 @@ describe("the compiled sheet's spaces", () => {
       String.raw`.a\, .b{top:0}`, // a class named "a," and its descendant
       String.raw`.a\ * .b{top:0}`,
       "a * b{top:0}",
+      "a * .b{top:0}",
       "a *{top:0}",
       `a{content:", * 2";font-family:'x, y'}`,
       "a{background:url(x, * 2.png)}",

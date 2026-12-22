@@ -21,8 +21,8 @@ const LEVELS = [
 export const Levels: Story = {
   render: () => (
     <div className="relative grid w-[640px] grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-4 overflow-hidden rounded-2xl bg-background p-6">
-      <span aria-hidden="true" className="absolute -top-1/4 -left-1/4 size-[70%] rounded-full bg-[radial-gradient(circle,var(--glow-1),transparent_68%)]" />
-      <span aria-hidden="true" className="absolute right-[-15%] bottom-[-20%] size-[65%] rounded-full bg-[radial-gradient(circle,var(--glow-2),transparent_68%)]" />
+      <span aria-hidden="true" className="absolute -top-1/4 -left-1/4 size-[70%] rounded-full bg-[radial-gradient(circle,var(--glow-1),transparent_68%)] blur-2xl" />
+      <span aria-hidden="true" className="absolute right-[-15%] bottom-[-20%] size-[65%] rounded-full bg-[radial-gradient(circle,var(--glow-2),transparent_68%)] blur-2xl" />
       {LEVELS.map((level) => (
         <section key={level.id} data-level={level.id} aria-labelledby={`level-${level.id}`} className={`${level.utility} relative rounded-xl p-4`}>
           <h3 id={`level-${level.id}`} className="m-0 text-base font-semibold">
