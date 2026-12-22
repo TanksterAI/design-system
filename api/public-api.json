@@ -557,6 +557,7 @@
     "h-auto",
     "h-dvh",
     "h-fit",
+    "h-lvh",
     "h-px",
     "has-[>svg]:gap-x-3",
     "has-[>svg]:grid-cols-[auto_1fr]",

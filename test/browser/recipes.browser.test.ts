@@ -20,7 +20,7 @@ const html = (file: string) => {
   return found[1]
 }
 
-const BACKDROP = html("document.html").match(/<div data-slot="ambient-backdrop"[\s\S]*?<\/div><\/div>/)![0]
+const BACKDROP = html("document.html").match(/<div data-slot="ambient-backdrop"[^\n]*<\/div>/)![0]
 const stories = index.recipes.filter((r) => !["head", "jsonld", "document"].includes(r.kind))
 
 /** The text an aria-labelledby or <label> gives an element, or "". */
