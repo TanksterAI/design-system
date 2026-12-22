@@ -400,20 +400,25 @@ const STEP_LIMIT_MS = 10_000
  * The page, with a time limit on each step, measured here and not in the page: a page whose clock is stopped
  * (Playwright's `page.clock.pauseAt()`, virtual time paused over CDP) runs no timer and no animation frame, so
  * a limit of its own would never end either.
+ *
+ * Giving up on a step does not stop it: a page that a script blocks runs it later. So what a step may have done
+ * is always undone by another step sent after it, whether or not the first one answered: the browser runs them
+ * in the order they were sent. Once one step is late the rest only undo, so they are waited for just a second.
  * @param {UiPage} page
  * @param {string} check the check's name, for the error
  * @returns {LimitedPage}
  */
 function limited(page, check) {
+  let limit = STEP_LIMIT_MS
   /** @template T @param {Promise<T>} step @returns {Promise<T>} */
   const within = async (step) => {
     /** @type {ReturnType<typeof setTimeout> | undefined} */
     let timer
     const late = new Promise((_, reject) => {
-      timer = setTimeout(
-        () => reject(new Error(`${check}: the page did not answer within ${STEP_LIMIT_MS / 1000} seconds, so it was not checked. The check waits for animation frames and timers in the page, and they never come while its clock is stopped (Playwright's page.clock.pauseAt(), or virtual time paused over CDP): let it run first, with page.clock.resume(). If the clock runs, a script is blocking the page.`)),
-        STEP_LIMIT_MS,
-      )
+      timer = setTimeout(() => {
+        limit = 1000
+        reject(new Error(`${check}: the page did not answer within ${STEP_LIMIT_MS / 1000} seconds, so it was not checked. The check waits for animation frames and timers in the page, and they never come while its clock is stopped (Playwright's page.clock.pauseAt(), or virtual time paused over CDP): let it run first, with page.clock.resume(). If the clock runs, a script is blocking the page.`))
+      }, limit)
     })
     try {
       return await /** @type {Promise<T>} */ (Promise.race([step, late]))
@@ -438,10 +443,11 @@ function limited(page, check) {
  * and keeps the closed dialogs, returning how many. restoreDisclosures puts it all back. Throws when a check is
  * already running on the page.
  * @param {LimitedPage} page
+ * @param {string} run this check's own mark, so that only it puts back what it opened
  * @returns {Promise<number>}
  */
-async function openDisclosures(page) {
-  const closed = await page.evaluate(() => {
+async function openDisclosures(page, run) {
+  const closed = await page.evaluate((/** @type {string} */ run) => {
     const w = /** @type {any} */ (window)
     // Two checks at once would share the markers and the press guard, and undo each other's changes.
     if (w.__uiChecksOpened) return null
@@ -454,18 +460,18 @@ async function openDisclosures(page) {
     for (const [d] of opened) d.open = true
     // The dialogs themselves, not their positions: a handler may add or move one while the check runs.
     const dialogs = [...document.querySelectorAll("dialog")].filter((d) => !d.open)
-    w.__uiChecksOpened = { still, opened, dialogs }
+    w.__uiChecksOpened = { run, still, opened, dialogs, showing: null }
     return dialogs.length
-  })
+  }, run)
   if (closed === null) throw new Error("another UI check is still running on this page: run one check per page at a time (await each, or give each its own page)")
   return closed
 }
 
-/** @param {LimitedPage} page */
-async function restoreDisclosures(page) {
-  await page.evaluate(() => {
+/** @param {LimitedPage} page @param {string} run the mark openDisclosures was given */
+async function restoreDisclosures(page, run) {
+  await page.evaluate((/** @type {string} */ run) => {
     const w = /** @type {any} */ (window)
-    if (!w.__uiChecksOpened) return
+    if (w.__uiChecksOpened?.run !== run) return
     const { still, opened } = w.__uiChecksOpened
     // First, so a restore that fails part-way does not leave every later check on this page refused.
     delete w.__uiChecksOpened
@@ -474,7 +480,7 @@ async function restoreDisclosures(page) {
       if (name !== null) d.setAttribute("name", name)
     }
     document.adoptedStyleSheets = document.adoptedStyleSheets.filter((x) => x !== still)
-  })
+  }, run)
 }
 
 /**
@@ -483,26 +489,33 @@ async function restoreDisclosures(page) {
  * @param {(dialog: number | null, where: string) => Promise<void>} body `dialog` is the open one's place in `__uiChecksOpened.dialogs`
  */
 async function pageAndDialogs(page, body) {
-  const closed = await openDisclosures(page)
+  const run = Math.random().toString(36).slice(2)
   try {
+    const closed = await openDisclosures(page, run)
     await body(null, "")
     for (let index = 0; index < closed; index++) {
-      const id = await page.evaluate((/** @type {number} */ i) => {
-        const dialog = /** @type {any} */ (window).__uiChecksOpened?.dialogs[i]
-        if (!dialog?.isConnected || dialog.open) return null
-        dialog.showModal()
-        document.getAnimations().forEach((a) => { try { a.finish() } catch { /* endless */ } })
-        return dialog.id || "(no id)"
-      }, index)
-      if (id === null) continue
       try {
-        await body(index, `in dialog #${id}: `)
+        const id = await page.evaluate((/** @type {number} */ i) => {
+          const opened = /** @type {any} */ (window).__uiChecksOpened
+          const dialog = opened?.dialogs[i]
+          if (!dialog?.isConnected || dialog.open) return null
+          opened.showing = dialog
+          dialog.showModal()
+          document.getAnimations().forEach((a) => { try { a.finish() } catch { /* endless */ } })
+          return dialog.id || "(no id)"
+        }, index)
+        if (id !== null) await body(index, `in dialog #${id}: `)
       } finally {
-        await page.evaluate((/** @type {number} */ i) => /** @type {any} */ (window).__uiChecksOpened?.dialogs[i].close(), index)
+        // Only the one opened here: `showing` is empty when the dialog was already open or is gone.
+        await page.evaluate(() => {
+          const opened = /** @type {any} */ (window).__uiChecksOpened
+          opened?.showing?.close()
+          if (opened) opened.showing = null
+        })
       }
     }
   } finally {
-    await restoreDisclosures(page)
+    await restoreDisclosures(page, run)
   }
 }
 
@@ -575,7 +588,7 @@ async function forgetStops(page) {
       // A frame that has gone to another origin since took its listener with it, and refuses to be asked.
       try { view.removeEventListener("focus", w.__uiChecksLanding, true) } catch { /* cross-origin now */ }
     }
-    for (const key of ["__uiChecksStops", "__uiChecksPrevious", "__uiChecksLanded", "__uiChecksLanding", "__uiChecksViews", "__uiChecksWatch", "__uiChecksWithin", "__uiChecksGave"]) delete w[key]
+    for (const key of ["__uiChecksStops", "__uiChecksPrevious", "__uiChecksLanded", "__uiChecksLanding", "__uiChecksViews", "__uiChecksWatch", "__uiChecksWithin", "__uiChecksGave", "__uiChecksWalk"]) delete w[key]
   })
 }
 
@@ -600,10 +613,10 @@ async function walkStops(page, maxStops, modal) {
     // One frame is not enough while a stylesheet is still loading: it can hold autofocus back past this frame, so
     // a check started then can still report that F55. Start it once the page has loaded (page.goto waits for that).
     const w = /** @type {any} */ (window)
-    const run = w.__uiChecksOpened
+    const walk = (w.__uiChecksWalk = {})
     if (document.visibilityState === "visible") await new Promise((done) => requestAnimationFrame(done))
-    // The frame came after the check gave up on it (see limited): leave the page as it was put back.
-    if (w.__uiChecksOpened !== run) return
+    // The frame came after the check gave up on it and forgetStops ran: leave the page as it was put back.
+    if (w.__uiChecksWalk !== walk) return
     w.__uiChecksStops = []
     w.__uiChecksPrevious = null
     w.__uiChecksLanded = null
@@ -850,11 +863,11 @@ async function walkStops(page, maxStops, modal) {
         })
       })
       // A handler may send focus away a moment later rather than at once.
-      const run = w.__uiChecksOpened
+      const walk = w.__uiChecksWalk
       await new Promise((done) => setTimeout(done, 50))
       const lost = el.isConnected && el.getRootNode().activeElement !== el
-      // Not when the check has given up on this step meanwhile (see limited) and put the page back.
-      if (w.__uiChecksOpened === run) w.__uiChecksLanded = null
+      // Not when the check has given up on this step meanwhile and forgetStops ran.
+      if (w.__uiChecksWalk === walk) w.__uiChecksLanded = null
       return { state: "stop", strength, unparsed, lowContrast, weakBorder, name, lost, from }
     }, maxStops)
 
@@ -997,6 +1010,25 @@ export async function checkInteractionStates(page, options = {}) {
 }
 
 /**
+ * Takes out everything pressControls put on the page: presses reach it again.
+ * @param {LimitedPage} page
+ */
+async function forgetPresses(page) {
+  await page.evaluate(() => {
+    const w = /** @type {any} */ (window)
+    if (w.__uiChecksGuard) w.__uiChecksGuard.on = false
+    delete w.__uiChecksWatched
+    if (w.__uiChecksStop) {
+      for (const name of ["click", "submit", "pointerdown", "pointerup", "mousedown", "mouseup", "auxclick", "dblclick"]) window.removeEventListener(name, w.__uiChecksStop, true)
+      delete w.__uiChecksStop
+    }
+    document.querySelectorAll("[data-ui-checks-state]").forEach((n) => n.removeAttribute("data-ui-checks-state"))
+    const active = /** @type {HTMLElement | null} */ (document.activeElement)
+    active?.blur()
+  })
+}
+
+/**
  * checkInteractionStates on the page, or on the dialog `dialog` of those the check found closed, already open.
  * @param {LimitedPage} page
  * @param {{ exempt: string, limit: number, dialog: number | null }} options
@@ -1047,7 +1079,10 @@ async function pressControls(page, { exempt, limit, dialog }) {
       return { count: names.length, more: seen.length > maxControls, unseen, names }
     },
     { maxControls: limit, dialog },
-  )
+  ).catch(async (/** @type {unknown} */ error) => {
+    await forgetPresses(page)
+    throw error
+  })
   out.push(...total.unseen)
   /**
    * The look of a control and what may show its state. `start` picks the elements to watch (the control at
@@ -1286,8 +1321,8 @@ async function pressControls(page, { exempt, limit, dialog }) {
         continue
       }
       let pressed = null
-      await page.mouse.down()
       try {
+        await page.mouse.down()
         pressed = await snapshot(i)
       } finally {
         await page.mouse.up()
@@ -1306,18 +1341,7 @@ async function pressControls(page, { exempt, limit, dialog }) {
       }
     }
   } finally {
-    await page.evaluate(() => {
-      const w = /** @type {any} */ (window)
-      if (w.__uiChecksGuard) w.__uiChecksGuard.on = false
-      delete w.__uiChecksWatched
-      if (w.__uiChecksStop) {
-        for (const name of ["click", "submit", "pointerdown", "pointerup", "mousedown", "mouseup", "auxclick", "dblclick"]) window.removeEventListener(name, w.__uiChecksStop, true)
-        delete w.__uiChecksStop
-      }
-      document.querySelectorAll("[data-ui-checks-state]").forEach((n) => n.removeAttribute("data-ui-checks-state"))
-      const active = /** @type {HTMLElement | null} */ (document.activeElement)
-      active?.blur()
-    })
+    await forgetPresses(page)
   }
   return { count: total.count, asked, more: total.more, problems: out }
 }

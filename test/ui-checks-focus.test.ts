@@ -319,6 +319,65 @@ describe.skipIf(!available)("checkFocusIndicators in Chromium", () => {
     }))
   }, 25_000)
 
+  test("a frame that comes while the check is still putting the page back starts nothing again", async () => {
+    const p = await browser.newPage()
+    try {
+      await p.route("http://clock.test/", (route) => route.fulfill({ contentType: "text/html", body: page(RING, "<button>Go</button>") }))
+      await p.clock.install({ time: 0 })
+      await p.goto("http://clock.test/")
+      await p.clock.pauseAt(1000)
+      // The clock runs again right after the walk's own clean-up, before the disclosures are put back.
+      let resumed = false
+      const evaluate = async (fn: (arg?: unknown) => unknown, arg?: unknown) => {
+        const answer = await p.evaluate(fn, arg)
+        if (!resumed && String(fn).includes("w.__uiChecksViews ?? []")) {
+          resumed = true
+          await p.clock.resume()
+          await p.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 50))))
+        }
+        return answer
+      }
+      await expect(checkFocusIndicators({ evaluate, keyboard: p.keyboard } as never)).rejects.toThrow(/did not answer within 10 seconds/)
+      expect(resumed).toBe(true)
+      expect(await p.evaluate(() => Object.keys(window).filter((k) => k.startsWith("__uiChecks")))).toEqual([])
+    } finally {
+      await p.close()
+    }
+  }, 25_000)
+
+  test("a step the page runs only after the check gave up on it is undone", async () => {
+    // Each blocks the page once, for longer than the limit, inside one step that changes the page.
+    const BLOCK = "let blocked=0;const block=()=>{if(blocked++)return;const t=performance.now();while(performance.now()-t<11500);};"
+    const cases = [
+      { step: "opening the disclosures", check: checkFocusIndicators, script: "const d=document.querySelector('details');const set=d.removeAttribute;d.removeAttribute=function(n){block();return set.call(this,n)}" },
+      { step: "opening a dialog", check: checkFocusIndicators, script: "const g=document.querySelector('dialog');const show=g.showModal;g.showModal=function(){block();return show.call(this)}" },
+      { step: "setting up the presses", check: checkInteractionStates, script: "const b=document.querySelector('#go');const box=b.getBoundingClientRect;b.getBoundingClientRect=function(){block();return box.call(this)}" },
+      { step: "pressing the mouse", check: checkInteractionStates, script: "addEventListener('mousedown',block,true)" },
+    ]
+    await Promise.all(cases.map(async ({ step, check, script }) => {
+      const p = await browser.newPage()
+      try {
+        await p.setContent(page(RING, `<button id=go onclick="window.clicks=(window.clicks??0)+1">Go</button><details name=g><summary>More</summary>x</details><dialog><button>OK</button></dialog><script>${BLOCK}${script}</script>`))
+        await expect(check(p as never), step).rejects.toThrow(new RegExp(`^${check.name}: the page did not answer within 10 seconds`))
+        const left = await p.evaluate(() => ({
+          keys: Object.keys(window).filter((k) => k.startsWith("__uiChecks")),
+          marked: document.querySelectorAll("[data-ui-checks-state]").length,
+          open: [...document.querySelectorAll<HTMLDetailsElement | HTMLDialogElement>("details, dialog")].map((n) => n.open),
+          name: document.querySelector("details")!.getAttribute("name"),
+          sheets: document.adoptedStyleSheets.length,
+          held: document.querySelectorAll(":active").length,
+        }))
+        expect(left, step).toEqual({ keys: [], marked: 0, open: [false, false], name: "g", sheets: 0, held: 0 })
+        await p.click("#go")
+        expect(await p.evaluate(() => (window as never as { clicks: number }).clicks), step).toBe(1)
+        // And the next check is not refused.
+        await expect(check(p as never), step).resolves.toBeInstanceOf(Array)
+      } finally {
+        await p.close()
+      }
+    }))
+  }, 60_000)
+
   test("a restore that fails does not leave later checks on the page refused", async () => {
     const p = await browser.newPage()
     try {
