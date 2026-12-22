@@ -404,6 +404,7 @@ const STEP_LIMIT_MS = 10_000
  * Giving up on a step does not stop it: a page that a script blocks runs it later. So what a step may have done
  * is always undone by another step sent after it, whether or not the first one answered: the browser runs them
  * in the order they were sent. Once one step is late the rest only undo, so they are waited for just a second.
+ * What the caller gets is the first error (see undoAfter).
  * @param {UiPage} page
  * @param {string} check the check's name, for the error
  * @returns {LimitedPage}
@@ -414,11 +415,13 @@ function limited(page, check) {
   const within = async (step) => {
     /** @type {ReturnType<typeof setTimeout> | undefined} */
     let timer
+    // This step's own limit: another step that runs late meanwhile does not change it.
+    const ms = limit
     const late = new Promise((_, reject) => {
       timer = setTimeout(() => {
         limit = 1000
-        reject(new Error(`${check}: the page did not answer within ${STEP_LIMIT_MS / 1000} seconds, so it was not checked. The check waits for animation frames and timers in the page, and they never come while its clock is stopped (Playwright's page.clock.pauseAt(), or virtual time paused over CDP): let it run first, with page.clock.resume(). If the clock runs, a script is blocking the page.`))
-      }, limit)
+        reject(new Error(`${check}: the page did not answer within ${ms === 1000 ? "1 second" : `${ms / 1000} seconds`}, so it was not checked. The check waits for animation frames and timers in the page, and they never come while its clock is stopped (Playwright's page.clock.pauseAt(), or virtual time paused over CDP): let it run first, with page.clock.resume(). If the clock runs, a script is blocking the page.`))
+      }, ms)
     })
     try {
       return await /** @type {Promise<T>} */ (Promise.race([step, late]))
@@ -436,6 +439,30 @@ function limited(page, check) {
       up: () => within(/** @type {UiMousePage} */ (page).mouse.up()),
     },
   }
+}
+
+/**
+ * Undoes what a failed step may have done, then throws that step's error. A clean-up that fails too is kept on it,
+ * in `cleanupErrors`, and its message then says the page may not be put back yet: never one in place of the cause.
+ * @param {unknown} error what the step threw
+ * @param {() => Promise<unknown>} undo
+ * @returns {Promise<never>}
+ */
+async function undoAfter(error, undo) {
+  await undo().catch((/** @type {unknown} */ failure) => {
+    if (!(error instanceof Error)) return
+    const kept = /** @type {Error & { cleanupErrors?: unknown[] }} */ (error)
+    if (kept.cleanupErrors) {
+      kept.cleanupErrors.push(failure)
+      return
+    }
+    kept.cleanupErrors = [failure]
+    const before = kept.message
+    kept.message += " The page may not be put back yet: a clean-up step failed too (see this error's cleanupErrors). One that got no answer was still sent, and runs if the page answers."
+    // The stack repeats the message, and is what some reporters print.
+    kept.stack = kept.stack?.replace(before, () => kept.message)
+  })
+  throw error
 }
 
 /**
@@ -505,18 +532,25 @@ async function pageAndDialogs(page, body) {
           return dialog.id || "(no id)"
         }, index)
         if (id !== null) await body(index, `in dialog #${id}: `)
-      } finally {
-        // Only the one opened here: `showing` is empty when the dialog was already open or is gone.
-        await page.evaluate(() => {
-          const opened = /** @type {any} */ (window).__uiChecksOpened
-          opened?.showing?.close()
-          if (opened) opened.showing = null
-        })
+      } catch (error) {
+        await undoAfter(error, () => closeDialog(page))
       }
+      await closeDialog(page)
     }
-  } finally {
-    await restoreDisclosures(page, run)
+  } catch (error) {
+    await undoAfter(error, () => restoreDisclosures(page, run))
   }
+  await restoreDisclosures(page, run)
+}
+
+/** Closes the dialog pageAndDialogs opened. @param {LimitedPage} page */
+async function closeDialog(page) {
+  // Only the one opened there: `showing` is empty when the dialog was already open or is gone.
+  await page.evaluate(() => {
+    const opened = /** @type {any} */ (window).__uiChecksOpened
+    opened?.showing?.close()
+    if (opened) opened.showing = null
+  })
 }
 
 /**
@@ -553,7 +587,7 @@ async function pageAndDialogs(page, body) {
  *
  * One check at a time on a page: a second one started before the first ends, `checkInteractionStates` included, is
  * refused with an error. The page's clock must be running: when a step gets no answer for 10 seconds the check
- * throws and says so.
+ * throws and says so. If putting the page back fails as well, the error says the page may not be put back yet.
  * @param {UiKeyboardPage} page
  * @param {{ maxStops?: number }} [options]
  * @returns {Promise<string[]>}
@@ -568,7 +602,8 @@ export async function checkFocusIndicators(page, options = {}) {
   let stops = 0
   let cut = false
   await pageAndDialogs(steps, async (dialog, where) => {
-    const walk = await walkStops(steps, maxStops, dialog !== null).finally(() => forgetStops(steps))
+    const walk = await walkStops(steps, maxStops, dialog !== null).catch((/** @type {unknown} */ error) => undoAfter(error, () => forgetStops(steps)))
+    await forgetStops(steps)
     stops += walk.stops
     cut ||= walk.truncated
     out.push(...walk.problems.map((p) => where + p))
@@ -1079,10 +1114,7 @@ async function pressControls(page, { exempt, limit, dialog }) {
       return { count: names.length, more: seen.length > maxControls, unseen, names }
     },
     { maxControls: limit, dialog },
-  ).catch(async (/** @type {unknown} */ error) => {
-    await forgetPresses(page)
-    throw error
-  })
+  ).catch((/** @type {unknown} */ error) => undoAfter(error, () => forgetPresses(page)))
   out.push(...total.unseen)
   /**
    * The look of a control and what may show its state. `start` picks the elements to watch (the control at
@@ -1324,9 +1356,10 @@ async function pressControls(page, { exempt, limit, dialog }) {
       try {
         await page.mouse.down()
         pressed = await snapshot(i)
-      } finally {
-        await page.mouse.up()
+      } catch (error) {
+        await undoAfter(error, () => page.mouse.up())
       }
+      await page.mouse.up()
       await page.mouse.move(info.rest.x, info.rest.y)
       if (!rest || !hovered || !pressed) {
         out.push(`${info.name}: the control was removed or replaced while it was hovered or pressed, so its states were not measured`)
@@ -1340,9 +1373,10 @@ async function pressControls(page, { exempt, limit, dialog }) {
         if (press === "same") out.push(`${info.name}: no visible change on press`)
       }
     }
-  } finally {
-    await forgetPresses(page)
+  } catch (error) {
+    await undoAfter(error, () => forgetPresses(page))
   }
+  await forgetPresses(page)
   return { count: total.count, asked, more: total.more, problems: out }
 }
 

@@ -3,7 +3,7 @@
 // not count. Uses Playwright's own Chromium, or CHROMIUM_PATH; with neither the suite is skipped (CI's
 // browser projects cover the rest). No screenshots, so no baselines.
 import { existsSync } from "node:fs"
-import { afterAll, beforeAll, describe, expect, test } from "vitest"
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest"
 import { chromium, type Browser, type Page } from "playwright"
 
 const { checkFocusIndicators, checkInteractionStates } = await import("../packages/css/dist/ui-checks.mjs")
@@ -409,5 +409,48 @@ describe.skipIf(!available)("checkFocusIndicators in Chromium", () => {
   test("a translucent panel is composited over what is behind it, not over white", async () => {
     const css = "body{background:#0b0b10}.panel{background:rgb(255 255 255 / .05);padding:8px}input{outline:none;border:1px solid #333;background:transparent}input:focus-visible{border-color:#cde}"
     expect(await run(css, "<div class=panel><input aria-label=x></div>")).toEqual([])
+  })
+})
+
+// A stand-in page, so these need no browser: each step answers, fails or never answers as told.
+describe("a UI check whose clean-up fails too", () => {
+  const fake = (answer: (step: string) => Promise<unknown>) => ({ evaluate: (fn: unknown) => answer(String(fn)), keyboard: { press: async () => {} }, mouse: {} }) as never
+  const failure = async (check: Promise<unknown>) => (await check.then(() => undefined, (e: unknown) => e)) as Error & { cleanupErrors?: Error[] }
+  const isRestore = (step: string) => step.includes("delete w.__uiChecksOpened")
+
+  test("the error names the limit each step really had, and keeps the first", async () => {
+    vi.useFakeTimers()
+    try {
+      const failed = failure(checkFocusIndicators(fake(() => new Promise(() => {}))))
+      await vi.advanceTimersByTimeAsync(11_000)
+      const error = await failed
+      expect(error.message).toMatch(/^checkFocusIndicators: the page did not answer within 10 seconds,.*The page may not be put back yet/)
+      expect(error.stack).toContain("may not be put back yet")
+      expect(error.cleanupErrors?.map((e) => e.message)).toEqual([expect.stringMatching(/did not answer within 1 second,/)])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  test("a setup step's error is not replaced by its clean-up's", async () => {
+    const page = fake(async (step) => {
+      if (step.includes("const SELECTOR")) throw new Error("setup broke")
+      if (step.includes("delete w.__uiChecksWatched")) throw new Error("presses stayed")
+      if (isRestore(step)) throw new Error("disclosures stayed")
+      return step.includes("if (w.__uiChecksOpened) return null") ? 0 : undefined
+    })
+    const error = await failure(checkInteractionStates(page))
+    expect(error.message).toMatch(/^setup broke The page may not be put back yet/)
+    expect(error.cleanupErrors?.map((e) => e.message)).toEqual(["presses stayed", "disclosures stayed"])
+  })
+
+  test("a clean-up that succeeds adds nothing to the error", async () => {
+    const page = fake(async (step) => {
+      if (step.includes("const SELECTOR")) throw new Error("setup broke")
+      return step.includes("if (w.__uiChecksOpened) return null") ? 0 : undefined
+    })
+    const error = await failure(checkInteractionStates(page))
+    expect(error.message).toBe("setup broke")
+    expect(error.cleanupErrors).toBeUndefined()
   })
 })
