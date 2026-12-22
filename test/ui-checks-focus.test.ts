@@ -378,6 +378,29 @@ describe.skipIf(!available)("checkFocusIndicators in Chromium", () => {
     }))
   }, 60_000)
 
+  test("a check that gave up leaves focus on nothing, a late key press included", async () => {
+    // Each blocks the page once, for longer than the limit, at a moment that leaves focus on a control.
+    const block = (ms: number) => `const t=performance.now();while(performance.now()-t<${ms});`
+    const cases = [
+      // The Tab of Shift+Tab goes out only when the page has taken the Shift: after the clean-up was sent.
+      { step: "Shift+Tab on a disabled control", check: checkInteractionStates, script: `let n=0;addEventListener('keydown',e=>{if(e.key!=='Shift'||n++)return;${block(10500)}},true)` },
+      { step: "Tab to the first stop", check: checkFocusIndicators, script: `let n=0;document.querySelector('#a').addEventListener('focus',()=>{if(n++)return;${block(13000)}})` },
+      { step: "the walk focusing a stop again", check: checkFocusIndicators, script: `let n=0;document.querySelector('#a').addEventListener('focus',()=>{if(n++!==1)return;${block(13000)}})` },
+    ]
+    await Promise.all(cases.map(async ({ step, check, script }) => {
+      const p = await browser.newPage()
+      try {
+        await p.setContent(page(`${RING}[aria-disabled]{opacity:.5}`, `<button id=a>1</button><button id=d aria-disabled=true>2</button><button id=c>3</button><script>${script}</script>`))
+        await expect(check(p as never), step).rejects.toThrow(/did not answer within 10 seconds/)
+        // Past the block, and what was still to come.
+        await new Promise((done) => setTimeout(done, 4000))
+        expect(await p.evaluate(() => document.activeElement?.tagName), step).toBe("BODY")
+      } finally {
+        await p.close()
+      }
+    }))
+  }, 30_000)
+
   test("a restore that fails does not leave later checks on the page refused", async () => {
     const p = await browser.newPage()
     try {
@@ -442,6 +465,17 @@ describe("a UI check whose clean-up fails too", () => {
     const error = await failure(checkInteractionStates(page))
     expect(error.message).toMatch(/^setup broke The page may not be put back yet/)
     expect(error.cleanupErrors?.map((e) => e.message)).toEqual(["presses stayed", "disclosures stayed"])
+  })
+
+  test("a clean-up that fails after steps that succeeded says the page may not be put back", async () => {
+    const page = fake(async (step) => {
+      if (step.includes("const SELECTOR")) return { count: 0, more: false, unseen: [], names: [] }
+      if (isRestore(step)) throw new Error("disclosures stayed")
+      return step.includes("if (w.__uiChecksOpened) return null") ? 0 : undefined
+    })
+    const error = await failure(checkInteractionStates(page))
+    expect(error.message).toMatch(/^disclosures stayed The page may not be put back yet/)
+    expect(error.cleanupErrors).toBeUndefined()
   })
 
   test("a clean-up that succeeds adds nothing to the error", async () => {

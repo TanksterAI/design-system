@@ -390,7 +390,7 @@ export async function checkAccessibility(page, options = {}) {
 
 /** A page whose every answer is waited for no longer than STEP_LIMIT_MS (see limited). The helpers of the focus and
  * state checks take only this one, so a call that could wait for ever does not type-check.
- * @typedef {{ limited: true, evaluate: UiPage["evaluate"], press: (key: string) => Promise<void>, mouse: UiMousePage["mouse"] }} LimitedPage */
+ * @typedef {{ limited: true, run: string, evaluate: UiPage["evaluate"], press: (key: string) => Promise<void>, mouse: UiMousePage["mouse"] }} LimitedPage */
 
 /** The longest one step of the focus or state check may take. A step takes about 60 ms; this is far above a slow
  * machine's, and below the 30 s a Playwright test gets by default, so the reason is said before the test ends. */
@@ -405,12 +405,16 @@ const STEP_LIMIT_MS = 10_000
  * is always undone by another step sent after it, whether or not the first one answered: the browser runs them
  * in the order they were sent. Once one step is late the rest only undo, so they are waited for just a second.
  * What the caller gets is the first error (see undoAfter).
+ *
+ * A key press is several events (Shift+Tab is four), and those still to come when a step is given up on can
+ * follow the clean-up and move focus: a late press is followed by a blur of its own.
  * @param {UiPage} page
  * @param {string} check the check's name, for the error
  * @returns {LimitedPage}
  */
 function limited(page, check) {
   let limit = STEP_LIMIT_MS
+  const run = Math.random().toString(36).slice(2)
   /** @template T @param {Promise<T>} step @returns {Promise<T>} */
   const within = async (step) => {
     /** @type {ReturnType<typeof setTimeout> | undefined} */
@@ -431,13 +435,54 @@ function limited(page, check) {
   }
   return {
     limited: true,
+    run,
     evaluate: (fn, arg) => within(page.evaluate(fn, arg)),
-    press: (key) => within(/** @type {UiKeyboardPage} */ (page).keyboard.press(key)),
+    press: (key) => {
+      const sent = /** @type {UiKeyboardPage} */ (page).keyboard.press(key)
+      return within(sent).catch((/** @type {unknown} */ error) => {
+        // Never waited for: it happens when the page answers. A press that failed itself sends nothing.
+        sent.then(() => page.evaluate(blurFocus, run)).catch(() => {})
+        throw error
+      })
+    },
     mouse: {
       move: (x, y) => within(/** @type {UiMousePage} */ (page).mouse.move(x, y)),
       down: () => within(/** @type {UiMousePage} */ (page).mouse.down()),
       up: () => within(/** @type {UiMousePage} */ (page).mouse.up()),
     },
+  }
+}
+
+/**
+ * Takes focus off whatever has it, inside open shadow roots and same-origin frames too. Runs in the page. Does
+ * nothing while a check other than `run` is on the page.
+ * @param {string} run the mark of the check that asks
+ */
+function blurFocus(run) {
+  const w = /** @type {any} */ (window)
+  if (w.__uiChecksOpened && w.__uiChecksOpened.run !== run) return
+  /** @type {any[]} */
+  const chain = []
+  for (let el = /** @type {any} */ (document.activeElement); el; el = el.shadowRoot?.activeElement ?? el.contentDocument?.activeElement) chain.push(el)
+  for (const el of chain.reverse()) el.blur?.()
+}
+
+/** Says on a clean-up's error that the page may still be changed, once. @param {unknown} error */
+function notPutBack(error) {
+  if (!(error instanceof Error) || error.message.includes("may not be put back yet")) return
+  const before = error.message
+  error.message += " The page may not be put back yet: a clean-up step failed. One that got no answer was still sent, and runs if the page answers."
+  // The stack repeats the message, and is what some reporters print.
+  error.stack = error.stack?.replace(before, () => error.message)
+}
+
+/** Runs a clean-up step after steps that all succeeded. @param {() => Promise<unknown>} undo */
+async function putBack(undo) {
+  try {
+    await undo()
+  } catch (error) {
+    notPutBack(error)
+    throw error
   }
 }
 
@@ -452,15 +497,8 @@ async function undoAfter(error, undo) {
   await undo().catch((/** @type {unknown} */ failure) => {
     if (!(error instanceof Error)) return
     const kept = /** @type {Error & { cleanupErrors?: unknown[] }} */ (error)
-    if (kept.cleanupErrors) {
-      kept.cleanupErrors.push(failure)
-      return
-    }
-    kept.cleanupErrors = [failure]
-    const before = kept.message
-    kept.message += " The page may not be put back yet: a clean-up step failed too (see this error's cleanupErrors). One that got no answer was still sent, and runs if the page answers."
-    // The stack repeats the message, and is what some reporters print.
-    kept.stack = kept.stack?.replace(before, () => kept.message)
+    ;(kept.cleanupErrors ??= []).push(failure)
+    notPutBack(kept)
   })
   throw error
 }
@@ -516,7 +554,7 @@ async function restoreDisclosures(page, run) {
  * @param {(dialog: number | null, where: string) => Promise<void>} body `dialog` is the open one's place in `__uiChecksOpened.dialogs`
  */
 async function pageAndDialogs(page, body) {
-  const run = Math.random().toString(36).slice(2)
+  const { run } = page
   try {
     const closed = await openDisclosures(page, run)
     await body(null, "")
@@ -535,12 +573,12 @@ async function pageAndDialogs(page, body) {
       } catch (error) {
         await undoAfter(error, () => closeDialog(page))
       }
-      await closeDialog(page)
+      await putBack(() => closeDialog(page))
     }
   } catch (error) {
     await undoAfter(error, () => restoreDisclosures(page, run))
   }
-  await restoreDisclosures(page, run)
+  await putBack(() => restoreDisclosures(page, run))
 }
 
 /** Closes the dialog pageAndDialogs opened. @param {LimitedPage} page */
@@ -602,8 +640,8 @@ export async function checkFocusIndicators(page, options = {}) {
   let stops = 0
   let cut = false
   await pageAndDialogs(steps, async (dialog, where) => {
-    const walk = await walkStops(steps, maxStops, dialog !== null).catch((/** @type {unknown} */ error) => undoAfter(error, () => forgetStops(steps)))
-    await forgetStops(steps)
+    const walk = await walkStops(steps, maxStops, dialog !== null).catch((/** @type {unknown} */ error) => undoAfter(error, () => forgetStops(steps, true)))
+    await putBack(() => forgetStops(steps))
     stops += walk.stops
     cut ||= walk.truncated
     out.push(...walk.problems.map((p) => where + p))
@@ -615,9 +653,10 @@ export async function checkFocusIndicators(page, options = {}) {
 /**
  * Takes out everything walkStops put on the page, its listener in every frame included.
  * @param {LimitedPage} page
+ * @param {boolean} [failed] the walk failed part-way, maybe with focus on a stop: take it off too
  */
-async function forgetStops(page) {
-  await page.evaluate(() => {
+async function forgetStops(page, failed = false) {
+  const forgotten = page.evaluate(() => {
     const w = /** @type {any} */ (window)
     for (const view of w.__uiChecksViews ?? []) {
       // A frame that has gone to another origin since took its listener with it, and refuses to be asked.
@@ -625,6 +664,8 @@ async function forgetStops(page) {
     }
     for (const key of ["__uiChecksStops", "__uiChecksPrevious", "__uiChecksLanded", "__uiChecksLanding", "__uiChecksViews", "__uiChecksWatch", "__uiChecksWithin", "__uiChecksGave", "__uiChecksWalk"]) delete w[key]
   })
+  // Sent without waiting for the first: a page too busy to answer that one still runs both.
+  await Promise.all([forgotten, failed ? page.evaluate(blurFocus, page.run) : undefined])
 }
 
 /**
@@ -1359,7 +1400,7 @@ async function pressControls(page, { exempt, limit, dialog }) {
       } catch (error) {
         await undoAfter(error, () => page.mouse.up())
       }
-      await page.mouse.up()
+      await putBack(() => page.mouse.up())
       await page.mouse.move(info.rest.x, info.rest.y)
       if (!rest || !hovered || !pressed) {
         out.push(`${info.name}: the control was removed or replaced while it was hovered or pressed, so its states were not measured`)
@@ -1376,7 +1417,7 @@ async function pressControls(page, { exempt, limit, dialog }) {
   } catch (error) {
     await undoAfter(error, () => forgetPresses(page))
   }
-  await forgetPresses(page)
+  await putBack(() => forgetPresses(page))
   return { count: total.count, asked, more: total.more, problems: out }
 }
 
