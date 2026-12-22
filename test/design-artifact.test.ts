@@ -10,7 +10,7 @@ import { describe, expect, test, vi } from "vitest"
 
 import ts from "typescript-api"
 
-import { declarations, FAMILIES, familyReadme, omissionNote, releasedFamilies, releasePlan, sourceNotes, storyNeeds, tokensJson, writeAll } from "../scripts/design-artifact.mjs"
+import { declarations, FAMILIES, familyReadme, omissionNote, releasedFamilies, releasePlan, sourceNotes, storyExports, storyNeeds, tokensJson, writeAll } from "../scripts/design-artifact.mjs"
 
 const ROOT = path.resolve(import.meta.dirname, "..")
 const api = JSON.parse(readFileSync(path.join(ROOT, "api/public-api.json"), "utf8"))
@@ -80,7 +80,7 @@ describe("component cards", () => {
     for (const family of FAMILIES) {
       for (const story of family.stories) {
         const source = readFileSync(path.join(ROOT, "packages/react/src/components", story.file), "utf8")
-        expect(source, `${family.name}: ${story.file} ${story.name}`).toMatch(new RegExp(`export const ${story.name}\\b`))
+        expect(storyExports(source), `${family.name}: ${story.file} ${story.name}`).toContain(story.name)
       }
     }
   })
@@ -122,7 +122,7 @@ describe("component cards", () => {
     // Positive control: with the repository's own stories, nothing is dropped.
     const full = releasePlan({ components: all }, real)
     expect(full.families).toEqual(FAMILIES)
-    expect(full.omitted).toEqual({ families: [], parts: [], stories: [] })
+    expect(full.omitted).toEqual({ families: [], parts: [], stories: [], rules: [] })
     // A release whose Button stories file lacks one story main has added since.
     const button = FAMILIES.find((f) => f.name === "Button")!
     const [kept, ...rest] = button.stories
@@ -189,6 +189,87 @@ export const Three: Story = { args: { children: "D" } }
     expect(storyNeeds(source, "Two")).toEqual(["A"])
     // With no render of its own, a story is drawn by the meta's component.
     expect(storyNeeds(source, "Three")).toEqual(["G"])
+  })
+
+  test("storyNeeds counts what a namespace, default or package import is asked for, and refuses one used whole", () => {
+    const source = (body: string) => `import * as Parts from "./button"
+import type * as Types from "./badge"
+import Whole from "./card"
+import { Kbd } from "@tanksterai/react"
+import * as React from "react"
+export default { title: "x" }
+${body}`
+    expect(storyNeeds(source("export const S = { render: () => <Parts.Button size={Parts['SIZES']}>{React.version}</Parts.Button> }"), "S")).toEqual(["Button", "SIZES"])
+    expect(storyNeeds(source("type T = Types.Badge\nexport const S = { render: () => <Whole><Kbd /></Whole> }"), "S")).toEqual(["Kbd", "default"])
+    expect(() => storyNeeds(source("const { Button } = Parts\nexport const S = { render: () => <Button /> }"), "S")).toThrow(/story S: it uses all of the namespace import Parts/)
+    // The release has buttonVariants but not Button, so a story that reaches it through the namespace goes.
+    const all = Object.fromEntries(FAMILIES.flatMap((f) => f.parts).filter((p) => p !== "Button").map((part) => [part, {}]))
+    const button = FAMILIES.find((f) => f.name === "Button")!
+    const [kept, ...rest] = button.stories
+    const file = source(`${rest.map((s) => `export const ${s.name} = { render: () => <Parts.Button /> }`).join("\n")}\nexport const ${kept.name} = { render: () => <p className={Parts.buttonVariants()} /> }`)
+    const real = (f: string) => readFileSync(path.join(ROOT, "packages/react/src/components", f), "utf8")
+    // Every other family's stories are left as they need nothing here.
+    const plain = (f: string) => (f === kept.file ? file : storyExports(real(f)).map((n) => `export const ${n} = {}`).join("\n"))
+    expect(releasePlan({ components: all }, plain).families.find((f) => f.name === "Button")!.stories).toEqual([kept])
+  })
+
+  test("storyNeeds sees a part used in helper data, a computed key, a base class or a destructured helper", () => {
+    const source = `import { A, B, C, D, E } from "./parts"
+const meta = { component: E, play: async () => { check(E) } }
+export default meta
+const rows = [{ component: A, play: B }]
+const { inner: Inner } = { inner: C }
+class Boxed extends D {}
+export const Data = { render: () => rows.map((r) => <r.component />) }
+export const Key = { render: () => show({ [A]: 1 }) }
+export const Based = { render: () => <Boxed /> }
+export const Taken = { render: () => <Inner /> }
+`
+    expect(storyNeeds(source, "Data")).toEqual(["A", "B"])
+    expect(storyNeeds(source, "Key")).toEqual(["A"])
+    expect(storyNeeds(source, "Based")).toEqual(["D"])
+    expect(storyNeeds(source, "Taken")).toEqual(["C"])
+  })
+
+  test("only a real export is a story: not a comment, a string, a type or a re-export", () => {
+    const source = `// export const Gone = {}
+const text = "export const Quoted = {}"
+type T = 1
+const Local = { render: () => <A /> }
+import { A } from "./a"
+export { Local as Renamed, type T }
+export { Other } from "./other.stories"
+export type Shape = 1
+export const Plain = {}, Second = {}
+export function Fn() {}
+`
+    expect(storyExports(source).sort()).toEqual(["Fn", "Plain", "Renamed", "Second"])
+    expect(storyNeeds(source, "Renamed")).toEqual(["A"])
+    // A release that only mentions Sizes in a comment has no such story.
+    const all = Object.fromEntries(FAMILIES.flatMap((f) => f.parts).map((part) => [part, {}]))
+    const real = (f: string) => readFileSync(path.join(ROOT, "packages/react/src/components", f), "utf8")
+    const file = FAMILIES.find((f) => f.name === "Button")!.stories[0].file
+    const commented = (f: string) => (f === file ? real(f).replace("export const Sizes", "// export const Sizes was here\nconst Sizes") : real(f))
+    expect(releasePlan({ components: all }, commented).omitted.stories).toEqual([`Button: ${file} Sizes`])
+  })
+
+  // The stories here need nothing, so only the rules are at stake.
+  test("a rule that names a part the release lacks is left out and reported; the others stay", () => {
+    const all = Object.fromEntries(FAMILIES.flatMap((f) => f.parts).map((part) => [part, {}]))
+    const real = (f: string) => readFileSync(path.join(ROOT, "packages/react/src/components", f), "utf8")
+    const plain = (f: string) => storyExports(real(f)).map((n) => `export const ${n} = {}`).join("\n")
+    const without = (part: string) => releasePlan({ components: Object.fromEntries(Object.entries(all).filter(([p]) => p !== part)) }, plain)
+    const plan = without("PageTitle")
+    const site = plan.families.find((f) => f.name === "Site frame")!
+    expect(site.rules).toHaveLength(2)
+    expect(familyReadme(site)).not.toContain("PageTitle")
+    expect(plan.omitted.rules).toEqual(["Site frame: One `PageTitle` (`h1`) per page."])
+    expect(omissionNote(plan.omitted)).toContain("rule: Site frame: One `PageTitle`")
+    // A part of another family counts too.
+    expect(without("SettingRow").families.find((f) => f.name === "Switch")!.rules).toEqual([])
+    // No summary names a part, or it would need the same.
+    const parts = new Set(FAMILIES.flatMap((f) => f.parts))
+    for (const f of FAMILIES) for (const m of f.summary.matchAll(/`([^`]+)`/g)) for (const n of m[1].match(/\w+/g) ?? []) expect(parts.has(n), `${f.name}: ${n}`).toBe(false)
   })
 
   test("a build that lacks what every preview is framed with is refused", () => {
@@ -313,7 +394,7 @@ describe("writeAll", () => {
       const publish = await writeAll({ out, ref: "test", storySource })
       const expected = [`Button: ${dropped.file} ${dropped.name}`]
       expect(publish.omitted.stories).toEqual(expected)
-      expect(JSON.parse(readFileSync(path.join(out, "publish.json"), "utf8")).omitted).toEqual({ families: [], parts: [], stories: expected })
+      expect(JSON.parse(readFileSync(path.join(out, "publish.json"), "utf8")).omitted).toEqual({ families: [], parts: [], stories: expected, rules: [] })
       expect(warn.mock.calls.map((c) => String(c[0])).join("\n")).toContain(`${dropped.file} ${dropped.name}`)
     } finally {
       warn.mockRestore()

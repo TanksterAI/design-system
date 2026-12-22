@@ -422,12 +422,13 @@ async function restoreDisclosures(page) {
     const w = /** @type {any} */ (window)
     if (!w.__uiChecksOpened) return
     const { still, opened } = w.__uiChecksOpened
+    // First, so a restore that fails part-way does not leave every later check on this page refused.
+    delete w.__uiChecksOpened
     for (const [d, open, name] of opened) {
       d.open = open
       if (name !== null) d.setAttribute("name", name)
     }
     document.adoptedStyleSheets = document.adoptedStyleSheets.filter((x) => x !== still)
-    delete w.__uiChecksOpened
   })
 }
 
@@ -508,13 +509,28 @@ export async function checkFocusIndicators(page, options = {}) {
   let stops = 0
   let cut = false
   await pageAndDialogs(page, async (dialog, where) => {
-    const walk = await walkStops(page, keyboard, maxStops, dialog !== null)
+    const walk = await walkStops(page, keyboard, maxStops, dialog !== null).finally(() => forgetStops(page))
     stops += walk.stops
     cut ||= walk.truncated
     out.push(...walk.problems.map((p) => where + p))
   })
   if (stops === 0 && !cut) out.push("no focusable control was reached by Tab: nothing was checked, so the page cannot pass")
   return [...new Set(out)]
+}
+
+/**
+ * Takes out everything walkStops put on the page, its listener in every frame included.
+ * @param {UiPage} page
+ */
+async function forgetStops(page) {
+  await page.evaluate(() => {
+    const w = /** @type {any} */ (window)
+    for (const view of w.__uiChecksViews ?? []) {
+      // A frame that has gone to another origin since took its listener with it, and refuses to be asked.
+      try { view.removeEventListener("focus", w.__uiChecksLanding, true) } catch { /* cross-origin now */ }
+    }
+    for (const key of ["__uiChecksStops", "__uiChecksPrevious", "__uiChecksLanded", "__uiChecksLanding", "__uiChecksViews", "__uiChecksWatch", "__uiChecksWithin", "__uiChecksGave"]) delete w[key]
+  })
 }
 
 /**
@@ -539,12 +555,33 @@ async function walkStops(page, keyboard, maxStops, modal) {
     w.__uiChecksLanded = null
     w.__uiChecksGave = []
     // The control this Tab first landed on, even if a handler of its own sent focus away again. A focus guard
-    // (aria-hidden, there to pass focus on) is not a control.
+    // (aria-hidden, there to pass focus on) is not a control, and nor is a frame that focus went on into.
     w.__uiChecksLanding = (/** @type {FocusEvent} */ e) => {
-      const target = e.composedPath()[0]
-      if (target instanceof Element && !target.closest('[aria-hidden="true"]')) w.__uiChecksLanded ??= target
+      const target = /** @type {any} */ (e.composedPath()[0])
+      // The frame's own Element: a node of another document is no instance of this one's.
+      if (!(target instanceof /** @type {any} */ (e.currentTarget).Element) || target.closest('[aria-hidden="true"]')) return
+      if (!w.__uiChecksLanded || w.__uiChecksWithin(target, w.__uiChecksLanded)) w.__uiChecksLanded = target
     }
-    window.addEventListener("focus", w.__uiChecksLanding, true)
+    /** Whether a node is in the document of this frame, or of a frame inside it. */
+    w.__uiChecksWithin = (/** @type {Element} */ node, /** @type {Element} */ frame) => {
+      for (let f = node.ownerDocument.defaultView?.frameElement; f; f = f.ownerDocument.defaultView?.frameElement) if (f === frame) return true
+      return false
+    }
+    // A focus event stays in its own document, so listen in each same-origin one, frames in shadow roots included.
+    // Called again before each Tab for frames that came or loaded since: adding the same listener twice adds one.
+    w.__uiChecksViews = new Set()
+    w.__uiChecksWatch = (/** @type {Document | ShadowRoot} */ root) => {
+      if (root.nodeType === Node.DOCUMENT_NODE) {
+        const view = /** @type {Document} */ (root).defaultView
+        view?.addEventListener("focus", w.__uiChecksLanding, true)
+        w.__uiChecksViews.add(view)
+      }
+      for (const n of root.querySelectorAll("*")) {
+        const inner = n.shadowRoot ?? (n.tagName === "IFRAME" ? /** @type {HTMLIFrameElement} */ (n).contentDocument : null)
+        if (inner) w.__uiChecksWatch(inner)
+      }
+    }
+    w.__uiChecksWatch(document)
     const active = /** @type {HTMLElement | null} */ (document.activeElement)
     active?.blur()
     const selection = getSelection()
@@ -563,6 +600,7 @@ async function walkStops(page, keyboard, maxStops, modal) {
       const w = /** @type {any} */ (window)
       const landed = w.__uiChecksLanded
       w.__uiChecksLanded = null
+      w.__uiChecksWatch(document)
       const nameOf = (/** @type {Element} */ n) => {
         const slot = n.closest("[data-slot]")?.getAttribute("data-slot") ?? ""
         return `${n.tagName.toLowerCase()}${slot ? `[data-slot=${slot}]` : ""}${n.id ? `#${n.id}` : ""}`
@@ -582,7 +620,8 @@ async function walkStops(page, keyboard, maxStops, modal) {
           el = inner.activeElement
         } else break
       }
-      if (!el || el === document.body || el === document.documentElement) {
+      // A frame that still has focus after its control gave it away is not a stop of its own.
+      if (!el || el === document.body || el === document.documentElement || (landed && w.__uiChecksWithin(landed, el))) {
         if (!landed || w.__uiChecksStops.includes(landed)) return { state: "left" }
         if (w.__uiChecksStops.length >= limit) return { state: "truncated" }
         w.__uiChecksStops.push(landed)
@@ -797,11 +836,6 @@ async function walkStops(page, keyboard, maxStops, modal) {
     else if (verdict.strength === 0) out.push(`no visible focus indicator on ${verdict.name}`)
     else out.push(`focus indicator on ${verdict.name} is painted at ${Math.round(verdict.strength * 100)}% opacity: below this check's 85% (SC 1.4.11)`)
   }
-  await page.evaluate(() => {
-    const w = /** @type {any} */ (window)
-    window.removeEventListener("focus", w.__uiChecksLanding, true)
-    for (const key of ["__uiChecksStops", "__uiChecksPrevious", "__uiChecksLanded", "__uiChecksLanding", "__uiChecksGave"]) delete w[key]
-  })
   if (truncated) out.push(`focus check stopped after ${maxStops} Tab stops with more left unchecked: raise maxStops`)
   else if (!ended) out.push("focus check did not reach the end of the page: later stops were not checked")
   return { stops, truncated, problems: out }
@@ -934,13 +968,22 @@ async function pressControls(page, { exempt, limit, dialog }) {
         w.__uiChecksStop = stop
         for (const name of ["click", "submit", "pointerdown", "pointerup", "mousedown", "mouseup", "auxclick", "dblclick"]) window.addEventListener(name, stop, true)
       }
+      /** Whether a shadow root or a frame's document holds a control, or a frame that cannot be read, at any depth. */
+      const holds = (/** @type {Document | ShadowRoot} */ inside) => {
+        /** @type {(n: Element) => boolean} */
+        const deeper = (n) => (n.shadowRoot ? holds(n.shadowRoot) : n.tagName === "IFRAME" && n.getClientRects().length > 0 && frameHolds(n))
+        return Boolean(inside.querySelector(SELECTOR)) || [...inside.querySelectorAll("*")].some(deeper)
+      }
+      const frameHolds = (/** @type {Element} */ frame) => {
+        const inner = /** @type {HTMLIFrameElement} */ (frame).contentDocument
+        return !inner || holds(inner)
+      }
       // Controls this check cannot mark or measure: say so rather than pass without them.
       const unseen = [...root.querySelectorAll("*")].flatMap((n) => {
         const name = n.tagName.toLowerCase() + (n.id ? `#${n.id}` : "")
-        if (n.shadowRoot?.querySelector(SELECTOR)) return [`the controls in the shadow root of ${name} were not checked`]
+        if (n.shadowRoot && holds(n.shadowRoot)) return [`the controls in the shadow root of ${name} were not checked`]
         if (n.tagName !== "IFRAME" || n.getClientRects().length === 0) return []
-        const inner = /** @type {HTMLIFrameElement} */ (n).contentDocument
-        return !inner || inner.querySelector(SELECTOR) ? [`the controls in the frame ${name} were not checked`] : []
+        return frameHolds(n) ? [`the controls in the frame ${name} were not checked`] : []
       })
       const names = seen.slice(0, maxControls).map((el) => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ""} "${(el.getAttribute("aria-label") || el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 30)}"`)
       return { count: names.length, more: seen.length > maxControls, unseen, names }

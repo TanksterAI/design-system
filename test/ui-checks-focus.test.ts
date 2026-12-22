@@ -206,6 +206,60 @@ describe.skipIf(!available)("checkFocusIndicators in Chromium", () => {
     expect(await run(RING, `<button id=a>1</button><span tabindex=0 aria-hidden=true onfocus="document.getElementById('c').focus()"></span><button id=c>3</button>`)).toEqual([])
   })
 
+  test("a control in a frame that gives focus away is named, however deep the frame, and not the frame", async () => {
+    const framed = (inner: string) => `<iframe id=f title=f srcdoc="${inner.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}"></iframe>`
+    const style = `<style>${RING}</style>`
+    const pass = `${style}<button id=x onfocus="document.getElementById('y').focus()">1</button><button id=y>2</button>`
+    const drop = `${style}<button id=x onfocus="this.blur()">1</button><button id=y>2</button>`
+    const guard = `${style}<span id=x tabindex=0 aria-hidden=true onfocus="document.getElementById('y').focus()"></span><button id=y>2</button>`
+    const left = [expect.stringMatching(/^focus leaves button#x as soon as it arrives.*F55/)]
+    for (const [what, inner] of Object.entries({ pass, drop })) {
+      expect(await run(RING, `<button id=a>1</button>${framed(inner)}<button id=b>2</button>`), what).toEqual(left)
+      expect(await run(RING, `<button id=a>1</button>${framed(framed(inner))}<button id=b>2</button>`), `${what}, nested`).toEqual(left)
+    }
+    expect(await run(RING, `<button id=a>1</button>${framed(guard)}<button id=b>2</button>`)).toEqual([])
+    const shadow = `<button id=a>1</button><div id=h></div><button id=b>2</button><script>h.attachShadow({mode:"open"}).innerHTML=${JSON.stringify(framed(pass))}</script>`
+    expect(await run(RING, shadow)).toEqual(left)
+  })
+
+  test("a frame that loads while the page is walked is watched, and every listener is taken out again", async () => {
+    const p = await browser.newPage()
+    try {
+      await p.addInitScript(() => {
+        const w = window as never as { live: number }
+        w.live = 0
+        const seen = new Set<unknown>()
+        const [add, remove] = [window.addEventListener, window.removeEventListener]
+        window.addEventListener = function (this: Window, n: string, f: never, o: never) { if (n === "focus") { seen.add(f); w.live = seen.size } return add.call(this ?? window, n, f, o) } as never
+        window.removeEventListener = function (this: Window, n: string, f: never, o: never) { if (n === "focus") { seen.delete(f); w.live = seen.size } return remove.call(this ?? window, n, f, o) } as never
+      })
+      const inner = `<style>${RING}</style><button id=x onfocus='document.getElementById("y").focus()'>1</button><button id=y>2</button>`
+      await p.route("http://focus.test/", (route) => route.fulfill({ contentType: "text/html", body: page(RING, `<button id=a onfocus="if(!f.srcdoc)f.srcdoc=f.dataset.later">1</button><button id=c>2</button><button id=d>3</button><iframe id=f title=f data-later="${inner.replaceAll('"', "&quot;")}"></iframe>`) }))
+      await p.goto("http://focus.test/")
+      expect(await checkFocusIndicators(p as never)).toEqual([expect.stringMatching(/^focus leaves button#x/)])
+      expect(await Promise.all(p.frames().map((f) => f.evaluate(() => (window as never as { live: number }).live)))).toEqual([0, 0])
+      expect(await p.evaluate(() => Object.keys(window).filter((k) => k.startsWith("__uiChecks")))).toEqual([])
+      // A walk that fails part-way clears up as well.
+      const keyboard = { press: () => Promise.reject(new Error("closed")) }
+      await expect(checkFocusIndicators({ evaluate: p.evaluate.bind(p), keyboard } as never)).rejects.toThrow("closed")
+      expect(await Promise.all(p.frames().map((f) => f.evaluate(() => (window as never as { live: number }).live)))).toEqual([0, 0])
+    } finally {
+      await p.close()
+    }
+  })
+
+  test("a restore that fails does not leave later checks on the page refused", async () => {
+    const p = await browser.newPage()
+    try {
+      await p.setContent(page(RING, "<details name=g><summary>More</summary>x</details><button>Go</button><script>const d=document.querySelector('details');d.setAttribute=()=>{throw new Error('no')}</script>"))
+      await expect(checkFocusIndicators(p as never)).rejects.toThrow("no")
+      await p.evaluate(() => delete (document.querySelector("details") as never as { setAttribute?: unknown }).setAttribute)
+      await expect(checkFocusIndicators(p as never)).resolves.toBeInstanceOf(Array)
+    } finally {
+      await p.close()
+    }
+  })
+
   test("what a closed disclosure or dialog holds is walked, and both are closed again", async () => {
     const body = "<button id=a>1</button><details name=g><summary>More</summary><button id=in>2</button></details><details name=g open><summary>Two</summary>x</details><dialog id=d><button id=ok autofocus>OK</button><button id=no>No</button></dialog>"
     const p = await browser.newPage()

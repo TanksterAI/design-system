@@ -342,6 +342,15 @@ describe.skipIf(!available)("checkInteractionStates in Chromium", { timeout: 30_
     expect(out).toEqual(["hover", "press"].map((w) => expect.stringMatching(new RegExp(`^in dialog #e: .*button#plain "No": no visible change on ${w}`))))
   })
 
+  test("controls in a frame or shadow root inside another are reported as not checked, at any depth", async () => {
+    const shadow = (inner: string) => `<button>Go</button><div id=h></div><script>const r=h.attachShadow({mode:"open"});${inner}</script>`
+    const said = [expect.stringMatching(/the controls in the shadow root of div#h were not checked/)]
+    expect(await run(GOOD, shadow(`r.innerHTML="<iframe srcdoc='<button>In</button>'></iframe>";`), undefined)).toEqual(said)
+    expect(await run(GOOD, shadow(`r.innerHTML="<p></p>";r.firstChild.attachShadow({mode:"open"}).innerHTML="<button>In</button>";`))).toEqual(said)
+    expect(await run(GOOD, `<button>Go</button><iframe id=f srcdoc="<iframe srcdoc='<button>In</button>'></iframe>"></iframe>`)).toEqual([expect.stringMatching(/the controls in the frame iframe#f were not checked/)])
+    expect(await run(GOOD, shadow(`r.innerHTML="<p>Text</p>";`))).toEqual([])
+  })
+
   test("maxControls ends the walk and says so; it must be a positive integer", async () => {
     const body = Array.from({ length: 4 }, (_, i) => `<button>${i}</button>`).join("")
     const out = await run(GOOD, body, { maxControls: 2 })
