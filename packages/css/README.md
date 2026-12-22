@@ -72,6 +72,8 @@ Which to use:
 - The tile only where the logo stands alone (app and home-screen icons, avatars); the circle only for avatars.
 - The `light/` file on a white or pale page, the plain one on a dark page. A product's symbol keeps its dark tile on both.
 - One moving logo on a screen, and one that plays once on a page: a logo that repeats beside text draws the eye away from it.
+  Even a file that plays once runs for more than five seconds, so beside other content give people a way to pause or
+  hide it (WCAG 2.2.2).
 - Never redraw, recolour or rearrange a logo, or redraw it for a small size: use the file whose job fits. The house line
   in a product lockup is always smaller than the product name.
 
