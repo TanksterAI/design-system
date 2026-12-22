@@ -389,6 +389,70 @@ export async function checkAccessibility(page, options = {}) {
 }
 
 /**
+ * Opens every closed `<details>` in the document at once, so the focus and state checks see what it holds,
+ * and says which dialogs are closed (by position). restoreDisclosures puts it all back.
+ * @param {UiPage} page
+ * @returns {Promise<number[]>}
+ */
+async function openDisclosures(page) {
+  return page.evaluate(() => {
+    const still = new CSSStyleSheet()
+    still.replaceSync("::details-content { transition: none !important; }")
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, still]
+    // An exclusive group (`name`) would close one as the next opens, so names come off meanwhile.
+    const opened = [...document.querySelectorAll("details")].map((d) => /** @type {const} */ ([d, d.open, d.getAttribute("name")]))
+    for (const [d] of opened) d.removeAttribute("name")
+    for (const [d] of opened) d.open = true
+    ;/** @type {any} */ (window).__uiChecksOpened = { still, opened }
+    return [...document.querySelectorAll("dialog")].flatMap((d, i) => (d.open ? [] : [i]))
+  })
+}
+
+/** @param {UiPage} page */
+async function restoreDisclosures(page) {
+  await page.evaluate(() => {
+    const w = /** @type {any} */ (window)
+    if (!w.__uiChecksOpened) return
+    const { still, opened } = w.__uiChecksOpened
+    for (const [d, open, name] of opened) {
+      d.open = open
+      if (name !== null) d.setAttribute("name", name)
+    }
+    document.adoptedStyleSheets = document.adoptedStyleSheets.filter((x) => x !== still)
+    delete w.__uiChecksOpened
+  })
+}
+
+/**
+ * Runs `body` on the page, then inside each closed dialog, opened with showModal() in turn.
+ * @param {UiPage} page
+ * @param {(dialog: number | null, where: string) => Promise<void>} body
+ */
+async function pageAndDialogs(page, body) {
+  const closed = await openDisclosures(page)
+  try {
+    await body(null, "")
+    for (const index of closed) {
+      const id = await page.evaluate((/** @type {number} */ i) => {
+        const dialog = document.querySelectorAll("dialog")[i]
+        if (!dialog || dialog.open) return null
+        dialog.showModal()
+        document.getAnimations().forEach((a) => { try { a.finish() } catch { /* endless */ } })
+        return dialog.id || "(no id)"
+      }, index)
+      if (id === null) continue
+      try {
+        await body(index, `in dialog #${id}: `)
+      } finally {
+        await page.evaluate((/** @type {number} */ i) => document.querySelectorAll("dialog")[i]?.close(), index)
+      }
+    }
+  } finally {
+    await restoreDisclosures(page)
+  }
+}
+
+/**
  * Presses Tab through the page, as a keyboard user does, and reports each stop that shows no focus
  * indicator, or one too faint to count. Each candidate (the control, a parent, a following sibling such
  * as a styled label, the nearest `data-slot`) is compared before and after focus, so a permanent ring or
@@ -396,7 +460,10 @@ export async function checkAccessibility(page, options = {}) {
  * on focus. What focus adds must be painted at 85% opacity or more (a policy threshold of this check,
  * ancestor opacity included) and reach the 3:1 of WCAG 2.2 SC 1.4.11 against the surface beside it, so
  * a ring offset in the background's own colour never stands in for the ring. A border must reach 3:1
- * against both its unfocused colour and the surface. The surface is every ancestor's background colour
+ * against both its unfocused colour and the surface. What nobody can see is no indicator: on a hidden
+ * element or a screen-reader-only label, thinner than 1 px, cut off by the element's own `clip-path`, or
+ * outside the element with no room for it on any side of an ancestor that clips. Nor is one on a parent or
+ * slot that holds several controls, which does not say which of them has focus. The surface is every ancestor's background colour
  * composited in order over white; images, gradients and backdrop filters are not measured, so contrast
  * over glass stays with the token contract. A colour it cannot parse fails ("unparsed").
  *
@@ -404,8 +471,15 @@ export async function checkAccessibility(page, options = {}) {
  * same-origin frames; a cross-origin frame is reported as not checked. Several Tab presses inside one
  * control (a date or time input) count as one stop. It blurs and refocuses each stop once, so focus and
  * blur handlers run. It ends when Tab leaves the page or wraps to the first stop, reports any other
- * return to an earlier stop, and says so when it stops at `maxStops` (default 60, a positive integer)
- * with stops left unchecked.
+ * return to an earlier stop, a control that gives focus away as soon as it gets it (WCAG failure F55), and
+ * says so when it stops at `maxStops` (default 60, a positive integer) with stops left unchecked. Every
+ * `<details>` is opened first, and each closed dialog is opened and walked in turn; popovers and what a
+ * script renders on demand are not opened.
+ *
+ * It recognises an outline, a `box-shadow` ring with a spread and a border that changes colour. Other ways to
+ * show focus fail here though a person may see them: a ring on `::before` or `::after`, a border that only
+ * gets thicker, inverted colours, a heavier underline, a colour that only shows against a gradient. A frame
+ * with nothing to focus in it fails as a stop with no indicator.
  * @param {UiKeyboardPage} page
  * @param {{ maxStops?: number }} [options]
  * @returns {Promise<string[]>}
@@ -415,6 +489,32 @@ export async function checkFocusIndicators(page, options = {}) {
   if (!Number.isInteger(maxStops) || maxStops < 1) throw new RangeError(`checkFocusIndicators: maxStops must be a positive integer, got ${maxStops}`)
   if (!page.keyboard) throw new TypeError("checkFocusIndicators needs a page with a keyboard (Playwright's page)")
   const keyboard = page.keyboard
+  /** @type {string[]} */
+  const out = []
+  let stops = 0
+  let cut = false
+  await pageAndDialogs(page, async (dialog, where) => {
+    const walk = await walkStops(page, keyboard, maxStops, dialog !== null)
+    stops += walk.stops
+    cut ||= walk.truncated
+    out.push(...walk.problems.map((p) => where + p))
+  })
+  if (stops === 0 && !cut) out.push("no focusable control was reached by Tab: nothing was checked, so the page cannot pass")
+  return [...new Set(out)]
+}
+
+/**
+ * One walk through the Tab order, from the top of the page (or of the modal dialog that is open).
+ * @param {UiPage} page
+ * @param {{ press(key: string): Promise<void> }} keyboard
+ * @param {number} maxStops
+ * @param {boolean} modal Focus starts inside a modal dialog, on whatever it focused as it opened, and the
+ *   point Tab starts from cannot be put before that: the walk goes on once round, to the stops before it.
+ * @returns {Promise<{ stops: number, truncated: boolean, problems: string[] }>}
+ */
+async function walkStops(page, keyboard, maxStops, modal) {
+  let laps = modal ? 1 : 0
+  /** @type {string[]} */
   const out = []
   // Start before the first stop even when the page autofocused something: blur it and move the
   // sequential-focus starting point to the top of the document.
@@ -422,6 +522,13 @@ export async function checkFocusIndicators(page, options = {}) {
     const w = /** @type {any} */ (window)
     w.__uiChecksStops = []
     w.__uiChecksPrevious = null
+    w.__uiChecksLanded = null
+    // The control focus last landed on, even if a handler of its own sent focus away again.
+    w.__uiChecksLanding = (/** @type {FocusEvent} */ e) => {
+      const target = e.composedPath()[0]
+      if (target instanceof Element) w.__uiChecksLanded = target
+    }
+    window.addEventListener("focus", w.__uiChecksLanding, true)
     const active = /** @type {HTMLElement | null} */ (document.activeElement)
     active?.blur()
     const selection = getSelection()
@@ -438,6 +545,12 @@ export async function checkFocusIndicators(page, options = {}) {
     await keyboard.press("Tab")
     const verdict = await page.evaluate((/** @type {number} */ limit) => {
       const w = /** @type {any} */ (window)
+      const landed = w.__uiChecksLanded
+      w.__uiChecksLanded = null
+      const nameOf = (/** @type {Element} */ n) => {
+        const slot = n.closest("[data-slot]")?.getAttribute("data-slot") ?? ""
+        return `${n.tagName.toLowerCase()}${slot ? `[data-slot=${slot}]` : ""}${n.id ? `#${n.id}` : ""}`
+      }
       // The focused element, through open shadow roots and same-origin frames.
       let el = /** @type {any} */ (document.activeElement)
       let foreign = false
@@ -453,11 +566,16 @@ export async function checkFocusIndicators(page, options = {}) {
           el = inner.activeElement
         } else break
       }
-      if (!el || el === document.body || el === document.documentElement) return { state: "left" }
+      if (!el || el === document.body || el === document.documentElement) {
+        if (!landed || w.__uiChecksStops.includes(landed)) return { state: "left" }
+        if (w.__uiChecksStops.length >= limit) return { state: "truncated" }
+        w.__uiChecksStops.push(landed)
+        w.__uiChecksPrevious = null
+        return { state: "threw", name: nameOf(landed) }
+      }
       if (el === w.__uiChecksPrevious) return { state: "same" }
       w.__uiChecksPrevious = el
-      const slot = el.closest("[data-slot]")?.getAttribute("data-slot") ?? ""
-      const name = `${el.tagName.toLowerCase()}${slot ? `[data-slot=${slot}]` : ""}${el.id ? `#${el.id}` : ""}`
+      const name = nameOf(el)
       const index = w.__uiChecksStops.indexOf(el)
       if (index === 0) return { state: "wrapped" }
       if (index > 0) return { state: "back", name }
@@ -516,27 +634,49 @@ export async function checkFocusIndicators(page, options = {}) {
         for (let n = /** @type {Element | null} */ (node); n; n = up(n)) o *= parseFloat(getComputedStyle(n).opacity)
         return o
       }
+      /** Whether an ancestor's overflow leaves no room on any side of this box. @param {Element} node @param {DOMRect} box */
+      const clippedAround = (node, box) => {
+        for (let n = node.parentElement; n && n !== doc.body && n !== doc.documentElement; n = n.parentElement) {
+          const o = view.getComputedStyle(n)
+          if (o.overflowX === "visible" && o.overflowY === "visible") continue
+          const edge = n.getBoundingClientRect()
+          const room = [box.left - edge.left - n.clientLeft, box.top - edge.top - n.clientTop, edge.left + n.clientLeft + n.clientWidth - box.right, edge.top + n.clientTop + n.clientHeight - box.bottom]
+          if (room.every((px) => px < 1)) return true
+        }
+        return false
+      }
+      const FOCUSABLE = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, [tabindex]:not([tabindex^="-"])'
+      /** A parent or slot around several controls: what it shows does not say which one has focus. @param {Element} n */
+      const shared = (n) => n !== el && n.contains(el) && [...n.querySelectorAll(FOCUSABLE)].filter((c) => !c.matches(":disabled") && c.getClientRects().length > 0).length > 1
       /** @param {Element} node */
       const read = (node) => {
         const s = view.getComputedStyle(node)
+        const box = node.getBoundingClientRect()
+        // A computed outline on a box that paints nothing (display: none, visibility: hidden, or the 1 px of a
+        // screen-reader-only label) is not an indicator anyone sees.
+        const paints = box.width > 1 && box.height > 1 && s.visibility === "visible"
+        // What is drawn outside the box needs somewhere to show: not clipped by the node itself, nor flush on
+        // all four sides with an ancestor that clips (`overflow`; a fixed box escapes its ancestors').
+        const outside = s.clipPath === "none" && (s.position === "fixed" || !clippedAround(node, box))
         /** @type {{ sig: string, colour: string, inside: boolean }[]} */
         const layers = []
-        if (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0)
+        if (paints && s.outlineStyle !== "none" && parseFloat(s.outlineWidth) >= 1 && (outside || parseFloat(s.outlineOffset) < 0))
           layers.push({ sig: `outline|${s.outlineWidth}|${s.outlineStyle}|${s.outlineColor}`, colour: s.outlineColor, inside: parseFloat(s.outlineOffset) < 0 })
-        if (s.boxShadow !== "none") {
+        if (paints && s.boxShadow !== "none") {
           for (const part of s.boxShadow.split(/,(?![^(]*\))/)) {
             const lengths = part.match(/(-?[\d.]+)px/g)?.map((/** @type {string} */ v) => parseFloat(v)) ?? []
             const colour = part.match(/(?:rgba?|color|oklab|oklch|lab|lch|hsla?)\([^)]*\)/)?.[0]
-            if (lengths.length >= 4 && lengths[3] > 0 && colour) layers.push({ sig: `shadow|${part.trim()}`, colour, inside: /\binset\b/.test(part) })
+            const inside = /\binset\b/.test(part)
+            if (lengths.length >= 4 && lengths[3] >= 1 && colour && (outside || inside)) layers.push({ sig: `shadow|${part.trim()}`, colour, inside })
           }
         }
         const sides = ["Top", "Right", "Bottom", "Left"].map((side) => ({
           colour: /** @type {any} */ (s)[`border${side}Color`],
-          drawn: /** @type {any} */ (s)[`border${side}Style`] !== "none" && parseFloat(/** @type {any} */ (s)[`border${side}Width`]) > 0,
+          drawn: paints && /** @type {any} */ (s)[`border${side}Style`] !== "none" && parseFloat(/** @type {any} */ (s)[`border${side}Width`]) > 0,
         }))
         return { layers, sides }
       }
-      const nodes = [...new Set([el, el.parentElement, el.nextElementSibling, ...(el.nextElementSibling?.querySelectorAll("*") ?? []), el.closest("[data-slot]")].filter((n) => n))].map((n) => /** @type {Element} */ (n))
+      const nodes = [...new Set([el, el.parentElement, el.nextElementSibling, ...(el.nextElementSibling?.querySelectorAll("*") ?? []), el.closest("[data-slot]")].filter((n) => n && !shared(n)))].map((n) => /** @type {Element} */ (n))
       settle()
       const focused = nodes.map(read)
       el.blur()
@@ -584,6 +724,7 @@ export async function checkFocusIndicators(page, options = {}) {
           else strength = Math.max(strength, now[3] * o)
         })
       })
+      w.__uiChecksLanded = null
       return { state: "stop", strength, unparsed, lowContrast, weakBorder, name }
     }, maxStops)
 
@@ -595,7 +736,7 @@ export async function checkFocusIndicators(page, options = {}) {
     }
     repeats = 0
     // Right after the reset the first Tab can land on the browser's own UI rather than the page.
-    if (verdict.state === "left" && press === 0) continue
+    if (verdict.state === "left" && (press === 0 || laps-- > 0)) continue
     if (verdict.state === "left" || verdict.state === "wrapped") {
       ended = true
       break
@@ -610,6 +751,7 @@ export async function checkFocusIndicators(page, options = {}) {
       break
     }
     stops++
+    if (verdict.state === "threw") out.push(`focus leaves ${verdict.name} as soon as it arrives, so nobody can use it from the keyboard (WCAG failure F55)`)
     if (verdict.state === "foreign") out.push(`focus moved into a cross-origin frame (${verdict.name}): the controls inside it were not checked`)
     if (verdict.state !== "stop" || verdict.strength >= 0.85) continue
     if (verdict.unparsed) out.push(`focus indicator on ${verdict.name} has a colour the check cannot parse (unparsed)`)
@@ -619,19 +761,21 @@ export async function checkFocusIndicators(page, options = {}) {
     else out.push(`focus indicator on ${verdict.name} is painted at ${Math.round(verdict.strength * 100)}% opacity: below this check's 85% (SC 1.4.11)`)
   }
   await page.evaluate(() => {
-    delete (/** @type {any} */ (window).__uiChecksStops)
-    delete (/** @type {any} */ (window).__uiChecksPrevious)
+    const w = /** @type {any} */ (window)
+    window.removeEventListener("focus", w.__uiChecksLanding, true)
+    for (const key of ["__uiChecksStops", "__uiChecksPrevious", "__uiChecksLanded", "__uiChecksLanding"]) delete w[key]
   })
-  if (stops === 0 && !truncated) out.push("no focusable control was reached by Tab: nothing was checked, so the page cannot pass")
   if (truncated) out.push(`focus check stopped after ${maxStops} Tab stops with more left unchecked: raise maxStops`)
   else if (!ended) out.push("focus check did not reach the end of the page: later stops were not checked")
-  return [...new Set(out)]
+  return { stops, truncated, problems: out }
 }
 
 /**
  * Controls whose hover and press need no visible change of their own. Text-entry fields and textarea show
  * the I-beam cursor and their focus ring as their interaction, so they are exempt. Range and colour inputs
- * change their value on press, which is not a look, so they are exempt. Hidden inputs are not controls.
+ * change their value on press, which is not a look, so they are exempt. What is already chosen (a checked
+ * radio, the selected tab, the current page's link) has nothing left to do, so it is exempt too. Hidden
+ * inputs are not controls.
  * Anything a product marks with `data-hover-exempt` is exempt too. A product may add selectors through the
  * `hoverExempt` option; the list is never shortened. Everything else that is interactive must change, a
  * native select included.
@@ -641,21 +785,52 @@ export const HOVER_EXEMPT = [
   'input[type="hidden"]',
   "textarea",
   'input[type="range"], input[type="color"]',
+  'input[type="radio"]:checked, [role="radio"][aria-checked="true"], [role="tab"][aria-selected="true"], [aria-current]:not([aria-current="false"])',
   "[data-hover-exempt]",
 ]
 
 /**
+ * Makes `checkInteractionStates` stop presses before any of the page's own handlers: call it before
+ * `page.goto`. It adds a script that runs in each new document ahead of the page's scripts and puts the
+ * cancelling listeners on `window` first; they do nothing until the check switches them on.
+ * @param {{ addInitScript(script: () => void): Promise<unknown> }} page Playwright's page
+ */
+export async function guardInteractions(page) {
+  await page.addInitScript(() => {
+    const guard = { on: false }
+    Object.defineProperty(window, "__uiChecksGuard", { value: guard })
+    for (const name of ["click", "submit", "pointerdown", "pointerup", "mousedown", "mouseup", "auxclick", "dblclick"])
+      window.addEventListener(name, (e) => {
+        if (!guard.on) return
+        e.preventDefault()
+        e.stopImmediatePropagation()
+      }, true)
+  })
+}
+
+/**
  * Moves the mouse over each interactive control and presses it, and reports the ones whose look does not
  * change: hovering must change colour, background, border, shadow, outline, text decoration, opacity or
- * transform; pressing (mouse down) must change it again from the hovered look. A colour counts as changed
+ * transform (`scale`, `translate` and `rotate` too); pressing (mouse down) must change it again from the hovered look. A colour counts as changed
  * from 8/255 per channel; other values compare as written. The control, its parent, its next sibling (a
  * styled label) and its nearest `data-slot` are all measured, so a control styled by its wrapper counts.
  * Disabled controls (`disabled` or `aria-disabled="true"`) are not hovered; they must be marked inactive
  * (a faded look, `cursor: not-allowed` or `pointer-events: none`), must not show the pointer cursor, and
  * must not trap focus: a native disabled control is never focusable, and an `aria-disabled` one that can
  * be focused must let Tab move on. Controls in `HOVER_EXEMPT` (and `hoverExempt`) skip hover and press.
- * Clicks, submits and pointer and mouse down, up and double-click events are cancelled while it runs, so nothing is submitted, followed or toggled by a handler; it does use a real mouse, so
- * `:hover` and `:active` apply, and a control covered by another element at its centre is reported.
+ * Only what is painted counts: a colour of an outline, border or decoration that is not drawn, or of a
+ * hidden element, is no change. Elements are compared by identity, so a handler may add or remove nodes;
+ * a control that is itself removed or replaced is reported.
+ * Clicks, submits and pointer and mouse down, up and double-click events are cancelled in the capture
+ * phase while it runs. On a page that was already open, a capture listener the page itself put on `window`
+ * runs first and is not stopped: call `guardInteractions(page)` before `page.goto` (`defineUiChecks` does)
+ * and it is. Hover, focus and key handlers always run, so use test data, never a live account.
+ * It uses a real mouse, so `:hover` and `:active` apply, and a control covered by another element at its
+ * centre is reported.
+ * A focusable region that is not a control (a scrolling table, a tab panel) has nothing to press and is not
+ * asked for either change. Every `<details>` is opened first, and each closed dialog is opened and checked in
+ * turn; popovers are not. A page with no control at all is reported, and so are controls in an open shadow
+ * root or a frame, which it cannot measure.
  * Stops at `maxControls` (default 200, a positive integer) and says so.
  * @param {UiMousePage} page
  * @param {{ hoverExempt?: string[], maxControls?: number }} [options]
@@ -665,12 +840,36 @@ export async function checkInteractionStates(page, options = {}) {
   const maxControls = options.maxControls ?? 200
   if (!Number.isInteger(maxControls) || maxControls < 1) throw new RangeError(`checkInteractionStates: maxControls must be a positive integer, got ${maxControls}`)
   const exempt = [...HOVER_EXEMPT, ...(options.hoverExempt ?? [])].join(",")
+  /** @type {string[]} */
+  const out = []
+  let checked = 0
+  let more = false
+  await pageAndDialogs(page, async (dialog, where) => {
+    const round = await pressControls(page, { exempt, limit: maxControls - checked, dialog })
+    checked += round.count
+    more ||= round.more
+    out.push(...round.problems.map((p) => where + p))
+  })
+  if (checked === 0 && !more && !out.length) out.push("no interactive control was found: nothing was checked, so the page cannot pass")
+  if (more) out.push(`stopped after ${maxControls} controls with more left unchecked; raise maxControls`)
+  return out
+}
+
+/**
+ * checkInteractionStates on the page, or on the dialog at position `dialog`, already open.
+ * @param {UiMousePage} page
+ * @param {{ exempt: string, limit: number, dialog: number | null }} options
+ * @returns {Promise<{ count: number, more: boolean, problems: string[] }>}
+ */
+async function pressControls(page, { exempt, limit, dialog }) {
+  /** @type {string[]} */
   const out = []
   const total = await page.evaluate(
-    (/** @type {{ maxControls: number }} */ { maxControls }) => {
-      const SELECTOR = 'a[href], button, input, select, textarea, summary, [role="button"], [role="link"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"], [role="menuitem"], [role="option"], [tabindex]:not([tabindex^="-"])'
+    (/** @type {{ maxControls: number, dialog: number | null }} */ { maxControls, dialog }) => {
+      const SELECTOR = 'a[href], button, input, select, textarea, summary, [role="button"], [role="link"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"], [role="menuitem"], [role="option"]'
       document.querySelectorAll("[data-ui-checks-state]").forEach((n) => n.removeAttribute("data-ui-checks-state"))
-      const seen = [...document.querySelectorAll(SELECTOR)].filter((el) => {
+      const root = dialog === null ? document : document.querySelectorAll("dialog")[dialog]
+      const seen = [...root.querySelectorAll(SELECTOR)].filter((el) => {
         const r = el.getBoundingClientRect()
         const s = getComputedStyle(el)
         return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && !el.closest("[inert]") && !el.matches('input[type="hidden"]')
@@ -678,28 +877,65 @@ export async function checkInteractionStates(page, options = {}) {
       seen.slice(0, maxControls).forEach((el, i) => el.setAttribute("data-ui-checks-state", String(i)))
       // Cancel every click while the check presses things.
       const stop = (/** @type {Event} */ e) => { e.preventDefault(); e.stopImmediatePropagation() }
-      const EVENTS = ["click", "submit", "pointerdown", "pointerup", "mousedown", "mouseup", "auxclick", "dblclick"];
-      /** @type {any} */ (window).__uiChecksStop = stop;
-      for (const name of EVENTS) window.addEventListener(name, stop, true)
-      return { count: Math.min(seen.length, maxControls), more: seen.length > maxControls }
+      const w = /** @type {any} */ (window)
+      // guardInteractions put its listeners in before the page's own scripts ran, so they come first.
+      if (w.__uiChecksGuard) w.__uiChecksGuard.on = true
+      else {
+        w.__uiChecksStop = stop
+        for (const name of ["click", "submit", "pointerdown", "pointerup", "mousedown", "mouseup", "auxclick", "dblclick"]) window.addEventListener(name, stop, true)
+      }
+      // Controls this check cannot mark or measure: say so rather than pass without them.
+      const unseen = [...root.querySelectorAll("*")].flatMap((n) => {
+        const name = n.tagName.toLowerCase() + (n.id ? `#${n.id}` : "")
+        if (n.shadowRoot?.querySelector(SELECTOR)) return [`the controls in the shadow root of ${name} were not checked`]
+        if (n.tagName !== "IFRAME" || n.getClientRects().length === 0) return []
+        const inner = /** @type {HTMLIFrameElement} */ (n).contentDocument
+        return !inner || inner.querySelector(SELECTOR) ? [`the controls in the frame ${name} were not checked`] : []
+      })
+      return { count: Math.min(seen.length, maxControls), more: seen.length > maxControls, unseen }
     },
-    { maxControls },
+    { maxControls: limit, dialog },
   )
-  const snapshot = (/** @type {number} */ index) =>
-    page.evaluate((/** @type {number} */ i) => {
+  out.push(...total.unseen)
+  /**
+   * The look of a control and what may show its state. `start` picks the elements to watch (the control at
+   * rest) and later snapshots read those same elements, by identity, so a handler that adds or removes a
+   * node cannot shift the comparison onto another one. Descendants added since come last, as `added`.
+   */
+  const snapshot = (/** @type {number} */ index, start = false) =>
+    page.evaluate((/** @type {{ i: number, start: boolean }} */ { i, start }) => {
+      const w = /** @type {any} */ (window)
       const el = document.querySelector(`[data-ui-checks-state="${i}"]`)
       if (!el) return null
       document.getAnimations().forEach((a) => { try { a.finish() } catch { /* endless */ } })
       // The control, its descendants (a hover on an icon inside it is a change to the control), its parent, next sibling and slot.
-      const nodes = [...new Set([el, ...el.querySelectorAll("*"), el.parentElement, el.nextElementSibling, el.closest("[data-slot]")].filter((n) => n))].map((n) => /** @type {Element} */ (n))
-      return nodes.map((node) => {
+      if (start) w.__uiChecksWatched = [...new Set([el, ...el.querySelectorAll("*"), el.parentElement, el.nextElementSibling, el.closest("[data-slot]")].filter((n) => n))]
+      const watched = /** @type {Element[]} */ (w.__uiChecksWatched)
+      /** What a node paints, or null when it paints nothing. A colour nothing is drawn in is null. */
+      const look = (/** @type {Element} */ node) => {
         const s = getComputedStyle(node)
+        const box = node.getBoundingClientRect()
+        if (!node.isConnected || box.width === 0 || box.height === 0 || s.visibility !== "visible") return null
+        let opacity = 1
+        for (let n = /** @type {Element | null} */ (node); n; n = n.parentElement) opacity *= parseFloat(getComputedStyle(n).opacity)
+        if (opacity === 0) return null
+        const sides = ["Top", "Right", "Bottom", "Left"].map((side) => {
+          const width = /** @type {any} */ (s)[`border${side}Width`]
+          const drawn = /** @type {any} */ (s)[`border${side}Style`] !== "none" && parseFloat(width) > 0
+          return { width: drawn ? width : "0px", colour: drawn ? /** @type {any} */ (s)[`border${side}Color`] : null }
+        })
+        const outlined = s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0
+        const decorated = s.textDecorationLine !== "none"
         return {
-          colours: [s.color, s.backgroundColor, s.borderTopColor, s.borderRightColor, s.borderBottomColor, s.borderLeftColor, s.outlineColor, s.textDecorationColor],
-          other: [s.backgroundImage, s.boxShadow, s.outlineStyle + s.outlineWidth, s.borderTopWidth + s.borderRightWidth + s.borderBottomWidth + s.borderLeftWidth, s.transform, s.textDecorationLine, s.opacity, s.filter].join("|"),
+          colours: [s.color, s.backgroundColor, ...sides.map((side) => side.colour), outlined ? s.outlineColor : null, decorated ? s.textDecorationColor : null],
+          other: [s.backgroundImage, s.boxShadow, outlined ? s.outlineStyle + s.outlineWidth : "none", ...sides.map((side) => side.width), s.transform, s.scale, s.translate, s.rotate, s.textDecorationLine, s.opacity, s.filter].join("|"),
         }
-      })
-    }, index)
+      }
+      return {
+        watched: watched.map((node) => ({ gone: !node.isConnected, look: look(node) })),
+        added: [...el.querySelectorAll("*")].filter((n) => !watched.includes(n)).map(look),
+      }
+    }, { i: index, start })
   /** True when two snapshots differ visibly. Runs here: colours were already computed by the browser, so compare their numbers. */
   const differs = async (/** @type {any} */ a, /** @type {any} */ b) =>
     page.evaluate(
@@ -720,21 +956,37 @@ export async function checkInteractionStates(page, options = {}) {
         }
         // Fails closed: a colour the canvas cannot read is "unverifiable", never a pass and never a change.
         let unverifiable = false
-        for (let n = 0; n < a.length; n++) {
-          if (a[n].other !== b[n].other) return "changed"
-          for (let k = 0; k < a[n].colours.length; k++) {
-            const x = a[n].colours[k]
-            const y = b[n].colours[k]
-            if (x === y) continue
+        const changed = (/** @type {any} */ was, /** @type {any} */ is) => {
+          if (was.other !== is.other) return true
+          for (let k = 0; k < was.colours.length; k++) {
+            const x = was.colours[k]
+            const y = is.colours[k]
+            // Nothing is drawn in a null colour. Where one side draws and the other does not, `other` differs.
+            if (x === y || x === null || y === null) continue
             const px = rgba(x)
             const py = rgba(y)
             if (!px || !py) {
               unverifiable = true
               continue
             }
-            if (Math.max(Math.abs(px[0] - py[0]), Math.abs(px[1] - py[1]), Math.abs(px[2] - py[2]), Math.abs(px[3] - py[3])) >= 8) return "changed"
+            if (Math.max(Math.abs(px[0] - py[0]), Math.abs(px[1] - py[1]), Math.abs(px[2] - py[2]), Math.abs(px[3] - py[3])) >= 8) return true
           }
+          return false
         }
+        // Nodes taken out and nodes put in since: a handler that re-renders the same look swaps one for the other.
+        const out = a.added.filter(Boolean)
+        const put = b.added.filter(Boolean)
+        for (let n = 0; n < a.watched.length; n++) {
+          const was = a.watched[n]
+          const is = b.watched[n]
+          if (is.gone !== was.gone) {
+            if (was.look) out.push(was.look)
+            if (is.look) put.push(is.look)
+          } else if (!was.look !== !is.look) return "changed"
+          else if (was.look && changed(was.look, is.look)) return "changed"
+        }
+        if (out.length !== put.length) return "changed"
+        for (let n = 0; n < out.length; n++) if (changed(out[n], put[n])) return "changed"
         return unverifiable ? "unverifiable" : "same"
       },
       { a, b },
@@ -771,8 +1023,8 @@ export async function checkInteractionStates(page, options = {}) {
           const hit = document.elementFromPoint(x, y)
           const covered = !hit || !(hit === el || el.contains(hit) || hit.contains(el))
           // A resting point for the mouse that is off the control, its parent and its slot, and off every control.
-          // The body and html contain every point, so they never count as the control's own box.
-          const near = [el, el.parentElement, el.closest("[data-slot]")].filter((n) => n && n !== document.body && n !== document.documentElement)
+          // The body, html and an open dialog (its backdrop) contain every point, so they never count as the control's own box.
+          const near = [el, el.parentElement, el.closest("[data-slot]")].filter((n) => n && n !== document.body && n !== document.documentElement && !n.matches("dialog"))
           const INTERACTIVE = 'a[href], button, input, select, textarea, summary, label, [role], [tabindex]'
           /** @type {{ x: number, y: number } | null} */
           let rest = null
@@ -832,14 +1084,17 @@ export async function checkInteractionStates(page, options = {}) {
         active?.blur()
       })
       await page.mouse.move(info.rest.x, info.rest.y)
-      const rest = await snapshot(i)
+      const rest = await snapshot(i, true)
       await page.mouse.move(info.x, info.y)
       const hovered = await snapshot(i)
       await page.mouse.down()
       const pressed = await snapshot(i)
       await page.mouse.up()
       await page.mouse.move(info.rest.x, info.rest.y)
-      if (!rest || !hovered || !pressed) continue
+      if (!rest || !hovered || !pressed) {
+        out.push(`${info.name}: the control was removed or replaced while it was hovered or pressed, so its states were not measured`)
+        continue
+      }
       const hover = await differs(rest, hovered)
       const press = await differs(hovered, pressed)
       if (hover === "unverifiable" || press === "unverifiable") out.push(`${info.name}: a colour could not be read, so its hover or press change is unverifiable`)
@@ -851,6 +1106,8 @@ export async function checkInteractionStates(page, options = {}) {
   } finally {
     await page.evaluate(() => {
       const w = /** @type {any} */ (window)
+      if (w.__uiChecksGuard) w.__uiChecksGuard.on = false
+      delete w.__uiChecksWatched
       if (w.__uiChecksStop) {
         for (const name of ["click", "submit", "pointerdown", "pointerup", "mousedown", "mouseup", "auxclick", "dblclick"]) window.removeEventListener(name, w.__uiChecksStop, true)
         delete w.__uiChecksStop
@@ -860,8 +1117,7 @@ export async function checkInteractionStates(page, options = {}) {
       active?.blur()
     })
   }
-  if (total.more) out.push(`stopped after ${maxControls} controls with more left unchecked; raise maxControls`)
-  return out
+  return { count: total.count, more: total.more, problems: out }
 }
 
 /**
@@ -895,6 +1151,7 @@ export function defineUiChecks(test, expect, config) {
         }
         if (config.states) {
           test(`${route} changes on hover and press and handles disabled controls`, async ({ page }) => {
+            await guardInteractions(/** @type {any} */ (page))
             await page.goto(route)
             expect(await checkInteractionStates(/** @type {UiMousePage} */ (page), typeof config.states === "object" ? config.states : {})).toEqual([])
           })

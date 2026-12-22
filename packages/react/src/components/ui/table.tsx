@@ -85,7 +85,7 @@ function TableHead({
         <a
           data-slot="table-sort"
           href={sortHref}
-          className="inline-flex min-h-6 items-center gap-1 rounded-sm underline decoration-dotted underline-offset-4 outline-none hover:text-foreground hover:decoration-solid focus-visible:ring-3 focus-visible:ring-ring"
+          className="inline-flex min-h-6 items-center gap-1 rounded-sm underline decoration-dotted underline-offset-4 outline-none hover:text-foreground hover:decoration-solid active:not-aria-[haspopup]:scale-[0.97] focus-visible:ring-3 focus-visible:ring-ring"
         >
           {children}
           {Icon ? <Icon aria-hidden="true" className="size-3.5 shrink-0" /> : null}

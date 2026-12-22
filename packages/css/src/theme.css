@@ -266,7 +266,7 @@
  *   list rows (SettingRow)                    --density-row-min, --density-row-py
  *   Field                                     --density-field-gap
  * Compact never goes under 2rem (32 px) for a control, well above the 24 px target floor, and it applies
- * only where the primary pointer is fine: under (pointer: coarse) compact keeps the default sizes, so a
+ * only where the primary pointer is not coarse: under (pointer: coarse) compact keeps the default sizes, so a
  * touch screen is never made smaller. Comfortable is 2.75rem (44 px) for products that want that larger
  * target everywhere. These rules are unlayered on purpose: they must beat the component utilities
  * (h-10, py-2.5), which are in a layer, and a nested attribute beats its ancestor's through the cascade
@@ -652,17 +652,16 @@
     background-color: Highlight;
     box-shadow: none;
   }
-  @supports (anchor-name: --spark) {
-    [data-spark-scope] :is(label:has(:checked), [aria-selected="true"]) {
-      color: HighlightText;
-    }
+  /* The browser paints a plate behind text here, in the fill's own Highlight or over it, which hid the
+     words; the chosen item opts out, so its colours are set all the way down. */
+  [data-spark-scope] :is(label:has(:checked), [aria-selected="true"], label:has(:checked) *, [aria-selected="true"] *) {
+    forced-color-adjust: none;
+    color: HighlightText;
   }
   /* Without anchor positioning there is no indicator, so the chosen item carries the fill itself. */
   @supports not (anchor-name: --spark) {
     [data-spark-scope] :is(label:has(:checked), [aria-selected="true"]) {
-      forced-color-adjust: none;
       background-color: Highlight;
-      color: HighlightText;
     }
   }
 }

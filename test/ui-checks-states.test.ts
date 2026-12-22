@@ -2,11 +2,12 @@
 // hover and press change passes, text fields and `data-hover-exempt` are exempt, disabled controls must be
 // marked inactive and must not trap focus, and clicks are cancelled while it runs. Uses Playwright's own
 // Chromium, or CHROMIUM_PATH; with neither the suite is skipped. No screenshots, so no baselines.
-import { existsSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
+import path from "node:path"
 import { afterAll, beforeAll, describe, expect, test } from "vitest"
 import { chromium, type Browser, type Page } from "playwright"
 
-const { checkInteractionStates, HOVER_EXEMPT } = await import("../packages/css/dist/ui-checks.mjs")
+const { checkInteractionStates, guardInteractions, HOVER_EXEMPT } = await import("../packages/css/dist/ui-checks.mjs")
 
 const executablePath = process.env.CHROMIUM_PATH
 const available = executablePath ? existsSync(executablePath) : existsSync(chromium.executablePath())
@@ -47,7 +48,7 @@ describe.skipIf(!available)("checkInteractionStates in Chromium", { timeout: 30_
   })
 
   test("each listed property counts: shadow, outline, border, transform", async () => {
-    for (const hover of ["box-shadow:0 0 0 2px #00f", "outline:2px solid #00f", "border-color:#f00", "transform:scale(1.1)"]) {
+    for (const hover of ["box-shadow:0 0 0 2px #00f", "outline:2px solid #00f", "border-color:#f00", "transform:scale(1.1)", "scale:1.1", "translate:0 2px", "rotate:5deg"]) {
       expect(await run(`button{border:2px solid #999}button:hover{${hover}}button:active{${hover};background:#ccc}`, "<button>Go</button>"), hover).toEqual([])
     }
   })
@@ -162,10 +163,95 @@ describe.skipIf(!available)("checkInteractionStates in Chromium", { timeout: 30_
     expect(await run("", "<fieldset disabled><button>Go</button></fieldset>")).toEqual([expect.stringMatching(/not marked inactive/)])
   })
 
+  const NEITHER = [expect.stringMatching(/no visible change on hover/), expect.stringMatching(/no visible change on press/)]
+
+  test("a colour nothing is drawn in is not a visible change", async () => {
+    for (const [none, prop] of [["outline:none", "outline-color"], ["border:0 solid #000", "border-color"], ["border:3px none #000", "border-color"], ["text-decoration-line:none", "text-decoration-color"]]) {
+      expect(await run(`button{${none};background:#ddd}button:hover{${prop}:#f00}button:active{${prop}:#00f}`, "<button>Go</button>"), `${none}; ${prop}`).toEqual(NEITHER)
+    }
+    // Drawn, the same colours count.
+    expect(await run("button{outline:2px solid #000}button:hover{outline-color:#f00}button:active{outline-color:#00f}", "<button>Go</button>")).toEqual([])
+    expect(await run("button{text-decoration:underline #000}button:hover{text-decoration-color:#f00}button:active{text-decoration-color:#00f}", "<button>Go</button>")).toEqual([])
+  })
+
+  test("a hidden neighbour's change is not seen; one that appears is", async () => {
+    for (const hide of ["display:none", "visibility:hidden", "opacity:0"]) {
+      expect(await run(`button{background:#ddd}b{${hide}}button:hover+b{background:#f00}button:active+b{background:#00f}`, "<button>Go</button><b>x</b>"), hide).toEqual(NEITHER)
+    }
+    expect(await run("b{visibility:hidden}button:hover+b{visibility:visible}button:active+b{color:#f00}", "<button>Go</button><b>x</b>")).toEqual([])
+  })
+
+  test("elements are compared by identity: a handler that removes or re-renders one neither throws nor hides a missing change", async () => {
+    const removesNext = `<button onmouseenter="this.nextElementSibling.tagName==='SPAN'&&this.nextElementSibling.remove()">Go</button><span></span><p style="color:red">Next</p>`
+    expect(await run("button{background:#ddd}", removesNext)).toEqual(NEITHER)
+    expect(await run(GOOD, removesNext)).toEqual([])
+    const rerenders = `<button onmouseenter="this.innerHTML='<i>Go</i>'"><i>Go</i></button>`
+    expect(await run("button{background:#ddd}", rerenders)).toEqual(NEITHER)
+    expect(await run("button{background:#ddd}button:active{background:#888}", `<button onmouseenter="this.innerHTML='<i>Go</i><b>now</b>'"><i>Go</i></button>`)).toEqual([])
+  })
+
+  test("a page where nothing could be checked is reported, not passed", async () => {
+    expect(await run("", "<h1>Not found</h1>")).toEqual([expect.stringMatching(/no interactive control was found/)])
+    const shadow = `<button>Go</button><div id=host></div><script>host.attachShadow({mode:"open"}).innerHTML="<button>In</button>"</script>`
+    expect(await run(GOOD, shadow)).toEqual([expect.stringMatching(/shadow root of div#host were not checked/)])
+    expect(await run(GOOD, `<button>Go</button><iframe id=f srcdoc="<button>In</button>"></iframe><iframe srcdoc="<p>Text</p>"></iframe>`)).toEqual([expect.stringMatching(/frame iframe#f were not checked/)])
+  })
+
+  test("a focusable region that is not a control is not asked for a change", async () => {
+    expect(await run(GOOD, "<button>Go</button><div tabindex=0 role=region aria-label=Table>Rows</div>")).toEqual([])
+  })
+
+  test("what a closed disclosure or dialog holds is checked, and both are closed again", async () => {
+    const css = `${GOOD}summary:hover{color:#f00}summary:active{color:#00f}#in,#no{background:#ddd!important}`
+    const out = await run(css, "<details><summary>More</summary><button id=in>In</button></details><dialog id=d><button id=ok>OK</button><button id=no>No</button></dialog>", undefined, async (p) => {
+      expect(await p.evaluate(() => document.querySelector("details")!.open || document.querySelector("dialog")!.open)).toBe(false)
+    })
+    expect(out).toEqual([
+      ...["hover", "press"].map((w) => expect.stringMatching(new RegExp(`^details>button#in "In": no visible change on ${w}`))),
+      ...["hover", "press"].map((w) => expect.stringMatching(new RegExp(`^in dialog #d: .*button#no "No": no visible change on ${w}`))),
+    ])
+  })
+
+  test("a control that is replaced while it is hovered is reported, not skipped", async () => {
+    expect(await run(GOOD, `<button onmouseenter="this.replaceWith(Object.assign(document.createElement('button'),{textContent:'Go'}))">Go</button>`)).toEqual([expect.stringMatching(/button "Go": the control was removed or replaced/)])
+  })
+
+  test("guardInteractions stops a press before the page's own capture listener on window", async () => {
+    const html = doc(GOOD, `<script>document.title='';for(const n of ['pointerdown','mousedown','mouseup','click'])addEventListener(n,()=>{document.title+=n[0]},true)</script><button>Go</button>`)
+    const visit = async (guard: boolean) => {
+      const p = await browser.newPage()
+      try {
+        await p.route("http://guard.test/", (route) => route.fulfill({ contentType: "text/html", body: html }))
+        if (guard) await guardInteractions(p)
+        await p.goto("http://guard.test/")
+        expect(await checkInteractionStates(p as never)).toEqual([])
+        const during = await p.title()
+        await p.mouse.click(40, 40)
+        return { during, after: await p.title() }
+      } finally {
+        await p.close()
+      }
+    }
+    // Without it the page's listener came first and ran: the limit the documentation states.
+    expect((await visit(false)).during).not.toBe("")
+    const guarded = await visit(true)
+    expect(guarded.during).toBe("")
+    // Switched off afterwards: the page works again.
+    expect(guarded.after).toBe("pmmc")
+  })
+
   test("maxControls ends the walk and says so; it must be a positive integer", async () => {
     const body = Array.from({ length: 4 }, (_, i) => `<button>${i}</button>`).join("")
     const out = await run(GOOD, body, { maxControls: 2 })
     expect(out).toEqual([expect.stringMatching(/stopped after 2 controls/)])
     await expect(run("", body, { maxControls: 0 })).rejects.toThrow(/positive integer/)
   })
+})
+
+test("the audit skill describes the exemptions the check has", () => {
+  const skill = readFileSync(path.join(import.meta.dirname, "../.claude/skills/ui-states-audit/SKILL.md"), "utf8")
+  expect(HOVER_EXEMPT.join(",")).not.toMatch(/\bselect\b/)
+  const exempt = /every control; ([^)]*?) are exempt/.exec(skill)?.[1]
+  expect(exempt).toBeTruthy()
+  expect(exempt).not.toContain("select")
 })

@@ -168,7 +168,7 @@ describe("ui-checks (@tanksterai/css/ui-checks)", async () => {
   test("is exported with its types, and ships with the package", () => {
     expect(pkg.exports["./ui-checks"]).toEqual({ types: "./dist/ui-checks.d.mts", default: "./dist/ui-checks.mjs" })
     expect(existsSync(new URL("../packages/css/dist/ui-checks.d.mts", import.meta.url))).toBe(true)
-    expect(Object.keys(checks).sort()).toEqual(["AXE_TAGS", "HOVER_EXEMPT", "UI_CHECK_WIDTHS", "checkAccessibility", "checkFocusIndicators", "checkInteractionStates", "checkLayout", "defineUiChecks", "finishAnimations", "layoutProblems"])
+    expect(Object.keys(checks).sort()).toEqual(["AXE_TAGS", "HOVER_EXEMPT", "UI_CHECK_WIDTHS", "checkAccessibility", "checkFocusIndicators", "checkInteractionStates", "checkLayout", "defineUiChecks", "finishAnimations", "guardInteractions", "layoutProblems"])
   })
 
   test("imports nothing at load time, so it runs where Playwright sends it", () => {

@@ -127,24 +127,29 @@ describe("colours come only from the tokens", () => {
     const FADED = /(?:focus|focus-visible|focus-within):(?:ring|outline)-(?:ring\/\d|\[color-mix\(in_oklab,var\(--ring\),transparent)|(?:^|[\s"'`])outline-ring\/\d/
     // The stylesheet and recipe sources too: a ring role at partial strength in a focus rule or an outline colour.
     const FADED_CSS = /:focus(?:-visible|-within)?[^{]*\{[^}]*(?:color-mix\([^)]*var\(--ring\)[^)]*transparent|ring\/\d)|(?:^|[\s:])outline-ring\/\d/
-    const offenders = filesUnder(REACT, /\.(tsx|ts)$/).flatMap((file) =>
-      readFileSync(file, "utf8")
-        .split("\n")
-        .map((line, i) => ({ line, at: `${rel(file)}:${i + 1}` }))
-        .filter(({ line }) => FADED.test(line))
-        .map(({ at }) => at),
-    )
+    // The width and the colour can be separate classes, on separate lines: `focus-visible:ring-3 ring-ring/40`
+    // draws the same faded ring. So a source that gives any focus state a ring width may not name a faded ring.
+    const FOCUS_WIDTH = /focus(?:-visible|-within)?\]?:ring-(?:\d|\[\d)/
+    const FADED_RING = /(?<![\w-])ring-(?:ring\/\d|\[color-mix\(in_oklab,var\(--ring\),transparent)/
+    const faded = (source: string) => FADED.test(source) || (FOCUS_WIDTH.test(source) && FADED_RING.test(source))
+    const offenders = filesUnder(REACT, /\.(tsx|ts)$/).flatMap((file) => {
+      const source = readFileSync(file, "utf8")
+      if (!faded(source)) return []
+      return source.split("\n").flatMap((line, i) => (FADED.test(line) || FADED_RING.test(line) ? [`${rel(file)}:${i + 1}`] : []))
+    })
     const cssOffenders = [...filesUnder(CSS, /\.css$/), ...filesUnder(path.join(CSS, "recipes"), /\.(html|json)$/)].flatMap((file) => {
       // One line only: tankster.css still emits the input halo 1.10.0 shipped (removing a class is breaking). No
       // component may use it: the scan of the React sources above has no such exception.
       const source = readFileSync(file, "utf8").replace('@source inline("focus-visible:ring-[color-mix(in_oklab,var(--ring),transparent_60%)]");', "")
-      return [FADED, FADED_CSS].some((re) => re.test(source.replace(/\s+/g, " "))) ? [rel(file)] : []
+      return faded(source.replace(/\s+/g, " ")) || FADED_CSS.test(source.replace(/\s+/g, " ")) ? [rel(file)] : []
     })
     expect(offenders).toEqual([])
     expect(cssOffenders).toEqual([])
     // The rule catches the forms it is meant to.
     for (const bad of ["focus-visible:ring-ring/40", "focus:ring-ring/50", "focus-within:ring-ring/30", "focus-visible:ring-[color-mix(in_oklab,var(--ring),transparent_60%)]", "@apply border-border outline-ring/50;", "focus-visible:outline-ring/50"]) expect(FADED.test(bad), bad).toBe(true)
     for (const ok of ["focus-visible:ring-ring", "ring-ring/40", "focus-visible:ring-[3px]", "@apply border-border outline-ring;"]) expect(FADED.test(ok), ok).toBe(false)
+    for (const bad of ["focus-visible:ring-3 ring-ring/40", '"focus-visible:ring-[3px]",\n  "ring-[color-mix(in_oklab,var(--ring),transparent_60%)]"', "has-[:focus-visible]:ring-3 ring-ring/50"]) expect(faded(bad), bad).toBe(true)
+    for (const ok of ["ring-ring/40", "focus-visible:ring-3 focus-visible:ring-ring", "focus-visible:ring-3 ring-ring"]) expect(faded(ok), ok).toBe(false)
     expect(FADED_CSS.test("a:focus-visible { box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 40%, transparent) }")).toBe(true)
     expect(FADED_CSS.test("a:focus-visible { box-shadow: 0 0 0 3px var(--ring) }")).toBe(false)
     expect(FADED_CSS.test("  @apply border-border outline-ring/50;")).toBe(true)

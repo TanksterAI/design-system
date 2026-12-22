@@ -45,7 +45,7 @@ export const AccessibilityStatement: Story = {
           <h2 className="m-0 text-lg font-semibold">Feedback and contact information</h2>
           <p className="m-0">
             If you need information in a different format, or you find a problem, email{" "}
-            <a className="text-brand-text underline underline-offset-3" href="mailto:accessibility@example.com">
+            <a className="text-brand-text underline underline-offset-3 hover:text-foreground" href="mailto:accessibility@example.com">
               [contact address]
             </a>
             . We will reply within [number] working days.

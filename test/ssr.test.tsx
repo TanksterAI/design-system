@@ -750,6 +750,31 @@ describe("HTML recipes", () => {
     expect(placeholders(recipeMarkup('<dialog id="a"></dialog><dialog id="b"></dialog>'))).toEqual(["{{dialog-id-1}}", "{{dialog-id-2}}"])
   })
 
+  test("a disabled tab or work token has no press to show", () => {
+    const press = /active:/
+    const tab = (disabled: boolean) => renderToString(<ui.Tabs defaultValue="a"><ui.TabsTrigger value="b" disabled={disabled}>B</ui.TabsTrigger></ui.Tabs>)
+    const token = (disabled: boolean) => renderToString(<ui.WorkToken repo="r" disabled={disabled} />)
+    for (const html of [tab, token]) {
+      expect(html(false)).toMatch(press)
+      expect(html(true)).not.toMatch(press)
+    }
+  })
+
+  test("chart recipes carry the {{chart-id}} placeholder wherever the id goes, and list it", () => {
+    for (const id of ["patterns-chart--line-chart", "patterns-chart--bar-chart"]) {
+      const recipe = readFileSync(path.join(RECIPES, `${id}.html`), "utf8")
+      expect(attributes(recipe, /<svg[^>]*role="img"[^>]*>/), id).toMatchObject({ "aria-labelledby": "{{chart-id}}-title", "aria-describedby": "{{chart-id}}-desc" })
+      expect(recipe).toContain('<title id="{{chart-id}}-title">')
+      expect(recipe).toContain('<desc id="{{chart-id}}-desc">')
+      // Two copies of a recipe must never share an id, so none is left fixed.
+      for (const [, value] of recipe.matchAll(/\sid="([^"]*)"/g)) expect(value, id).toMatch(/^\{\{chart-id\}\}-/)
+      const listed = index.recipes.find((r) => r.id === id) as { placeholders?: string[] }
+      expect(listed.placeholders).toEqual(["{{chart-id}}"])
+    }
+    const two = ["a", "b"].map((id) => `<svg role="img" aria-labelledby="${id}-title"><title id="${id}-title">T</title></svg>`).join("")
+    expect(placeholders(recipeMarkup(two))).toEqual(["{{chart-id-1}}", "{{chart-id-2}}"])
+  })
+
   test("the index's hashes match the files", () => {
     for (const r of index.recipes) {
       const hash = createHash("sha256").update(readFileSync(path.join(RECIPES, r.file), "utf8")).digest("hex")

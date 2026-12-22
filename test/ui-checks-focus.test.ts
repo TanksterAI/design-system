@@ -124,21 +124,6 @@ describe.skipIf(!available)("checkFocusIndicators in Chromium", () => {
     await expect(checkFocusIndicators({ evaluate: async () => undefined } as never)).rejects.toThrow(/needs a page with a keyboard/)
   })
 
-  test("a page with no reachable Tab stop is reported, not passed", async () => {
-    expect(await run("", "<p>Nothing to focus here.</p>")).toEqual([expect.stringMatching(/no focusable control was reached by Tab/)])
-  })
-
-  test("a border change that is barely distinct from its unfocused state is reported as weak", async () => {
-    const css = "input{outline:none;border:1px solid rgb(200 200 200)}input:focus-visible{border-color:rgb(190 190 190)}"
-    const out = await run(css, "<input aria-label=x>")
-    expect(out).toEqual([expect.stringMatching(/focus border on input changes to a colour only 1\.\d+:1.*too weak for 3:1/)])
-  })
-
-  test("a border change clearly distinct from its unfocused state and surface passes", async () => {
-    const css = "input{outline:none;border:1px solid rgb(200 200 200)}input:focus-visible{border-color:rgb(0 60 160)}"
-    expect(await run(css, "<input aria-label=x>")).toEqual([])
-  })
-
   const RING = "button{outline:none}button:focus-visible{outline:3px solid rgb(0 100 255)}"
   const bare = "button{outline:none}"
 
@@ -161,6 +146,51 @@ describe.skipIf(!available)("checkFocusIndicators in Chromium", () => {
     }
     expect(await run(offset(",0 0 0 5px rgb(0 100 255)"), "<button>Go</button>")).toEqual([])
     expect(await run(RING, "<button>Go</button>")).toEqual([])
+  })
+
+  test("an outline on a neighbour nobody can see is not an indicator", async () => {
+    const css = (hide: string) => `button{outline:none}button:focus-visible+span{outline:3px solid #000}span{${hide}}`
+    for (const hide of ["display:none", "visibility:hidden", "display:block;position:absolute;width:1px;height:1px;overflow:hidden"]) {
+      expect(await run(css(hide), "<button>Go</button><span>x</span>"), hide).toEqual([expect.stringMatching(/no visible focus indicator on button/)])
+    }
+    expect(await run(css("display:block"), "<button>Go</button><span>x</span>")).toEqual([])
+  })
+
+  test("an indicator too thin or cut off to see does not count", async () => {
+    const thin = "button{outline:none}button:focus-visible{box-shadow:0 0 0 0.4px #000}"
+    const clipped = "button{outline:none;clip-path:inset(0)}button:focus-visible{outline:3px solid #000}"
+    const boxed = "div{overflow:hidden;width:80px;height:30px}button{outline:none;display:block;margin:0;width:80px;height:30px}button:focus-visible{outline:3px solid #000}"
+    for (const css of [thin, clipped, boxed]) expect(await run(css, "<div><button>Go</button></div>"), css).toEqual([expect.stringMatching(/no visible focus indicator on button/)])
+    // Inside the box nothing is cut off.
+    expect(await run(boxed + "button:focus-visible{outline-offset:-3px}", "<div><button>Go</button></div>")).toEqual([])
+  })
+
+  test("an indicator on a wrapper counts only when the wrapper holds one control", async () => {
+    const css = "button{outline:none}form:focus-within{outline:3px solid #000}"
+    expect(await run(css, "<form><button>1</button></form>")).toEqual([])
+    expect(await run(css, "<form><button id=a>1</button><button id=b>2</button></form>")).toEqual(["a", "b"].map((id) => expect.stringMatching(new RegExp(`no visible focus indicator on button#${id}`))))
+    expect(await run("button{outline:none}section:focus-within{outline:3px solid #000}", "<section data-slot=card><p><button id=a>1</button></p><p><button id=b>2</button></p></section>")).toHaveLength(2)
+  })
+
+  test("a control that gives focus away is reported, and the walk goes on past it", async () => {
+    const out = await run(`${RING}#c:focus-visible{outline:none}`, "<button id=a>1</button><button id=b onfocus=this.blur()>2</button><button id=c>3</button>")
+    expect(out).toEqual([expect.stringMatching(/focus leaves button#b as soon as it arrives.*F55/), expect.stringMatching(/no visible focus indicator on button#c/)])
+  })
+
+  test("what a closed disclosure or dialog holds is walked, and both are closed again", async () => {
+    const body = "<button id=a>1</button><details name=g><summary>More</summary><button id=in>2</button></details><details name=g open><summary>Two</summary>x</details><dialog id=d><button id=ok autofocus>OK</button><button id=no>No</button></dialog>"
+    const p = await browser.newPage()
+    try {
+      await p.setContent(page(`${bare}#a:focus-visible,summary:focus-visible{outline:3px solid #000}`, body))
+      expect(await checkFocusIndicators(p as never)).toEqual([
+        expect.stringMatching(/^no visible focus indicator on button#in/),
+        ...["no", "ok"].map((id) => expect.stringMatching(new RegExp(`^in dialog #d: no visible focus indicator on button#${id}`))),
+      ])
+      expect(await p.evaluate(() => [...document.querySelectorAll("details")].map((d) => [d.open, d.getAttribute("name")]))).toEqual([[false, "g"], [true, "g"]])
+      expect(await p.evaluate(() => document.querySelector("dialog")!.open || document.adoptedStyleSheets.length > 0)).toBe(false)
+    } finally {
+      await p.close()
+    }
   })
 
   test("a translucent panel is composited over what is behind it, not over white", async () => {

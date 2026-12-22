@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import { expect, within } from "storybook/test"
+import { expect, userEvent, within } from "storybook/test"
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -18,7 +18,7 @@ import { SeriesMarker } from "./chart-marker"
 //   3. A sentence says what the chart shows, and the table with every value is one tap away.
 //   4. Ids are per instance. A chart takes an `id` that must be unique on the page: its title and description are
 //      `{id}-title` and `{id}-desc`, and the svg names them with `aria-labelledby` and `aria-describedby`. Two charts on
-//      one page never share an id, and a copied recipe gives each chart its own.
+//      one page never share an id. The recipes say `{{chart-id}}` where the id goes: a copied recipe gives each chart its own.
 // Each series has its own marker and dash (see chart-encodings.ts); six is the limit: past that, group or filter, because the seventh colour cannot be told from the others.
 // Literal class names, so Tailwind builds them (see chart-marker.tsx).
 const STROKE = ["stroke-series-1", "stroke-series-2", "stroke-series-3"]
@@ -144,6 +144,17 @@ function LineChartFigure({ id }: { id: string }) {
   )
 }
 
+/** The values are one press away: the table opens, and closes again so the story rests as it is drawn. */
+async function opensTable(canvasElement: HTMLElement, name: string) {
+  const summary = within(canvasElement).getByText("Show the values as a table")
+  const region = canvasElement.querySelector(`[aria-label="${name}"]`)
+  await expect(region).not.toBeVisible()
+  await userEvent.click(summary)
+  await expect(region).toBeVisible()
+  await userEvent.click(summary)
+  await expect(region).not.toBeVisible()
+}
+
 export const LineChart: Story = {
   render: () => <LineChartFigure id="chart-approvals-weeks" />,
   play: async ({ canvasElement }) => {
@@ -154,7 +165,7 @@ export const LineChart: Story = {
       await expect(canvasElement.querySelector("svg")!.textContent).toContain(name)
     }
     await expect(canvas.getByText(/approved rose from 12 to 24/i)).toBeVisible()
-    await expect(canvas.getByText("Show the values as a table")).toBeVisible()
+    await opensTable(canvasElement, "Approvals each week")
   },
 }
 
@@ -257,5 +268,6 @@ export const BarChart: Story = {
     await expect(canvas.getByRole("img", { name: /approvals by channel/i })).toBeInTheDocument()
     await expect(canvasElement.querySelector("figcaption")).toBeVisible()
     await expect(canvasElement.querySelector("figcaption")!.textContent).toMatch(/phone had the most/i)
+    await opensTable(canvasElement, "Approvals by channel")
   },
 }

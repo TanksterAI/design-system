@@ -20,6 +20,8 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import path from "node:path"
 import { parseArgs } from "node:util"
 
+import ts from "typescript-api"
+
 import { generate as agentGuide } from "./agents.mjs"
 
 const ROOT = path.resolve(import.meta.dirname, "..")
@@ -770,11 +772,69 @@ function checkoutStories(file) {
 }
 
 /**
+ * The component exports a story needs to render: every name its file imports from the components that is
+ * used by the story, by the file's meta, or by any helper either of them reaches, wherever the helper is
+ * declared. Types and the play function are left out: a preview runs neither.
+ * @param {string} source the stories file
+ * @param {string} name the story's export
+ * @returns {string[]}
+ */
+export function storyNeeds(source, name) {
+  const file = ts.createSourceFile("story.tsx", source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TSX)
+  /** Local name to the component export it stands for. @type {Map<string, string>} */
+  const imported = new Map()
+  /** @type {Map<string, import("typescript-api").Node>} */
+  const declared = new Map()
+  /** @type {import("typescript-api").Node[]} */
+  const queue = []
+  for (const statement of file.statements) {
+    if (ts.isImportDeclaration(statement)) {
+      const from = /** @type {import("typescript-api").StringLiteral} */ (statement.moduleSpecifier).text
+      const bindings = statement.importClause?.namedBindings
+      // The bundler reads these modules from the release's bundle (see bundle()); anything else is bundled itself.
+      if (!/^(?:\.\.?\/|@\/)/.test(from) || /\.stories$|^(?:\.\.\/){3,}/.test(from) || !bindings || !ts.isNamedImports(bindings)) continue
+      for (const e of bindings.elements) if (!e.isTypeOnly) imported.set(e.name.text, (e.propertyName ?? e.name).text)
+    } else if (ts.isVariableStatement(statement)) {
+      for (const d of statement.declarationList.declarations) if (ts.isIdentifier(d.name)) declared.set(d.name.text, d)
+    } else if ((ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) && statement.name) declared.set(statement.name.text, statement)
+    else if (ts.isExportAssignment(statement)) queue.push(statement.expression)
+  }
+  /** @type {Set<string>} */
+  const needs = new Set()
+  /** @type {Set<string>} */
+  const seen = new Set()
+  const use = (/** @type {string} */ id) => {
+    const part = imported.get(id)
+    if (part) needs.add(part)
+    const declaration = declared.get(id)
+    if (declaration && !seen.has(id)) {
+      seen.add(id)
+      queue.push(declaration)
+    }
+  }
+  /** @type {(node: import("typescript-api").Node) => void} */
+  const walk = (node) => {
+    if (ts.isTypeNode(node)) return
+    if (ts.isPropertyAssignment(node) || ts.isMethodDeclaration(node)) {
+      if (node.name.getText(file) === "play") return
+      ts.forEachChild(node, (child) => (child === node.name ? undefined : walk(child)))
+      return
+    }
+    if (ts.isJsxAttribute(node)) return node.initializer ? walk(node.initializer) : undefined
+    if (ts.isPropertyAccessExpression(node)) return walk(node.expression)
+    if (ts.isIdentifier(node)) return use(node.text)
+    ts.forEachChild(node, walk)
+  }
+  use(name)
+  for (let node = queue.pop(); node; node = queue.pop()) walk(node)
+  return [...needs].sort()
+}
+
+/**
  * The families this build can show, and what it leaves out. The generator comes from main but runs
  * against the latest release, which may lack components, parts or stories main has since added: keep
- * only the parts api/public-api.json exports and the stories the release's stories files export that
- * render no omitted part, and
- * drop a family left with no parts. A family that had stories and is left with none is an error: its
+ * only the parts api/public-api.json exports and the stories the release's stories files export that need
+ * nothing the release lacks, of any family (see storyNeeds), and drop a family left with no parts. A family that had stories and is left with none is an error: its
  * preview would render nothing. (The "every export has a card" check still runs against all of FAMILIES.)
  * @param {{ components: Record<string, unknown> }} [api]
  * @param {(file: string) => string | undefined} [storySource] a stories file's source in the build
@@ -793,18 +853,8 @@ export function releasePlan(api = readJson("api/public-api.json"), storySource =
     const source = sourceOf(story.file)
     return source !== undefined && new RegExp(`export const ${story.name}\\b`).test(source)
   }
-  // The preview maps the components to the release's bundle, so a story that renders a part the release
-  // lacks would fail there. Its own block counts, and so does what every story in the file shares (the
-  // meta and helpers above the first export).
-  const renders = (/** @type {{ file: string, name: string }} */ story, /** @type {string} */ part) => {
-    const source = sourceOf(story.file) ?? ""
-    const shared = source.slice(0, source.search(/^export const /m))
-    const from = source.search(new RegExp(`^export const ${story.name}\\b`, "m"))
-    const rest = source.slice(from + 1)
-    const next = rest.search(/^export const /m)
-    const block = next < 0 ? rest : rest.slice(0, next)
-    return new RegExp(`(?:<|\\bcomponent:\\s*)${part}\\b`).test(shared + block)
-  }
+  // The preview takes the components from the release's bundle, so what it lacks would render as undefined.
+  const lacks = (/** @type {string} */ part) => !(part in api.components) && part !== "cn"
   /** @type {Family[]} */
   const families = []
   for (const family of FAMILIES) {
@@ -814,8 +864,7 @@ export function releasePlan(api = readJson("api/public-api.json"), storySource =
       continue
     }
     for (const part of family.parts) if (!parts.includes(part)) omitted.parts.push(`${family.name}: ${part}`)
-    const lacking = family.parts.filter((part) => !parts.includes(part))
-    const stories = family.stories.filter((story) => exportsStory(story) && !lacking.some((part) => renders(story, part)))
+    const stories = family.stories.filter((story) => exportsStory(story) && !storyNeeds(sourceOf(story.file) ?? "", story.name).some(lacks))
     for (const story of family.stories) if (!stories.includes(story)) omitted.stories.push(`${family.name}: ${story.file} ${story.name}`)
     if (family.stories.length && !stories.length) {
       throw new Error(`${family.name}: this build has none of its stories (${family.stories.map((s) => `${s.file} ${s.name}`).join(", ")}), so its preview would be empty`)

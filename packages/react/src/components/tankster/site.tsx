@@ -21,6 +21,8 @@ function command(action: "show-modal" | "close") {
 
 const FOCUS =
   "outline-none focus-visible:ring-3 focus-visible:ring-ring"
+// A press answers the hand the way Button does.
+const PRESS = "active:not-aria-[haspopup]:scale-[0.97]"
 
 /**
  * The bar across the top of a page: the brand on one side, the navigation on the other. `floating`
@@ -52,8 +54,9 @@ function SiteBrand({ className, ...props }: Omit<React.ComponentProps<"a">, "sty
     <a
       data-slot="site-brand"
       className={cn(
-        "inline-flex min-h-11 items-center rounded-lg px-1 text-base font-semibold tracking-tight whitespace-nowrap text-foreground no-underline",
+        "inline-flex min-h-11 items-center rounded-lg px-1 text-base font-semibold tracking-tight whitespace-nowrap text-foreground no-underline hover:bg-accent",
         FOCUS,
+        PRESS,
         className,
       )}
       {...props}
@@ -103,6 +106,7 @@ function SiteNav({
     const toggle = cn(
       "inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-input px-3 text-sm font-medium text-foreground no-underline hover:bg-accent",
       FOCUS,
+      PRESS,
     )
     return (
       <nav data-slot="site-nav" data-menu="sheet" className={cn("flex min-w-0 items-center gap-2", className)} {...props}>
@@ -163,8 +167,9 @@ function SiteNav({
         {...MENU_TARGET}
         className={cn(
           "inline-flex min-h-11 items-center gap-2 rounded-xl border border-input bg-secondary px-4 text-sm font-medium text-secondary-foreground md:hidden",
-          "hover:bg-accent",
+          "hover:border-ring hover:bg-accent",
           FOCUS,
+          PRESS,
         )}
       >
         <MenuIcon aria-hidden="true" className="size-4 shrink-0" />
@@ -240,6 +245,7 @@ function SiteNavLink({
                 "data-[current=true]:font-semibold data-[current=true]:underline data-[current=true]:decoration-brand-text data-[current=true]:decoration-2 data-[current=true]:underline-offset-8 md:data-[current=true]:text-foreground",
               ),
           FOCUS,
+          PRESS,
           className,
         )}
         {...props}
@@ -268,6 +274,7 @@ function SiteMenuLink({
         className={cn(
           "flex min-h-14 flex-col justify-center rounded-2xl px-3 py-2 text-foreground no-underline hover:bg-accent data-[current=true]:bg-accent",
           FOCUS,
+          PRESS,
           className,
         )}
         {...props}
@@ -321,6 +328,7 @@ function SiteFooterLink({ className, ...props }: Omit<React.ComponentProps<"a">,
         className={cn(
           "inline-flex min-h-11 items-center rounded-lg px-2 text-foreground underline underline-offset-4 hover:bg-accent md:min-h-8",
           FOCUS,
+          PRESS,
           className,
         )}
         {...props}

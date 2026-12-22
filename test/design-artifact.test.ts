@@ -10,7 +10,7 @@ import { describe, expect, test, vi } from "vitest"
 
 import ts from "typescript-api"
 
-import { declarations, FAMILIES, familyReadme, omissionNote, releasedFamilies, releasePlan, sourceNotes, tokensJson, writeAll } from "../scripts/design-artifact.mjs"
+import { declarations, FAMILIES, familyReadme, omissionNote, releasedFamilies, releasePlan, sourceNotes, storyNeeds, tokensJson, writeAll } from "../scripts/design-artifact.mjs"
 
 const ROOT = path.resolve(import.meta.dirname, "..")
 const api = JSON.parse(readFileSync(path.join(ROOT, "api/public-api.json"), "utf8"))
@@ -155,6 +155,37 @@ describe("component cards", () => {
     // buttonVariants is exported but Button is not: every Button story renders Button.
     const components = Object.fromEntries(Object.entries(all).filter(([part]) => part !== "Button"))
     expect(() => releasePlan({ components }, real)).toThrow(/Button: this build has none of its stories/)
+  })
+
+  test("a story is dropped for a part of another family, or one it reaches through a helper", () => {
+    const all = Object.fromEntries(FAMILIES.flatMap((f) => f.parts).map((part) => [part, {}]))
+    const real = (file: string) => readFileSync(path.join(ROOT, "packages/react/src/components", file), "utf8")
+    const without = (part: string) => ({ components: Object.fromEntries(Object.entries(all).filter(([p]) => p !== part)) })
+    // Label's own parts are all there, but its story puts an Input beside it.
+    const noInput = without("Input")
+    const label = FAMILIES.find((f) => f.stories.some((s) => s.name === "InputWithLabel") && !f.parts.includes("Input"))!
+    const rest = label.stories.filter((s) => s.name !== "InputWithLabel")
+    if (rest.length) expect(releasePlan(noInput, real).omitted.stories.join("\n")).toContain(`${label.name}: ${label.stories[0].file} InputWithLabel`)
+    else expect(() => releasePlan(noInput, real)).toThrow(/none of its stories/)
+    // AskForAPlan renders AskAndPlan, declared after other stories, which renders ContextPane.
+    const floor = real("tankster/floor.stories.tsx")
+    expect(storyNeeds(floor, "AskForAPlan")).toContain("ContextPane")
+    // It is CommandBar's only story, so the family is refused rather than shown broken.
+    expect(() => releasePlan(without("ContextPane"), real)).toThrow(/CommandBar: this build has none of its stories \(tankster\/floor\.stories\.tsx AskForAPlan\)/)
+  })
+
+  test("storyNeeds follows helpers and the meta, and leaves out types, text and the play function", () => {
+    const source = `import { A, B as Bee, C, D, type E, F, G, H } from "./parts"
+import { Icon } from "lucide-react"
+const meta = { title: "A B C", component: G } satisfies Meta<typeof C>
+export default meta
+export const One: Story = { render: () => <Helper />, play: async () => { check(D) } }
+function Helper() { return <Bee aria-label="C">C {map[H]}</Bee> }
+const unused = <F />
+export const Two: Story = { render: () => <A><Icon /></A> }
+`
+    expect(storyNeeds(source, "One")).toEqual(["B", "G", "H"])
+    expect(storyNeeds(source, "Two")).toEqual(["A", "G"])
   })
 
   test("dropped families and parts are reported", () => {
