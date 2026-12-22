@@ -1,6 +1,6 @@
 <svg width="16" height="16" xmlns="http://www.w3.org/2000/svg" viewBox="14 19 228 228" role="img" aria-label="Tankster AI">
 <defs>
-<linearGradient id="gu4" gradientUnits="userSpaceOnUse" x1="70" y1="24" x2="170" y2="236">
+<linearGradient id="gu4s16" gradientUnits="userSpaceOnUse" x1="70" y1="24" x2="170" y2="236">
 <stop offset="0" stop-color="#ffb27a"/>
 <stop offset=".48" stop-color="#f2542d"/>
 <stop offset="1" stop-color="#c21a1a"/>

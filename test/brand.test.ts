@@ -91,11 +91,26 @@ test("the kit has the company logo's parts and all twenty products", () => {
     expect(all).toContain(`png/${f}`);
 });
 
-// What is drawn, without the outer tag that sets the size.
+// What is drawn, without the outer tag that sets the size, and with the ids numbered in order: each file has ids of its own.
 const drawing = (file: string) => {
   const text = readFileSync(path.join(DIST, file), "utf8");
-  return text.slice(text.indexOf(">") + 1);
+  const ids = new Map<string, number>();
+  return text.slice(text.indexOf(">") + 1).replace(/(\bid="|href="#|url\(#)([^")]+)/g, (_, before: string, id: string) => {
+    if (!ids.has(id)) ids.set(id, ids.size);
+    return `${before}${ids.get(id)}`;
+  });
 };
+
+test("no two files share an id, so any of them can be inline on the same page", () => {
+  const owner = new Map<string, string>();
+  const shared: string[] = [];
+  for (const f of svgs)
+    for (const [, id] of readFileSync(path.join(DIST, f), "utf8").matchAll(/\bid="([^"]+)"/g)) {
+      if (owner.has(id) && owner.get(id) !== f) shared.push(`${id}: ${owner.get(id)}, ${f}`);
+      owner.set(id, f);
+    }
+  expect(shared.slice(0, 5)).toEqual([]);
+});
 
 test("no size is redrawn: every small file is the full drawing, scaled", () => {
   for (const z of [16, 24, 32]) {
