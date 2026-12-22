@@ -1,6 +1,6 @@
-// The favicon and the toolbar colours come from the design system's own sources (the Mark and the
-// tokens), and the head recipes use them. Unit tests on scripts/brand-assets.mjs, then the built dist/.
-import { existsSync, readFileSync } from "node:fs"
+// The favicon is the logo kit's lightning T; the toolbar colours and the mark's own file come from the
+// tokens and the Mark. The head recipes use them. Unit tests on scripts/brand-assets.mjs, then the built dist/.
+import { readFileSync } from "node:fs"
 import path from "node:path"
 
 import { createElement } from "react"
@@ -9,7 +9,7 @@ import { describe, expect, test } from "vitest"
 
 import { Mark } from "@tanksterai/react"
 
-import { attributes, faviconSvg, markSvg, oklchToHex, themeColors } from "../packages/css/scripts/brand-assets.mjs"
+import { attributes, FAVICON, markFile, markSvg, oklchToHex, themeColors } from "../packages/css/scripts/brand-assets.mjs"
 
 const ROOT = path.resolve(import.meta.dirname, "..")
 const DIST = path.join(ROOT, "packages/css/dist")
@@ -26,12 +26,12 @@ describe("brand-assets", () => {
     expect(() => oklchToHex("#123456")).toThrow(/not an oklch/)
   })
 
-  test("the favicon keeps the mark's geometry and fills each shape from its role, per theme", () => {
-    const svg = faviconSvg(markSvg(`<p>before</p>${MARK}`), tokens)
+  test("the mark's file keeps its geometry and fills each shape from its role, per theme", () => {
+    const svg = markFile(markSvg(`<p>before</p>${MARK}`), tokens)
     expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">')).toBe(true)
     expect(svg).toContain('<path class="muted-foreground" d="M1 2Z"/>')
     expect(svg).toContain('<rect class="signal" x="43" y="0" width="14" height="14" rx="3"/>')
-    // Fills are sRGB hex, which every browser draws in an SVG favicon; oklch() is not.
+    // Fills are sRGB hex, which every browser draws in an SVG file; oklch() is not.
     expect(svg).toContain(`.signal{fill:${oklchToHex(tokens.themes.dark["--signal"])}}`)
     expect(svg).toContain(`@media (prefers-color-scheme:light){.muted-foreground{fill:${oklchToHex(tokens.themes.light["--muted-foreground"])}}`)
     expect(svg).not.toMatch(/oklch|data-|aria-|size-6/)
@@ -48,28 +48,28 @@ describe("brand-assets", () => {
     expect(() => attributes(" width='1'", "rect")).toThrow(/cannot read the attributes/)
   })
 
-  test("the favicon fails on any element or attribute it cannot copy, rather than drop it", () => {
+  test("the mark's file fails on any element or attribute it cannot copy, rather than drop it", () => {
     const withRect = (attrs: string) => MARK.replace('<rect x="43"', `<rect ${attrs} x="43"`)
     // Before, stroke-width was read as width and the stroke itself was silently dropped.
-    expect(() => faviconSvg(withRect('stroke-width="2"'), tokens)).toThrow(/<rect> in the mark has stroke-width/)
+    expect(() => markFile(withRect('stroke-width="2"'), tokens)).toThrow(/<rect> in the mark has stroke-width/)
     for (const attrs of ['transform="rotate(45)"', 'fill="red"', 'style="fill:red"', 'opacity="0.5"']) {
-      expect(() => faviconSvg(withRect(attrs), tokens), attrs).toThrow(/which the favicon cannot copy/)
+      expect(() => markFile(withRect(attrs), tokens), attrs).toThrow(/which the file cannot copy/)
     }
-    expect(() => faviconSvg(MARK.replace("<path", '<image href="x.png"></image><path'), tokens)).toThrow(/a <image>, which the favicon cannot draw/)
-    expect(() => faviconSvg(MARK.replace("<path", "<g><path").replace("</path>", "</path></g>"), tokens)).toThrow(/a <g>/)
-    expect(() => faviconSvg(MARK.replace('viewBox="0 0 100 100"', 'viewBox="0 0 100 100" transform="scale(2)"'), tokens)).toThrow(/<svg> has transform/)
+    expect(() => markFile(MARK.replace("<path", '<image href="x.png"></image><path'), tokens)).toThrow(/a <image>, which the file cannot draw/)
+    expect(() => markFile(MARK.replace("<path", "<g><path").replace("</path>", "</path></g>"), tokens)).toThrow(/a <g>/)
+    expect(() => markFile(MARK.replace('viewBox="0 0 100 100"', 'viewBox="0 0 100 100" transform="scale(2)"'), tokens)).toThrow(/<svg> has transform/)
     // Circles, ellipses and polygons are shapes it can draw.
-    const circle = faviconSvg(MARK.replace("<path", '<circle cx="5" cy="5" r="4" class="fill-primary"></circle><path'), tokens)
+    const circle = markFile(MARK.replace("<path", '<circle cx="5" cy="5" r="4" class="fill-primary"></circle><path'), tokens)
     expect(circle).toContain('<circle class="primary" cx="5" cy="5" r="4"/>')
   })
 
-  test("the favicon fails closed", () => {
-    expect(() => faviconSvg(markSvg("<p>no mark</p>"), tokens)).toThrow(/no <svg data-slot="mark">/)
-    expect(() => faviconSvg(MARK.replace('class="fill-muted-foreground"', 'class="x"'), tokens)).toThrow(/no fill-<role> class/)
-    expect(() => faviconSvg(MARK.replace("fill-signal", "fill-nope"), tokens)).toThrow(/have no --nope/)
-    // A translucent role would lose its alpha as hex, so the favicon would not look like the Mark.
-    expect(() => faviconSvg(MARK.replace("fill-signal", "fill-glass"), tokens)).toThrow(/--glass is translucent/)
-    expect(() => faviconSvg(MARK.replace('viewBox="0 0 100 100" ', ""), tokens)).toThrow(/no viewBox/)
+  test("the mark's file fails closed", () => {
+    expect(() => markFile(markSvg("<p>no mark</p>"), tokens)).toThrow(/no <svg data-slot="mark">/)
+    expect(() => markFile(MARK.replace('class="fill-muted-foreground"', 'class="x"'), tokens)).toThrow(/no fill-<role> class/)
+    expect(() => markFile(MARK.replace("fill-signal", "fill-nope"), tokens)).toThrow(/have no --nope/)
+    // A translucent role would lose its alpha as hex, so the file would not look like the Mark.
+    expect(() => markFile(MARK.replace("fill-signal", "fill-glass"), tokens)).toThrow(/--glass is translucent/)
+    expect(() => markFile(MARK.replace('viewBox="0 0 100 100" ', ""), tokens)).toThrow(/no viewBox/)
   })
 
   test("theme colours are the background role in each theme", () => {
@@ -78,22 +78,28 @@ describe("brand-assets", () => {
 })
 
 describe("the built package", () => {
-  const svg = readFileSync(path.join(DIST, "favicon.svg"), "utf8")
+  const favicon = readFileSync(path.join(DIST, "favicon.svg"), "utf8")
+  const mark = markFile(markSvg(renderToString(createElement(Mark))), tokens)
 
   test("ships favicon.svg, exported, loading nothing", () => {
-    expect(existsSync(path.join(DIST, "favicon.svg"))).toBe(true)
     const pkg = JSON.parse(readFileSync(path.join(ROOT, "packages/css/package.json"), "utf8"))
     expect(pkg.exports["./favicon.svg"]).toBe("./dist/favicon.svg")
-    expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 100 100">/)
-    for (const theme of ["dark", "light"] as const) {
-      for (const role of ["muted-foreground", "primary", "signal"]) expect(svg, `${theme} ${role}`).toContain(`.${role}{fill:${oklchToHex(tokens.themes[theme][`--${role}`])}}`)
-    }
-    expect(svg).not.toMatch(/url\(|href=|<script|@import|oklch/i)
+    expect(favicon).not.toMatch(/href=|<script|<style|@import|oklch/i)
+    // Its one reference is its own gradient.
+    for (const [, id] of favicon.matchAll(/url\(([^)]*)\)/g)) expect(favicon).toContain(`id="${id.slice(1)}"`)
   })
 
-  test("is exactly what the built Mark renders, filled from the tokens", () => {
-    expect(svg).toBe(faviconSvg(markSvg(renderToString(createElement(Mark))), tokens))
-    expect(svg).toBe(faviconSvg(markSvg(renderToString(createElement(Mark, { live: false, title: "Tankster AI" }))), tokens))
+  test("the favicon is the approved lightning T of the logo kit, byte for byte, never redrawn", () => {
+    expect(favicon).toBe(readFileSync(path.join(ROOT, "packages/css/src/brand", FAVICON), "utf8"))
+    // The whole outline of the full-size mark, with its three spikes: the same path, scaled by the canvas.
+    const outline = (svg: string) => /<path d="([^"]+)"/.exec(svg)?.[1]
+    expect(outline(favicon)).toBe(outline(readFileSync(path.join(DIST, "brand/svg/master/mark.svg"), "utf8")))
+    expect(favicon).toContain('aria-label="Tankster AI"')
+  })
+
+  test("the mark's file is the same however the Mark is rendered", () => {
+    expect(mark).toBe(markFile(markSvg(renderToString(createElement(Mark, { live: false, title: "Tankster AI" }))), tokens))
+    expect(mark).not.toMatch(/url\(|href=|<script|@import|oklch/i)
   })
 
   test("draws the same shapes, in the same order, as mark.tsx", () => {
@@ -109,7 +115,7 @@ describe("the built package", () => {
       return `<${tag} class="${role}" ${geometry.join(" ")}/>`
     })
     expect(fromSource).toHaveLength(3)
-    expect(Array.from(svg.matchAll(/<(?:path|rect|circle|ellipse|polygon)\b[^>]*\/>/g), (m) => m[0])).toEqual(fromSource)
+    expect(Array.from(mark.matchAll(/<(?:path|rect|circle|ellipse|polygon)\b[^>]*\/>/g), (m) => m[0])).toEqual(fromSource)
   })
 
   test.each(["head-private.html", "head-public.html"])("%s links the favicon and sets theme-color for both themes", (file) => {

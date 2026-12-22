@@ -10,9 +10,8 @@
 //   recipes/        Static markup for every story, rendered with renderToString from the built
 //                   @tanksterai/react, plus the <head> recipes, JSON-LD templates, a page shell and
 //                   recipes.json (the index).
-//   favicon.svg     The Tankster mark as rendered by the Mark component, filled from the tokens and
-//                   following the system theme (scripts/brand-assets.mjs). Provisional until the
-//                   Tankster AI logo is final.
+//   favicon.svg     The Tankster AI logo's lightning T, copied from the logo kit (FAVICON in
+//                   scripts/brand-assets.mjs). The same colours in dark and light tabs.
 //   brand/          The Tankster AI logo kit: brand/index.json lists every file and its use.
 //   jsonld.mjs      jsonLd() and jsonLdScript(): JSON-LD escaped for a <script> element, for the
 //                   public head recipe.
@@ -29,7 +28,7 @@ import { createRequire } from "node:module"
 import path from "node:path"
 
 import { placeholders, renderAllStories } from "../../../scripts/stories.mjs"
-import { faviconSvg, markSvg, themeColors } from "./brand-assets.mjs"
+import { FAVICON, themeColors } from "./brand-assets.mjs"
 import { renderCheckedSheet, renderHashFile, sha256Hex, SHEET_HASH_FILE, SHEET_MODULE, SHEET_SOURCE } from "./checked-sheet.mjs"
 import { EMBEDDED_SHEET_OUTPUT, embedSheetFromDist } from "./embed-sheet.mjs"
 import { writeFonts } from "./fonts.mjs"
@@ -141,8 +140,8 @@ writeFileSync(
   `${JSON.stringify({ name: "@tanksterai/css", version: VERSION, recipes: index }, null, 2)}\n`,
 )
 
-// 4b. The favicon: the first Mark any story renders, filled from the tokens (scripts/brand-assets.mjs).
-writeFileSync(path.join(dist, "favicon.svg"), faviconSvg(markSvg(stories.map((s) => s.html).join("\n")), tokensJson))
+// 4b. The favicon: the approved lightning T from the logo kit, as it is (scripts/brand-assets.mjs).
+copyFileSync(path.join(root, "src/brand", FAVICON), path.join(dist, "favicon.svg"))
 
 // 4c. The Tankster AI logo kit (src/brand): the company logo and each product's symbol and lockup, still, for light
 //     pages, at small sizes and moving once, as SVG, plus the PNG icons. Copied as they are: generated outside this

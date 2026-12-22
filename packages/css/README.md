@@ -8,7 +8,7 @@ Tankster UI · Ember Glass as one pre-compiled stylesheet. Products need neither
 | `dist/fonts.css`, `dist/fonts/` | Geist and Geist Mono, self-hosted woff2 with `font-display: swap`, and both SIL OFL licence texts |
 | `dist/theme.css` | The Tailwind 4 theme, for apps that use Tailwind (tokens inlined) |
 | `dist/transitions.css` | Page-to-page transitions, opt in, for a multi-page site: import after `theme.css` (or `tankster.css`) and name the main region `view-transition-name: page`. Never in an app |
-| `dist/favicon.svg` (`@tanksterai/css/favicon.svg`) | The Tankster mark as the `Mark` component draws it, filled from the tokens and following the system theme. Serve it with the rest of `dist/` (the head recipes link `{{assets}}/favicon.svg`); under a nonce-only CSP allow it with `img-src 'self'` |
+| `dist/favicon.svg` (`@tanksterai/css/favicon.svg`) | The Tankster AI logo's lightning T, for browser tabs: the logo kit's `brand/svg/master/small/small-32.svg`, with the same colours in dark and light tabs. Serve it with the rest of `dist/` (the head recipes link `{{assets}}/favicon.svg`); under a nonce-only CSP allow it with `img-src 'self'` |
 | `dist/recipes/` | Static markup for every component and pattern (rendered from the React components), the private and public `<head>` recipes, JSON-LD templates, a page shell, and `recipes.json` |
 | `dist/ui-checks.mjs` (`@tanksterai/css/ui-checks`) | The layout and accessibility checks the recipe gate runs, for a product's own Playwright tests: `defineUiChecks(test, expect, { routes })` checks every route at 320, 412 and 1280 px; `checkLayout(page)` and `checkAccessibility(page)` (needs `@axe-core/playwright`) for one page; `layoutProblems(options)` and `finishAnimations(root)` run in the page. No dependencies |
 | `dist/jsonld.mjs` (`@tanksterai/css/jsonld`) | `jsonLd(value)` and `jsonLdScript(value, nonce)`: JSON-LD escaped so it can sit inside a `<script>` element, for the public head recipe. No dependencies |
@@ -34,7 +34,8 @@ file in the package (its path under `brand/`) and what it is for.
   - small sizes: `master/small/small-16.svg`, `-24` and `-32` (and one-colour ones), and each product's
     `symbol-16.svg`, `symbol-24.svg` and `symbol-32.svg`. They are the same drawing, scaled; no size is redrawn.
 - `brand/png/`: favicons (16, 24, 32, 48 and `favicon.ico`; the mark alone), `apple-touch-icon-180.png`,
-  `icon-192.png`, `icon-512.png`, the avatars at 800 px and `og-1200x630.png`.
+  `icon-192.png`, `icon-512.png`, the avatars at 800 px and `og-1200x630.png`. The SVG favicon is `dist/favicon.svg`;
+  serve `favicon.ico` at `/favicon.ico` too where old browsers matter.
 
 Three folders are for people, not for products, so they live in this repository and are left out of the package:
 `src/brand/loop/` (the moving logos, repeating), `src/brand/motion/` (the moving logos as MP4, once and loop, for dark

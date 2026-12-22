@@ -22,6 +22,8 @@ import { parseArgs } from "node:util"
 
 import ts from "typescript-api"
 
+import { markFile, markSvg } from "../packages/css/scripts/brand-assets.mjs"
+
 const ROOT = path.resolve(import.meta.dirname, "..")
 const read = (/** @type {string} */ p) => readFileSync(path.join(ROOT, p), "utf8")
 const readJson = (/** @type {string} */ p) => JSON.parse(read(p))
@@ -175,7 +177,7 @@ export function tokensJson(source, shown = releasedFamilies()) {
       paths: {
         tokens: ["packages/tokens/tokens/color.tokens.json", "packages/tokens/tokens/themes/dark.tokens.json", "packages/tokens/tokens/themes/light.tokens.json", "packages/tokens/tokens/dimension.tokens.json", "packages/tokens/tokens/motion.tokens.json", "packages/tokens/tokens/typography.tokens.json", "packages/css/src/theme.css"],
         fonts: ["packages/css/dist/fonts"],
-        assets: ["packages/css/dist/favicon.svg"],
+        assets: ["packages/react/src/components/tankster/mark.tsx"],
         docs: ["packages/css/AGENTS.md", "CLAUDE.md"],
       },
       components: Object.fromEntries(shown.map((f) => [f.name, `${REACT_SRC}/${f.src}`])),
@@ -469,7 +471,7 @@ export const FAMILIES = [
     name: "Mark", src: "tankster/mark.tsx", parts: ["Mark"], group: "Tankster", height: 200,
     stories: [{ file: "tankster/tankster.stories.tsx", name: "Marks" }],
     summary: "The Tankster mark: a muted apex, an ember base and the signal pixel.",
-    rules: ["Decorative by default; pass `title` to make it an image with that name. `live={false}` dims the signal. The mark is provisional until the Tankster AI logo is final."],
+    rules: ["Decorative by default; pass `title` to make it an image with that name. `live={false}` dims the signal. For the Tankster AI logo, use the logo kit (`@tanksterai/css/brand/*`)."],
   },
   {
     name: "Outcome", src: "tankster/outcome.tsx", parts: ["Outcome", "outcomeIconVariants"], group: "Tankster", height: 520,
@@ -1293,7 +1295,7 @@ Every colour is an OKLCH role, defined once in \`@tanksterai/tokens\` and aliase
 ## Iconography
 
 - Icons are lucide-react (the shadcn/ui set), 16 px by default (\`size-4\`), in the text colour or a role (\`text-brand-text\`, \`text-success\`). They are always \`aria-hidden\`: the words carry the meaning.
-- The Tankster mark is the \`Mark\` component (a muted apex, an ember base, the mint signal pixel); \`assets/Logos/tankster-mark-dark.svg\` and \`-light.svg\` are the favicon drawn from it, for dark and light grounds. It is provisional until the Tankster AI logo is final.
+- The Tankster mark is the \`Mark\` component (a muted apex, an ember base, the mint signal pixel); \`assets/Logos/tankster-mark-dark.svg\` and \`-light.svg\` are drawn from it, for dark and light grounds. The Tankster AI logo is the logo kit, \`@tanksterai/css/brand/*\`; its lightning T is the favicon.
 
 ## Rules every product follows
 
@@ -1372,24 +1374,24 @@ function cover() {
 // ---------------------------------------------------------------------------------------------------
 
 /**
- * The favicon as two plain SVGs, one per theme, each colour a fill attribute: the favicon chooses its
+ * The mark's file as two plain SVGs, one per theme, each colour a fill attribute: the file chooses its
  * colours with a <style> media query, which images on the page cannot use (and the asset store
- * strips). The geometry is the favicon's, untouched.
- * @param {string} favicon
+ * strips). The geometry is untouched.
+ * @param {string} mark
  * @returns {Record<"dark" | "light", string>}
  */
-export function markFiles(favicon) {
-  const style = /<style>([\s\S]*?)<\/style>/.exec(favicon)?.[1]
-  if (!style) throw new Error("favicon.svg: no <style>")
+export function markFiles(mark) {
+  const style = /<style>([\s\S]*?)<\/style>/.exec(mark)?.[1]
+  if (!style) throw new Error("mark: no <style>")
   const media = /@media \(prefers-color-scheme:\s*light\)\s*\{([\s\S]*)\}\s*$/.exec(style)
-  if (!media) throw new Error("favicon.svg: no light-scheme rules")
+  if (!media) throw new Error("mark: no light-scheme rules")
   const rules = (/** @type {string} */ css) => Object.fromEntries([...css.matchAll(/\.([\w-]+)\{fill:(#[0-9a-f]{3,8})\}/g)].map((m) => [m[1], m[2]]))
   const dark = rules(style.slice(0, media.index))
   const light = { ...dark, ...rules(media[1]) }
   /** @param {Record<string, string>} fills */
   const paint = (fills) =>
-    favicon.replace(/<style>[\s\S]*?<\/style>/, "").replace(/ class="([\w-]+)"/g, (_, c) => {
-      if (!fills[c]) throw new Error(`favicon.svg: no fill for .${c}`)
+    mark.replace(/<style>[\s\S]*?<\/style>/, "").replace(/ class="([\w-]+)"/g, (_, c) => {
+      if (!fills[c]) throw new Error(`mark: no fill for .${c}`)
       return ` fill="${fills[c]}"`
     })
   return { dark: paint(dark), light: paint(light) }
@@ -1474,11 +1476,11 @@ async function writeFiles({ out, tmp, ref, storySource }) {
   for (const font of ["geist-latin-wght-normal.woff2", "geist-mono-latin-wght-normal.woff2"]) put(`fonts/${font}`, readFileSync(path.join(ROOT, "packages/css/dist/fonts", font)))
   for (const licence of ["LICENSE-Geist.txt", "LICENSE-GeistMono.txt"]) put(`licenses/${licence}`, readFileSync(path.join(ROOT, "packages/css/dist/fonts", licence)))
 
-  const marks = markFiles(read("packages/css/dist/favicon.svg"))
+  const marks = markFiles(markFile(markSvg(read("packages/css/dist/recipes/tankster-building-blocks--marks.html")), JSON.parse(read("packages/tokens/dist/tokens.json"))))
   for (const [theme, svg] of Object.entries(marks)) put(`assets/Logos/tankster-mark-${theme}.svg`, svg)
   put(
     "assets/Logos/README.md",
-    "# Logos\n\n- `tankster-mark-dark.svg`: the Tankster mark for dark grounds (`background` in the dark theme).\n- `tankster-mark-light.svg`: the same mark for light grounds.\n\nBoth are the favicon `@tanksterai/css` ships (`dist/favicon.svg`, drawn from the `Mark` component and filled from the built tokens), with each theme's colours written as fill attributes: the favicon picks its colours with a media query, which an image here cannot. In a product, render `Mark` (or serve the favicon) rather than these files. Provisional until the Tankster AI logo is final.\n",
+    "# Logos\n\n- `tankster-mark-dark.svg`: the Tankster mark for dark grounds (`background` in the dark theme).\n- `tankster-mark-light.svg`: the same mark for light grounds.\n\nBoth are drawn from the `Mark` component and filled from the built tokens, with each theme's colours written as fill attributes. In a product, render `Mark` rather than these files. The Tankster AI logo itself, and the favicon, are in the logo kit (`@tanksterai/css/brand/*` and `@tanksterai/css/favicon.svg`).\n",
   )
 
   const libs = await reactLibraries(tmp)

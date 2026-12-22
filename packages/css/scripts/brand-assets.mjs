@@ -1,9 +1,10 @@
 // The page assets that come from the design system's own sources, so nothing here is drawn or
 // coloured twice:
-//   faviconSvg()   dist/favicon.svg: the Tankster mark exactly as the Mark component renders it
+//   FAVICON        the file in the logo kit (src/brand) that dist/favicon.svg is a copy of: the approved
+//                  lightning T, whole and scaled, never redrawn or recoloured here.
+//   markFile()     the Tankster UI mark as a file of its own, exactly as the Mark component renders it
 //                  (components/tankster/mark.tsx is its one source), filled from the built tokens and
-//                  following the system theme. The mark is provisional until the Tankster AI logo is
-//                  final; replacing it in mark.tsx replaces the favicon on the next release.
+//                  following the system theme. For the design-system page (scripts/design-artifact.mjs).
 //   themeColors()  the background role in both themes, as sRGB hex, for <meta name="theme-color">
 //                  (the browser's own toolbar, which is not CSS and may not understand oklch()).
 
@@ -12,7 +13,10 @@
  * @typedef {{ themes: Record<"dark" | "light", Record<string, string>> }} Tokens
  */
 
-/** The shapes the favicon can redraw. Any other element in the mark fails the build. */
+/** The logo kit's file that is the favicon, under src/brand. */
+export const FAVICON = "svg/master/small/small-32.svg"
+
+/** The shapes the mark's file can redraw. Any other element in the mark fails the build. */
 const SHAPES = ["path", "rect", "circle", "ellipse", "polygon"]
 /** The attributes that carry a shape's geometry, copied as they are. */
 const GEOMETRY = ["d", "x", "y", "width", "height", "rx", "ry", "cx", "cy", "r", "points"]
@@ -30,11 +34,11 @@ export function attributes(attrs, tag) {
   /** @type {Map<string, string>} */
   const found = new Map()
   const rest = attrs.replace(/\/\s*$/, "").replace(/(?<=^|\s)([A-Za-z_:][\w:.-]*)(?:="([^"]*)")?(?=\s|$)/g, (_, name, value = "") => {
-    if (found.has(name)) throw new Error(`favicon: <${tag}> has ${name} twice`)
+    if (found.has(name)) throw new Error(`mark: <${tag}> has ${name} twice`)
     found.set(name, value)
     return ""
   })
-  if (rest.trim()) throw new Error(`favicon: cannot read the attributes of <${tag}>: ${rest.trim()}`)
+  if (rest.trim()) throw new Error(`mark: cannot read the attributes of <${tag}>: ${rest.trim()}`)
   return found
 }
 
@@ -76,9 +80,9 @@ export function oklchToHex(value) {
 }
 
 /**
- * A role's fill in one theme, as sRGB hex: every browser renders a hex fill in an SVG favicon, not all
+ * A role's fill in one theme, as sRGB hex: every browser renders a hex fill in an SVG file, not all
  * of them oklch(). Fails on a role the tokens do not have and on a translucent one (hex would drop
- * its alpha, so the favicon would not look like the Mark).
+ * its alpha, so the file would not look like the Mark).
  * @param {Tokens} tokens
  * @param {"dark" | "light"} theme
  * @param {string} role
@@ -86,13 +90,13 @@ export function oklchToHex(value) {
  */
 function fill(tokens, theme, role) {
   const value = tokens.themes[theme][`--${role}`]
-  if (!value) throw new Error(`favicon: the ${theme} tokens have no --${role}`)
-  if (value.includes("/")) throw new Error(`favicon: --${role} is translucent in the ${theme} theme (${value})`)
+  if (!value) throw new Error(`mark: the ${theme} tokens have no --${role}`)
+  if (value.includes("/")) throw new Error(`mark: --${role} is translucent in the ${theme} theme (${value})`)
   return oklchToHex(value)
 }
 
 /**
- * dist/favicon.svg from the Mark's markup and the built tokens.json. Every shape keeps its geometry;
+ * An SVG file from the Mark's markup and the built tokens.json. Every shape keeps its geometry;
  * its fill is the role its first plain `fill-<role>` class names, as sRGB hex for each theme. Fails
  * closed on an element or attribute it does not know (rather than drop something the Mark draws), a
  * shape with no such class, a role the tokens do not have, or anything that would load from elsewhere.
@@ -100,8 +104,8 @@ function fill(tokens, theme, role) {
  * @param {Tokens} tokens
  * @returns {string}
  */
-export function faviconSvg(mark, tokens) {
-  if (!mark) throw new Error('favicon: no <svg data-slot="mark"> in the rendered stories')
+export function markFile(mark, tokens) {
+  if (!mark) throw new Error('mark: no <svg data-slot="mark"> in the rendered stories')
   /** @type {string[]} */
   const roles = []
   /** @type {string[]} */
@@ -116,34 +120,34 @@ export function faviconSvg(mark, tokens) {
     const found = attributes(attrs, tag)
     if (!selfClosing) depth++
     if (tag === "svg") {
-      if (depth !== 1) throw new Error("favicon: an <svg> inside the mark")
+      if (depth !== 1) throw new Error("mark: an <svg> inside the mark")
       for (const name of found.keys()) {
-        if (!SVG_ATTRIBUTES.includes(name) && !/^(data|aria)-/.test(name)) throw new Error(`favicon: the mark's <svg> has ${name}, which the favicon cannot copy`)
+        if (!SVG_ATTRIBUTES.includes(name) && !/^(data|aria)-/.test(name)) throw new Error(`mark: the mark's <svg> has ${name}, which the file cannot copy`)
       }
       viewBox = found.get("viewBox") ?? ""
       continue
     }
-    if (!SHAPES.includes(tag)) throw new Error(`favicon: the mark has a <${tag}>, which the favicon cannot draw`)
-    if (depth !== (selfClosing ? 1 : 2)) throw new Error(`favicon: the <${tag}> in the mark is not a direct child of <svg>`)
+    if (!SHAPES.includes(tag)) throw new Error(`mark: the mark has a <${tag}>, which the file cannot draw`)
+    if (depth !== (selfClosing ? 1 : 2)) throw new Error(`mark: the <${tag}> in the mark is not a direct child of <svg>`)
     for (const name of found.keys()) {
       // data-* attributes only switch the Mark's classes (data-live); the class names the fill.
       if (!GEOMETRY.includes(name) && name !== "class" && !name.startsWith("data-")) {
-        throw new Error(`favicon: a <${tag}> in the mark has ${name}, which the favicon cannot copy`)
+        throw new Error(`mark: a <${tag}> in the mark has ${name}, which the file cannot copy`)
       }
     }
     const role = (found.get("class") ?? "").split(/\s+/).find((c) => /^fill-[a-z-]+$/.test(c))?.slice(5)
-    if (!role) throw new Error(`favicon: a <${tag}> in the mark has no fill-<role> class`)
+    if (!role) throw new Error(`mark: a <${tag}> in the mark has no fill-<role> class`)
     for (const theme of /** @type {const} */ (["dark", "light"])) fill(tokens, theme, role)
     if (!roles.includes(role)) roles.push(role)
     const geometry = GEOMETRY.filter((name) => found.has(name)).map((name) => `${name}="${found.get(name)}"`)
     shapes.push(`<${tag} class="${role}" ${geometry.join(" ")}/>`)
   }
-  if (!/^[\d.\s-]+$/.test(viewBox)) throw new Error("favicon: the mark has no viewBox")
-  if (!shapes.length) throw new Error("favicon: the mark has no shapes")
+  if (!/^[\d.\s-]+$/.test(viewBox)) throw new Error("mark: the mark has no viewBox")
+  if (!shapes.length) throw new Error("mark: the mark has no shapes")
   /** @param {"dark" | "light"} theme */
   const rules = (theme) => roles.map((role) => `.${role}{fill:${fill(tokens, theme, role)}}`).join("")
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}"><style>${rules("dark")}@media (prefers-color-scheme:light){${rules("light")}}</style>${shapes.join("")}</svg>\n`
-  if (/url\(|href=|<script|@import/i.test(svg)) throw new Error("favicon: it would load or run something")
+  if (/url\(|href=|<script|@import/i.test(svg)) throw new Error("mark: it would load or run something")
   return svg
 }
 
