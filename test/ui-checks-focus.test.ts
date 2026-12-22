@@ -347,12 +347,12 @@ describe.skipIf(!available)("checkFocusIndicators in Chromium", () => {
 
   test("a step the page runs only after the check gave up on it is undone", async () => {
     // Each blocks the page once, for longer than the limit, inside one step that changes the page.
-    const BLOCK = "let blocked=0;const block=()=>{if(blocked++)return;const t=performance.now();while(performance.now()-t<11500);};"
+    const BLOCK = "let blocked=0;const block=()=>{if(blocked++)return;const t=performance.now();while(performance.now()-t<11500);};window.held=0;addEventListener('pointerdown',()=>{held=1},true);addEventListener('pointerup',()=>{held=0},true);"
     const cases = [
       { step: "opening the disclosures", check: checkFocusIndicators, script: "const d=document.querySelector('details');const set=d.removeAttribute;d.removeAttribute=function(n){block();return set.call(this,n)}" },
       { step: "opening a dialog", check: checkFocusIndicators, script: "const g=document.querySelector('dialog');const show=g.showModal;g.showModal=function(){block();return show.call(this)}" },
       { step: "setting up the presses", check: checkInteractionStates, script: "const b=document.querySelector('#go');const box=b.getBoundingClientRect;b.getBoundingClientRect=function(){block();return box.call(this)}" },
-      { step: "pressing the mouse", check: checkInteractionStates, script: "addEventListener('mousedown',block,true)" },
+      { step: "pressing the mouse", check: checkInteractionStates, script: "addEventListener('pointerdown',block,true)" },
     ]
     await Promise.all(cases.map(async ({ step, check, script }) => {
       const p = await browser.newPage()
@@ -365,7 +365,7 @@ describe.skipIf(!available)("checkFocusIndicators in Chromium", () => {
           open: [...document.querySelectorAll<HTMLDetailsElement | HTMLDialogElement>("details, dialog")].map((n) => n.open),
           name: document.querySelector("details")!.getAttribute("name"),
           sheets: document.adoptedStyleSheets.length,
-          held: document.querySelectorAll(":active").length,
+          held: (window as never as { held: number }).held,
         }))
         expect(left, step).toEqual({ keys: [], marked: 0, open: [false, false], name: "g", sheets: 0, held: 0 })
         await p.click("#go")
