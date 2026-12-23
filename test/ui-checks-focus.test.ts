@@ -3,10 +3,10 @@
 // not count. Uses Playwright's own Chromium, or CHROMIUM_PATH; with neither the suite is skipped (CI's
 // browser projects cover the rest). No screenshots, so no baselines.
 import { existsSync } from "node:fs"
-import { afterAll, beforeAll, describe, expect, test } from "vitest"
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest"
 import { chromium, type Browser, type Page } from "playwright"
 
-const { checkFocusIndicators } = await import("../packages/css/dist/ui-checks.mjs")
+const { checkFocusIndicators, checkInteractionStates } = await import("../packages/css/dist/ui-checks.mjs")
 
 const executablePath = process.env.CHROMIUM_PATH
 const available = executablePath ? existsSync(executablePath) : existsSync(chromium.executablePath())
@@ -275,6 +275,132 @@ describe.skipIf(!available)("checkFocusIndicators in Chromium", () => {
     }
   })
 
+  test("a page whose clock is stopped ends the check with a clear error, and is put back as it was", async () => {
+    const body = `<style>${RING}</style><details name=g><summary>More</summary>x</details>`
+    const pauseClock = async (p: Page) => {
+      await p.clock.install({ time: 0 })
+      await p.goto("http://clock.test/")
+      await p.clock.pauseAt(1000)
+      return () => p.clock.resume()
+    }
+    const pauseVirtualTime = async (p: Page) => {
+      await p.goto("http://clock.test/")
+      const cdp = await p.context().newCDPSession(p)
+      await cdp.send("Emulation.setVirtualTimePolicy", { policy: "pause" })
+      // No budget: when one is spent, virtual time stops again.
+      return () => cdp.send("Emulation.setVirtualTimePolicy", { policy: "advance" })
+    }
+    // A hidden page asks for no frame, so its walk gets as far as the timer at the first stop.
+    const hidden = async (p: Page) => {
+      await p.addInitScript(() => Object.defineProperty(document, "visibilityState", { get: () => "hidden" }))
+      return pauseClock(p)
+    }
+    const cases = [
+      { check: checkFocusIndicators, html: "<button>Go</button>", pause: pauseClock },
+      { check: checkFocusIndicators, html: "<p>Nothing to focus</p>", pause: pauseClock },
+      { check: checkFocusIndicators, html: "<button>Go</button>", pause: hidden },
+      { check: checkFocusIndicators, html: "<button>Go</button>", pause: pauseVirtualTime },
+      { check: checkInteractionStates, html: "<button>Go</button>", pause: pauseClock },
+    ]
+    // All at once: each waits out the limit.
+    await Promise.all(cases.map(async ({ check, html, pause }) => {
+      const p = await browser.newPage()
+      try {
+        await p.route("http://clock.test/", (route) => route.fulfill({ contentType: "text/html", body: page("", body + html) }))
+        const resume = await pause(p)
+        await expect(check(p as never)).rejects.toThrow(new RegExp(`^${check.name}: the page did not answer within 10 seconds.*page\\.clock\\.resume\\(\\)`))
+        await resume()
+        // What the page was still waiting for comes now, and must leave nothing behind.
+        await p.evaluate(() => new Promise((done) => setTimeout(() => requestAnimationFrame(done), 100)))
+        expect(await p.evaluate(() => ({ left: Object.keys(window).filter((k) => k.startsWith("__uiChecks")), open: document.querySelector("details")!.open, sheets: document.adoptedStyleSheets.length }))).toEqual({ left: [], open: false, sheets: 0 })
+      } finally {
+        await p.close()
+      }
+    }))
+  }, 25_000)
+
+  test("a frame that comes while the check is still putting the page back starts nothing again", async () => {
+    const p = await browser.newPage()
+    try {
+      await p.route("http://clock.test/", (route) => route.fulfill({ contentType: "text/html", body: page(RING, "<button>Go</button>") }))
+      await p.clock.install({ time: 0 })
+      await p.goto("http://clock.test/")
+      await p.clock.pauseAt(1000)
+      // The clock runs again right after the walk's own clean-up, before the disclosures are put back.
+      let resumed = false
+      const evaluate = async (fn: (arg?: unknown) => unknown, arg?: unknown) => {
+        const answer = await p.evaluate(fn, arg)
+        if (!resumed && String(fn).includes("w.__uiChecksViews ?? []")) {
+          resumed = true
+          await p.clock.resume()
+          await p.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 50))))
+        }
+        return answer
+      }
+      await expect(checkFocusIndicators({ evaluate, keyboard: p.keyboard } as never)).rejects.toThrow(/did not answer within 10 seconds/)
+      expect(resumed).toBe(true)
+      expect(await p.evaluate(() => Object.keys(window).filter((k) => k.startsWith("__uiChecks")))).toEqual([])
+    } finally {
+      await p.close()
+    }
+  }, 25_000)
+
+  test("a step the page runs only after the check gave up on it is undone", async () => {
+    // Each blocks the page once, for longer than the limit, inside one step that changes the page.
+    const BLOCK = "let blocked=0;const block=()=>{if(blocked++)return;const t=performance.now();while(performance.now()-t<11500);};window.held=0;addEventListener('pointerdown',()=>{held=1},true);addEventListener('pointerup',()=>{held=0},true);"
+    const cases = [
+      { step: "opening the disclosures", check: checkFocusIndicators, script: "const d=document.querySelector('details');const set=d.removeAttribute;d.removeAttribute=function(n){block();return set.call(this,n)}" },
+      { step: "opening a dialog", check: checkFocusIndicators, script: "const g=document.querySelector('dialog');const show=g.showModal;g.showModal=function(){block();return show.call(this)}" },
+      { step: "setting up the presses", check: checkInteractionStates, script: "const b=document.querySelector('#go');const box=b.getBoundingClientRect;b.getBoundingClientRect=function(){block();return box.call(this)}" },
+      { step: "pressing the mouse", check: checkInteractionStates, script: "addEventListener('pointerdown',block,true)" },
+    ]
+    await Promise.all(cases.map(async ({ step, check, script }) => {
+      const p = await browser.newPage()
+      try {
+        await p.setContent(page(RING, `<button id=go onclick="window.clicks=(window.clicks??0)+1">Go</button><details name=g><summary>More</summary>x</details><dialog><button>OK</button></dialog><script>${BLOCK}${script}</script>`))
+        await expect(check(p as never), step).rejects.toThrow(new RegExp(`^${check.name}: the page did not answer within 10 seconds`))
+        const left = await p.evaluate(() => ({
+          keys: Object.keys(window).filter((k) => k.startsWith("__uiChecks")),
+          marked: document.querySelectorAll("[data-ui-checks-state]").length,
+          open: [...document.querySelectorAll<HTMLDetailsElement | HTMLDialogElement>("details, dialog")].map((n) => n.open),
+          name: document.querySelector("details")!.getAttribute("name"),
+          sheets: document.adoptedStyleSheets.length,
+          held: (window as never as { held: number }).held,
+        }))
+        expect(left, step).toEqual({ keys: [], marked: 0, open: [false, false], name: "g", sheets: 0, held: 0 })
+        await p.click("#go")
+        expect(await p.evaluate(() => (window as never as { clicks: number }).clicks), step).toBe(1)
+        // And the next check is not refused.
+        await expect(check(p as never), step).resolves.toBeInstanceOf(Array)
+      } finally {
+        await p.close()
+      }
+    }))
+  }, 60_000)
+
+  test("a check that gave up leaves focus on nothing, a late key press included", async () => {
+    // Each blocks the page once, for longer than the limit, at a moment that leaves focus on a control.
+    const block = (ms: number) => `const t=performance.now();while(performance.now()-t<${ms});`
+    const cases = [
+      // The Tab of Shift+Tab goes out only when the page has taken the Shift: after the clean-up was sent.
+      { step: "Shift+Tab on a disabled control", check: checkInteractionStates, script: `let n=0;addEventListener('keydown',e=>{if(e.key!=='Shift'||n++)return;${block(10500)}},true)` },
+      { step: "Tab to the first stop", check: checkFocusIndicators, script: `let n=0;document.querySelector('#a').addEventListener('focus',()=>{if(n++)return;${block(13000)}})` },
+      { step: "the walk focusing a stop again", check: checkFocusIndicators, script: `let n=0;document.querySelector('#a').addEventListener('focus',()=>{if(n++!==1)return;${block(13000)}})` },
+    ]
+    await Promise.all(cases.map(async ({ step, check, script }) => {
+      const p = await browser.newPage()
+      try {
+        await p.setContent(page(`${RING}[aria-disabled]{opacity:.5}`, `<button id=a>1</button><button id=d aria-disabled=true>2</button><button id=c>3</button><script>${script}</script>`))
+        await expect(check(p as never), step).rejects.toThrow(/did not answer within 10 seconds/)
+        // Past the block, and what was still to come.
+        await new Promise((done) => setTimeout(done, 4000))
+        expect(await p.evaluate(() => document.activeElement?.tagName), step).toBe("BODY")
+      } finally {
+        await p.close()
+      }
+    }))
+  }, 30_000)
+
   test("a restore that fails does not leave later checks on the page refused", async () => {
     const p = await browser.newPage()
     try {
@@ -306,5 +432,120 @@ describe.skipIf(!available)("checkFocusIndicators in Chromium", () => {
   test("a translucent panel is composited over what is behind it, not over white", async () => {
     const css = "body{background:#0b0b10}.panel{background:rgb(255 255 255 / .05);padding:8px}input{outline:none;border:1px solid #333;background:transparent}input:focus-visible{border-color:#cde}"
     expect(await run(css, "<div class=panel><input aria-label=x></div>")).toEqual([])
+  })
+})
+
+// A stand-in page, so these need no browser: each step answers, fails or never answers as told.
+describe("a UI check whose clean-up fails too", () => {
+  const fake = (answer: (step: string) => Promise<unknown>) => ({ evaluate: (fn: unknown) => answer(String(fn)), keyboard: { press: async () => {} }, mouse: {} }) as never
+  const failure = async (check: Promise<unknown>) => (await check.then(() => undefined, (e: unknown) => e)) as Error & { cleanupErrors?: Error[] }
+  const isRestore = (step: string) => step.includes("delete w.__uiChecksOpened")
+
+  test("the error names the limit each step really had, and keeps the first", async () => {
+    vi.useFakeTimers()
+    try {
+      const failed = failure(checkFocusIndicators(fake(() => new Promise(() => {}))))
+      await vi.advanceTimersByTimeAsync(11_000)
+      const error = await failed
+      expect(error.message).toMatch(/^checkFocusIndicators: the page did not answer within 10 seconds,.*The page may not be put back yet/)
+      expect(error.stack).toContain("may not be put back yet")
+      expect(error.cleanupErrors?.map((e) => e.message)).toEqual([expect.stringMatching(/did not answer within 1 second,/)])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  test("a setup step's error is not replaced by its clean-up's", async () => {
+    const page = fake(async (step) => {
+      if (step.includes("const SELECTOR")) throw new Error("setup broke")
+      if (step.includes("delete w.__uiChecksWatched")) throw new Error("presses stayed")
+      if (isRestore(step)) throw new Error("disclosures stayed")
+      return step.includes("if (w.__uiChecksOpened) return null") ? 0 : undefined
+    })
+    const error = await failure(checkInteractionStates(page))
+    expect(error.message).toMatch(/^setup broke The page may not be put back yet/)
+    expect(error.cleanupErrors?.map((e) => e.message)).toEqual(["presses stayed", "disclosures stayed"])
+  })
+
+  test("a clean-up that fails after steps that succeeded says the page may not be put back", async () => {
+    const page = fake(async (step) => {
+      if (step.includes("const SELECTOR")) return { count: 0, more: false, unseen: [], names: [] }
+      if (isRestore(step)) throw new Error("disclosures stayed")
+      return step.includes("if (w.__uiChecksOpened) return null") ? 0 : undefined
+    })
+    const error = await failure(checkInteractionStates(page))
+    expect(error.message).toMatch(/^disclosures stayed The page may not be put back yet/)
+    expect(error.cleanupErrors).toBeUndefined()
+  })
+
+  // A Tab that lands only when the test says so, after the check gave up on it. The blurs run here, on a stub page.
+  const latePress = async (marker: unknown) => {
+    const steps: string[] = []
+    let blurs = 0
+    let land = () => {}
+    const sent = new Promise<void>((done) => (land = done))
+    const page = {
+      evaluate: async (fn: (arg: unknown) => unknown, arg: unknown) => {
+        const step = String(fn)
+        if (step.includes("__uiChecksOpened.run !== run")) {
+          steps.push("blur")
+          vi.stubGlobal("window", { __uiChecksOpened: marker })
+          vi.stubGlobal("document", { activeElement: { blur: () => blurs++ } })
+          try { fn(arg) } finally { vi.unstubAllGlobals() }
+          return undefined
+        }
+        if (step.includes("if (w.__uiChecksOpened) return null")) {
+          steps.push("open")
+          if (steps.filter((x) => x === "open").length > 1) throw new Error("the next check began")
+          return 0
+        }
+        return undefined
+      },
+      keyboard: { press: () => sent },
+    } as never
+    vi.useFakeTimers()
+    try {
+      const failed = failure(checkFocusIndicators(page))
+      await vi.advanceTimersByTimeAsync(11_000)
+      expect((await failed).message).toMatch(/did not answer within 10 seconds/)
+    } finally {
+      vi.useRealTimers()
+    }
+    return { page, steps, land, blurs: () => blurs }
+  }
+
+  test("a key press that lands after the check gave up is followed by a blur", async () => {
+    const { steps, land, blurs } = await latePress(undefined)
+    // The failed walk's own clean-up blurred once; nothing more until the press lands.
+    expect([steps, blurs()]).toEqual([["open", "blur"], 1])
+    land()
+    await vi.waitFor(() => expect(blurs()).toBe(2))
+  })
+
+  test("that blur does nothing while another check is on the page", async () => {
+    const { steps, land, blurs } = await latePress({ run: "another" })
+    land()
+    await vi.waitFor(() => expect(steps).toEqual(["open", "blur", "blur"]))
+    expect(blurs()).toBe(0)
+  })
+
+  test("the next check on the page waits for that press and its blur", async () => {
+    const { page, steps, land } = await latePress(undefined)
+    const next = failure(checkFocusIndicators(page))
+    await new Promise((done) => setTimeout(done, 20))
+    expect(steps).toEqual(["open", "blur"])
+    land()
+    expect((await next).message).toBe("the next check began")
+    expect(steps).toEqual(["open", "blur", "blur", "open"])
+  })
+
+  test("a clean-up that succeeds adds nothing to the error", async () => {
+    const page = fake(async (step) => {
+      if (step.includes("const SELECTOR")) throw new Error("setup broke")
+      return step.includes("if (w.__uiChecksOpened) return null") ? 0 : undefined
+    })
+    const error = await failure(checkInteractionStates(page))
+    expect(error.message).toBe("setup broke")
+    expect(error.cleanupErrors).toBeUndefined()
   })
 })
