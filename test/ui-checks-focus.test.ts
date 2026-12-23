@@ -478,6 +478,67 @@ describe("a UI check whose clean-up fails too", () => {
     expect(error.cleanupErrors).toBeUndefined()
   })
 
+  // A Tab that lands only when the test says so, after the check gave up on it. The blurs run here, on a stub page.
+  const latePress = async (marker: unknown) => {
+    const steps: string[] = []
+    let blurs = 0
+    let land = () => {}
+    const sent = new Promise<void>((done) => (land = done))
+    const page = {
+      evaluate: async (fn: (arg: unknown) => unknown, arg: unknown) => {
+        const step = String(fn)
+        if (step.includes("__uiChecksOpened.run !== run")) {
+          steps.push("blur")
+          vi.stubGlobal("window", { __uiChecksOpened: marker })
+          vi.stubGlobal("document", { activeElement: { blur: () => blurs++ } })
+          try { fn(arg) } finally { vi.unstubAllGlobals() }
+          return undefined
+        }
+        if (step.includes("if (w.__uiChecksOpened) return null")) {
+          steps.push("open")
+          if (steps.filter((x) => x === "open").length > 1) throw new Error("the next check began")
+          return 0
+        }
+        return undefined
+      },
+      keyboard: { press: () => sent },
+    } as never
+    vi.useFakeTimers()
+    try {
+      const failed = failure(checkFocusIndicators(page))
+      await vi.advanceTimersByTimeAsync(11_000)
+      expect((await failed).message).toMatch(/did not answer within 10 seconds/)
+    } finally {
+      vi.useRealTimers()
+    }
+    return { page, steps, land, blurs: () => blurs }
+  }
+
+  test("a key press that lands after the check gave up is followed by a blur", async () => {
+    const { steps, land, blurs } = await latePress(undefined)
+    // The failed walk's own clean-up blurred once; nothing more until the press lands.
+    expect([steps, blurs()]).toEqual([["open", "blur"], 1])
+    land()
+    await vi.waitFor(() => expect(blurs()).toBe(2))
+  })
+
+  test("that blur does nothing while another check is on the page", async () => {
+    const { steps, land, blurs } = await latePress({ run: "another" })
+    land()
+    await vi.waitFor(() => expect(steps).toEqual(["open", "blur", "blur"]))
+    expect(blurs()).toBe(0)
+  })
+
+  test("the next check on the page waits for that press and its blur", async () => {
+    const { page, steps, land } = await latePress(undefined)
+    const next = failure(checkFocusIndicators(page))
+    await new Promise((done) => setTimeout(done, 20))
+    expect(steps).toEqual(["open", "blur"])
+    land()
+    expect((await next).message).toBe("the next check began")
+    expect(steps).toEqual(["open", "blur", "blur", "open"])
+  })
+
   test("a clean-up that succeeds adds nothing to the error", async () => {
     const page = fake(async (step) => {
       if (step.includes("const SELECTOR")) throw new Error("setup broke")

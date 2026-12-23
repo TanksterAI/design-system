@@ -390,7 +390,10 @@ export async function checkAccessibility(page, options = {}) {
 
 /** A page whose every answer is waited for no longer than STEP_LIMIT_MS (see limited). The helpers of the focus and
  * state checks take only this one, so a call that could wait for ever does not type-check.
- * @typedef {{ limited: true, run: string, evaluate: UiPage["evaluate"], press: (key: string) => Promise<void>, mouse: UiMousePage["mouse"] }} LimitedPage */
+ * @typedef {{ limited: true, run: string, settled: () => Promise<void>, evaluate: UiPage["evaluate"], press: (key: string) => Promise<void>, mouse: UiMousePage["mouse"] }} LimitedPage */
+
+/** Where a page object keeps a key press that a check gave up on, until it and the blur after it are done. */
+const PRESSING = Symbol.for("@tanksterai/css ui-checks: a key press still to land")
 
 /** The longest one step of the focus or state check may take. A step takes about 60 ms; this is far above a slow
  * machine's, and below the 30 s a Playwright test gets by default, so the reason is said before the test ends. */
@@ -407,7 +410,8 @@ const STEP_LIMIT_MS = 10_000
  * What the caller gets is the first error (see undoAfter).
  *
  * A key press is several events (Shift+Tab is four), and those still to come when a step is given up on can
- * follow the clean-up and move focus: a late press is followed by a blur of its own.
+ * follow the clean-up and move focus: a late press is followed by a blur of its own. The next check on the same
+ * page object waits for both (`settled`), so neither lands during it. The blur cannot tell whose focus it takes.
  * @param {UiPage} page
  * @param {string} check the check's name, for the error
  * @returns {LimitedPage}
@@ -415,6 +419,8 @@ const STEP_LIMIT_MS = 10_000
 function limited(page, check) {
   let limit = STEP_LIMIT_MS
   const run = Math.random().toString(36).slice(2)
+  // Kept on the page object, not in the page or this module: the press is outstanding in this process.
+  const held = /** @type {any} */ (page)
   /** @template T @param {Promise<T>} step @returns {Promise<T>} */
   const within = async (step) => {
     /** @type {ReturnType<typeof setTimeout> | undefined} */
@@ -436,12 +442,15 @@ function limited(page, check) {
   return {
     limited: true,
     run,
+    settled: async () => {
+      if (held[PRESSING]) await within(held[PRESSING])
+    },
     evaluate: (fn, arg) => within(page.evaluate(fn, arg)),
     press: (key) => {
       const sent = /** @type {UiKeyboardPage} */ (page).keyboard.press(key)
       return within(sent).catch((/** @type {unknown} */ error) => {
         // Never waited for: it happens when the page answers. A press that failed itself sends nothing.
-        sent.then(() => page.evaluate(blurFocus, run)).catch(() => {})
+        held[PRESSING] = sent.then(() => page.evaluate(blurFocus, run)).catch(() => {})
         throw error
       })
     },
@@ -555,6 +564,8 @@ async function restoreDisclosures(page, run) {
  */
 async function pageAndDialogs(page, body) {
   const { run } = page
+  // Before anything is changed: there is nothing to put back if this gets no answer.
+  await page.settled()
   try {
     const closed = await openDisclosures(page, run)
     await body(null, "")
