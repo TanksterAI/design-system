@@ -1,6 +1,6 @@
 # Generates and commits package-lock.json in CI, never by hand (the GitHub connector Claude pushes
-# through cannot send large files). Follows TanksterAI/.github's lockfile.yml and hetzner-ops'
-# lockfiles.yml: resolve with no install scripts, refuse if the resolver rewrote any package.json,
+# through cannot send large files). Follows TanksterAI/.github's lockfile.yml:
+# resolve with no install scripts, refuse if the resolver rewrote any package.json,
 # prove the lockfile installs frozen, then commit. Runs on feature-branch pushes that change a
 # package.json, and on demand on a feature branch (mode=maintenance resolves everything afresh: run it
 # on a new branch and merge the result through a pull request). It refuses main and the Version

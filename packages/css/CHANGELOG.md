@@ -51,7 +51,7 @@
 
 ### Patch Changes
 
-- 6e1ff00: The checked sheet module (`tankster.css.ts`) now starts with a `cerberus-generated` header naming the sha256 of every byte after it, and the repository commits the same hash as the release anchor in `dist/SHA256SUMS`, so a reviewer can verify a vendored copy. The embedded sheet no longer rewrites an apostrophe inside a font name, and no longer reads a `/*` inside an unquoted `url()` as a comment. The built stylesheets are unchanged by this.
+- 6e1ff00: The checked sheet module (`tankster.css.ts`) now starts with a generated-file header naming the sha256 of every byte after it, and the repository commits the same hash as the release anchor in `dist/SHA256SUMS`, so a reviewer can verify a vendored copy. The embedded sheet no longer rewrites an apostrophe inside a font name, and no longer reads a `/*` inside an unquoted `url()` as a comment. The built stylesheets are unchanged by this.
 
 ## 1.10.0
 
@@ -104,7 +104,7 @@
 
 ### Minor Changes
 
-- e9232ce: Add the factory-floor parts: `FloorGrid`, `FloorCorner`, `FloorStation`, `FloorLine`, `FloorCell` and `WorkToken` (work moving through stations, each state said in words first), `LineStrip` (a line at a glance for a phone), `BudgetRibbon` and `BudgetItem` (allowances led by the next wall), `Scrubber` (a replay control on a native range input), and `CommandBar`, `Plan`, `PlanStep` and `ContextPane` (asking an agent and the numbered plan it returns). The forced-colours focus rule covers the new focusable parts.
+- e9232ce: Add the floor parts: `FloorGrid`, `FloorCorner`, `FloorStation`, `FloorLine`, `FloorCell` and `WorkToken` (work moving through stations, each state said in words first), `LineStrip` (a line at a glance for a phone), `BudgetRibbon` and `BudgetItem` (allowances led by the next wall), `Scrubber` (a replay control on a native range input), and `CommandBar`, `Plan`, `PlanStep` and `ContextPane` (asking an agent and the numbered plan it returns). The forced-colours focus rule covers the new focusable parts.
 - 467877e: Add the frame of a public website: `SiteHeader`, `SiteBrand`, `SiteNav` and `SiteNavLink`, `SiteFooter` (`SiteFooterText`, `SiteFooterLinks`, `SiteFooterLink`) and `PageHeader` (`PageEyebrow`, `PageTitle`, `PageLede`).
   
   - On a phone the header's links fold into a Menu button that opens a native popover (no script; it closes on Escape or a click outside and returns focus to the button). From `md` up they sit in a row. Every link is a 44 px target on a phone. The current page is `aria-current="page"` and is heavier and underlined, never colour alone. A page has one `SiteNav`: its menu has the fixed id `site-menu`.
@@ -154,7 +154,7 @@
 
 ### Minor Changes
 
-- c5a1d77: `Actions`, a row of buttons that keeps them apart on one line and when it wraps (`justify`: start, end, between; the primary action first), with its recipe `tankster-building-blocks--action-row`. Night Ledger shipped two buttons loose in a paragraph that touched on a phone; every product now uses this instead.
+- c5a1d77: `Actions`, a row of buttons that keeps them apart on one line and when it wraps (`justify`: start, end, between; the primary action first), with its recipe `tankster-building-blocks--action-row`. Two buttons loose in a paragraph touched on a phone in one product; every product now uses this instead.
   
   A layout gate on every recipe: controls at least `--space-2` apart and never overlapping, every target at least 24 by 24 px (WCAG 2.5.8), and whole screens reflowing to 320 px (WCAG 1.4.10; the 360 px extension popups keep their own popup gate). Open dialogs and open `<details>` are measured too. It found and fixed:
   - `CollapsibleTrigger` was 20 px tall. It is now at least 24 px.

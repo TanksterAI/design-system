@@ -126,7 +126,7 @@ No changes in this release.
 
 ### Minor Changes
 
-- c5a1d77: `Actions`, a row of buttons that keeps them apart on one line and when it wraps (`justify`: start, end, between; the primary action first), with its recipe `tankster-building-blocks--action-row`. Night Ledger shipped two buttons loose in a paragraph that touched on a phone; every product now uses this instead.
+- c5a1d77: `Actions`, a row of buttons that keeps them apart on one line and when it wraps (`justify`: start, end, between; the primary action first), with its recipe `tankster-building-blocks--action-row`. Two buttons loose in a paragraph touched on a phone in one product; every product now uses this instead.
   
   A layout gate on every recipe: controls at least `--space-2` apart and never overlapping, every target at least 24 by 24 px (WCAG 2.5.8), and whole screens reflowing to 320 px (WCAG 1.4.10; the 360 px extension popups keep their own popup gate). Open dialogs and open `<details>` are measured too. It found and fixed:
   - `CollapsibleTrigger` was 20 px tall. It is now at least 24 px.

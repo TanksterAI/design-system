@@ -2,9 +2,11 @@
 // committed and what is packed (after `npm run build`). It reads every tracked text file (lockfiles apart)
 // and every file `npm pack` would put in each package, as it is on disk:
 //
-// 1. An owner/repository reference must be to a public repository.
-// 2. No word, or pair of words, may be a name removed from here before. Those are kept as SHA-256 hashes so
-//    this file does not list them. A hash hides a name from a reader, not from someone who guesses it, so
+// 1. A TanksterAI/<repository> reference must be to a public repository. Other owners' references, and a
+//    repository named without its owner, are not checked here.
+// 2. No run of one, two or three words may be a name removed from here before, whether they are written with
+//    spaces or hyphens, or sit inside a longer hyphenated word. Those are kept as SHA-256 hashes so this
+//    file does not list them. A hash hides a name from a reader, not from someone who guesses it, so
 //    add only names that this repository's public history already holds.
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
@@ -18,11 +20,18 @@ const PUBLIC_REPOSITORIES = new Set([".github", "adlc", "design-system", "grit",
 const REMOVED = new Set([
   "114ab73094f64d863f407fb9275b36c382512cea5248399b7a4053a50d19cf27",
   "161ccf789290df577194dd42ef969e5acbbef80760d0a09868d6338238d8baee",
+  "32a676fad0ebc34af70b9f6f192eb86ed693d11b0bc232e48d718e50e000ba6c",
   "378f5d34e2b32cd02ba0f30039855bedbc0e1b7f3c7599dc47b2d9bec0aebbc7",
   "470272c2b077029b3ab121407d0adb66ebc8433513b4637f7d138217be0e34c7",
+  "4bafd5e79109da823aba1fdbd87ca1ea3afbdeeb7f723fb8ee5f691b2fe0102d",
+  "4fcd3bb9aeee894ae227c0327dac49cfd29373862f307b2ed592c19c59035cd5",
   "5253a637aa31beedfd6026955e8fbd47c9650df6ca75e007e84d78b857623525",
+  "5c0b8cde1298714d440aba7186592a94dbbf46c9f1306ed8bbe0e9e980dbc8c2",
   "920eacb20d47ad9be854b159c9d9f5101da6972952fb29d2492a9f740719150b",
+  "aade8a3f622147f785e83fad8b1bcec3f7f24011a4173f53ec20e33f9e8d3ac8",
+  "b1f8e41d467deb5a22301b320e60366806d87c0b707c46447b754251a86409d6",
   "c242c43a13eb523ec02bb1de36d3d467947790e3f005eb7a9cefff357ca54101",
+  "c6de3c105315372cbbc427cb3a96544cb9edc0f91b557deccfe10442fad08854",
   "c97d3a95e8e205050d4d67c4f747e1bf47a93f64f5aa981fcc2e11ece7a60090",
   "d3c20d30841e5f55fbe3fef99a5f116be8d05dab2ad9b527e35c90635b4df4cf",
   "e264ac70af4ff804ccf8f5e2fd126bdbfe149e6ca8d28875dfead4bd591d5391",
@@ -43,10 +52,14 @@ const packed = ["tokens", "css", "react"].flatMap((name) => {
 })
 const sources = run("git", ["ls-files", "-z"], ROOT).split("\0").filter(Boolean)
 
-/** The words of a text, and each neighbouring pair joined by a hyphen, so "a b" reads as "a-b". */
+// The opening of the generated-file header that the checked sheet starts with. Its reader fixes the marker
+// word, so the marker is not counted as a name; the same word anywhere else is.
+const HEADER_MARKER = /\b[a-z]+-generated: generator=/gi
+
+/** Every run of one to three neighbouring words, joined by hyphens, so "a b c" and "x-a-b-c" both read as "a-b-c". */
 function candidates(text: string): string[] {
-  const words = text.toLowerCase().match(/[a-z0-9]+(?:-[a-z0-9]+)*/g) ?? []
-  return words.flatMap((word, i) => (i + 1 < words.length ? [word, `${word}-${words[i + 1]}`] : [word]))
+  const words = text.replace(HEADER_MARKER, " ").toLowerCase().match(/[a-z0-9]+/g) ?? []
+  return words.flatMap((word, i) => [1, 2, 3].filter((size) => i + size <= words.length).map((size) => (size === 1 ? word : words.slice(i, i + size).join("-"))))
 }
 const hash = (word: string) => createHash("sha256").update(word).digest("hex")
 const removedIn = (text: string) => [...new Set(candidates(text))].filter((word) => REMOVED.has(hash(word)))
@@ -70,10 +83,14 @@ describe("public names", () => {
     expect(found).toEqual([])
   })
 
-  test("the checks see a reference and a name written as two words", () => {
+  test("the checks see a reference and a name written as several words", () => {
     for (const owner of ["TanksterAI", "tanksterai"]) expect(privateReferences([owner, "some-private-thing"].join("/"))).toHaveLength(1)
     expect(privateReferences("https://github.com/tanksterai/Design-System.git")).toEqual([])
     expect(privateReferences(["@tanksterai", "css"].join("/"))).toEqual([])
     expect(candidates("The Some Thing, a some-thing")).toEqual(expect.arrayContaining(["some-thing"]))
+    expect(candidates("Some Other Thing")).toContain("some-other-thing")
+    expect(candidates("an old-some-thing-here")).toEqual(expect.arrayContaining(["some-thing", "old-some-thing"]))
+    expect(candidates("thing-generated: generator=a")).not.toContain("thing")
+    expect(candidates("a `thing-generated` header")).toContain("thing")
   })
 })

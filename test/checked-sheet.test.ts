@@ -32,9 +32,9 @@ const isPlainVersion = (v: string) => /^\d+\.\d+\.\d+$/.test(v)
 
 // The code reviewer that consumes the sheet reads a module by these two patterns. Their copy here
 // is the contract: the header is the whole first line, and the anchor line names generator@version.
-const CERBERUS_HEADER =
+const HEADER_PATTERN =
   /^(\/\*|\/\/|#|<!--) cerberus-generated: generator=([a-z0-9][a-z0-9-]{0,39}) source=(@?[a-z0-9][a-z0-9._/-]{0,99}) version=(\d{1,4}\.\d{1,4}\.\d{1,4}) body-sha256=([0-9a-f]{64})( \*\/| -->)?$/
-const CERBERUS_CHECKSUM_LINE = /^([0-9a-f]{64}) {2}([a-z0-9][a-z0-9-]{0,39})@(\d{1,4}\.\d{1,4}\.\d{1,4})$/
+const CHECKSUM_PATTERN = /^([0-9a-f]{64}) {2}([a-z0-9][a-z0-9-]{0,39})@(\d{1,4}\.\d{1,4}\.\d{1,4})$/
 
 describe("the checked sheet", () => {
   test("regenerates from the built dist, byte for byte, to the committed copy", () => {
@@ -107,7 +107,7 @@ describe("the checked sheet", () => {
     expect(first).toBe(
       `/* cerberus-generated: generator=ember-glass-sheet source=@tanksterai/css version=${version} body-sha256=${sha256Hex(afterFirstLine(committed))} */`,
     )
-    expect(CERBERUS_HEADER.test(first)).toBe(isPlainVersion(version))
+    expect(HEADER_PATTERN.test(first)).toBe(isPlainVersion(version))
     expect(committed.endsWith("\n")).toBe(true)
     expect(committed).not.toContain("\r")
   })
@@ -118,8 +118,8 @@ describe("the checked sheet", () => {
   ])("the reviewer's patterns take version %s: %s", (v, taken) => {
     const module = renderCheckedSheet({ body, version: v })
     expect(verifyCheckedSheet(module).ok).toBe(true)
-    expect(CERBERUS_HEADER.test(module.split("\n")[0] ?? "")).toBe(taken)
-    expect(CERBERUS_CHECKSUM_LINE.test(renderAnchor(module, v).trimEnd())).toBe(taken)
+    expect(HEADER_PATTERN.test(module.split("\n")[0] ?? "")).toBe(taken)
+    expect(CHECKSUM_PATTERN.test(renderAnchor(module, v).trimEnd())).toBe(taken)
   })
 
   test("the module is self-contained, so a copy of it alone compiles", () => {
@@ -130,7 +130,7 @@ describe("the checked sheet", () => {
     const comment = committed.replace("Do not edit by hand.", "Do not edit by hanD.")
     expect(comment).not.toBe(committed)
     expect(verifyCheckedSheet(comment)).toEqual({ ok: false, reason: "the module does not match the body-sha256 of its first line" })
-    expect(verifyCheckedSheet(afterFirstLine(committed))).toEqual({ ok: false, reason: "no cerberus-generated header on the first line" })
+    expect(verifyCheckedSheet(afterFirstLine(committed))).toEqual({ ok: false, reason: "no generated-file header on the first line" })
     const otherVersion = committed.replace(`version=${version} `, "version=999.0.0 ")
     expect(verifyCheckedSheet(otherVersion)).toEqual({ ok: false, reason: "version differs from the header" })
   })
@@ -139,7 +139,7 @@ describe("the checked sheet", () => {
     const fresh = renderCheckedSheet({ body, version })
     expect(anchorFile, "dist/SHA256SUMS is stale: run npm run refresh-fixture").toBe(renderAnchor(fresh, version))
     expect(anchorFile).toBe(`${sha256Hex(afterFirstLine(fresh))}  ember-glass-sheet@${version}\n`)
-    expect(CERBERUS_CHECKSUM_LINE.test(anchorFile.trimEnd())).toBe(isPlainVersion(version))
+    expect(CHECKSUM_PATTERN.test(anchorFile.trimEnd())).toBe(isPlainVersion(version))
     expect(renderAnchor(renderCheckedSheet({ body: `${body} `, version }), version)).not.toBe(anchorFile)
   })
 
