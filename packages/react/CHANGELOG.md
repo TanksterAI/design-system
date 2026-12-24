@@ -1,5 +1,15 @@
 # @tanksterai/react
 
+## 1.13.1
+
+### Patch Changes
+
+- 4e3ad6a: The agent guide, sample content, generated recipes, comments and changelogs now use generic names in their examples.
+- c445ee6: Update lucide-react to 1.84.0 and tailwind-merge to 3.7.1.
+- Updated dependencies [4e3ad6a]
+- Updated dependencies [c445ee6]
+  - @tanksterai/css@1.13.1
+
 ## 1.13.0
 
 ### Patch Changes
