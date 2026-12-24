@@ -23,9 +23,9 @@ import { CodeBlock, KeyValueTable, ShortId } from "@/components/tankster/request
 import { RiskChip } from "@/components/tankster/risk-chip"
 import { Step, Steps } from "@/components/tankster/steps"
 
-// A human approval, from the push on the phone to the end: what the MCP front door's approval page is
-// built from, and what any product that asks its owner to approve an action reuses (Browser Relay's
-// remote control, Keymaster's passkey per write). One screen per moment:
+// A human approval, from the push on the phone to the end: what an approval page is
+// built from, and what any product that asks its owner to approve an action reuses (remote control,
+// a passkey per write). One screen per moment:
 //
 //   Waiting      what will happen, in words, first (rule 15): the action card (the server, the risk, the
 //                time left, the title as the page's heading, then Effect, Undo, Cost and Asked by); then

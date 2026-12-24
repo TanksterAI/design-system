@@ -1,7 +1,7 @@
 // The checked sheet: dist/tankster.css as a TypeScript module, so that a consumer can vendor the same
 // bytes a reviewer can verify. dist/tankster.css.sha256 holds the sheet's hash in sha256sum format.
 //
-// The module's first line is the header TanksterAI/cerberus-review reads (worker/src/generated.js): it names
+// The module's first line is the header an automated code reviewer reads: it names
 // the generator, the source, the version and body-sha256, the sha256 of EVERY BYTE AFTER THAT LINE. The
 // release anchor is the same hash in dist/SHA256SUMS at the repository root, as
 // "<hex>  ember-glass-sheet@<version>", committed with the release (scripts/write-anchor.mjs).
