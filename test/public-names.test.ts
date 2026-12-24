@@ -52,17 +52,21 @@ const packed = ["tokens", "css", "react"].flatMap((name) => {
 })
 const sources = run("git", ["ls-files", "-z"], ROOT).split("\0").filter(Boolean)
 
-// The opening of the generated-file header that the checked sheet starts with. Its reader fixes the marker
-// word, so the marker is not counted as a name; the same word anywhere else is.
-const HEADER_MARKER = /\b[a-z]+-generated: generator=/gi
+// The checked sheet starts with a generated-file header whose reader fixes its marker word. That word is not
+// counted as a name in two places only: the header itself, whole, on a file's first line; and before
+// "generator=" in the two files that write and check it. It is read everywhere else.
+const HEADER_LINE = /^\/\* [a-z]+-generated: (?=generator=ember-glass-sheet source=@tanksterai\/css version=\S+ body-sha256=[0-9a-f]{64} \*\/(?:\n|$))/
+const HEADER_WRITERS = new Set(["packages/css/scripts/checked-sheet.mjs", "test/checked-sheet.test.ts"])
+const WRITTEN_MARKER = /\b[a-z]+-generated: (?=generator=)/g
 
 /** Every run of one to three neighbouring words, joined by hyphens, so "a b c" and "x-a-b-c" both read as "a-b-c". */
-function candidates(text: string): string[] {
-  const words = text.replace(HEADER_MARKER, " ").toLowerCase().match(/[a-z0-9]+/g) ?? []
+function candidates(text: string, file = ""): string[] {
+  const unmarked = text.replace(HEADER_LINE, "/* ")
+  const words = (HEADER_WRITERS.has(file) ? unmarked.replace(WRITTEN_MARKER, " ") : unmarked).toLowerCase().match(/[a-z0-9]+/g) ?? []
   return words.flatMap((word, i) => [1, 2, 3].filter((size) => i + size <= words.length).map((size) => (size === 1 ? word : words.slice(i, i + size).join("-"))))
 }
 const hash = (word: string) => createHash("sha256").update(word).digest("hex")
-const removedIn = (text: string) => [...new Set(candidates(text))].filter((word) => REMOVED.has(hash(word)))
+const removedIn = (text: string, file: string) => [...new Set(candidates(text, file))].filter((word) => REMOVED.has(hash(word)))
 // Not an npm scope: "@tanksterai/css" is a package, not a repository.
 const privateReferences = (text: string) =>
   [...text.matchAll(/(?<!@)TanksterAI\/([A-Za-z0-9._-]+)/gi)].map((m) => m[1].toLowerCase().replace(/\.git$|\.+$/g, "")).filter((repo) => !PUBLIC_REPOSITORIES.has(repo))
@@ -76,7 +80,7 @@ describe("public names", () => {
     const read = [...new Set([...packed, ...sources])].filter((file) => !SKIP.test(file) && existsSync(path.join(ROOT, file)))
     const found = read.flatMap((file) => {
       const text = readFileSync(path.join(ROOT, file), "utf8")
-      const names = [...privateReferences(text), ...removedIn(text)]
+      const names = [...privateReferences(text), ...removedIn(text, file)]
       // The names are not printed: CI logs are public.
       return names.length ? [`${file}: ${names.length}`] : []
     })
@@ -90,7 +94,17 @@ describe("public names", () => {
     expect(candidates("The Some Thing, a some-thing")).toEqual(expect.arrayContaining(["some-thing"]))
     expect(candidates("Some Other Thing")).toContain("some-other-thing")
     expect(candidates("an old-some-thing-here")).toEqual(expect.arrayContaining(["some-thing", "old-some-thing"]))
-    expect(candidates("thing-generated: generator=a")).not.toContain("thing")
-    expect(candidates("a `thing-generated` header")).toContain("thing")
+  })
+
+  test("only the checked sheet's own header marker is not counted as a name", () => {
+    const header = `/* thing-generated: generator=ember-glass-sheet source=@tanksterai/css version=1.2.3 body-sha256=${"0".repeat(64)} */\nbody`
+    expect(candidates(header)).not.toContain("thing")
+    // The same words anywhere else are read: in prose, in a shortened header, or in a header below the first line.
+    for (const text of ["An old-some-thing-generated: generator=a example.", "thing-generated: generator=ember-glass-sheet", `words\n${header}`, "a `thing-generated` header"])
+      expect(candidates(text)).toContain("thing")
+    for (const writer of HEADER_WRITERS) {
+      expect(candidates("thing-generated: generator=", writer)).not.toContain("thing")
+      expect(candidates("the thing-generated header", writer)).toContain("thing")
+    }
   })
 })
