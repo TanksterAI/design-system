@@ -193,6 +193,7 @@ export function tokensJson(source, shown = releasedFamilies()) {
       note: "The backdrop behind every glass panel (the `glass` utility).",
       tokens: [
         { name: "glass-blur", value: px("glass-blur"), usage: "Backdrop blur behind glass." },
+        { name: "glass-blur-modal", value: px("glass-blur-modal"), usage: "Backdrop blur behind a dialog or sheet (the `glass-modal` utility)." },
         { name: "glass-saturate", value: px("glass-saturate"), usage: "Backdrop saturation behind glass." },
       ],
     },

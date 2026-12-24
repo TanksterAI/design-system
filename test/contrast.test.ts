@@ -42,8 +42,9 @@ function surfaces(t: Record<string, string>) {
   // A modal dialog: glass over the dialog's backdrop (the background at 70%), over anything on the
   // page, including the page's brightest text and its glows.
   const pageBehind = [...glass, ...backdrops, rgb("foreground"), rgb("primary"), rgb("popover")]
-  const dialog = pageBehind.map((p) => over(rgb("glass"), c("glass").alpha, over(bg, 0.7, p)))
-  return { c, rgb, bg, backdrops, glass, inset, tint, mixed, dialog }
+  const scrim = pageBehind.map((p) => over(bg, 0.7, p))
+  const dialog = scrim.map((p) => over(rgb("glass"), c("glass").alpha, p))
+  return { c, rgb, bg, backdrops, glass, inset, tint, mixed, scrim, dialog }
 }
 
 describe.each(Object.entries(THEMES))("%s theme", (_themeName, t) => {
@@ -305,6 +306,50 @@ describe.each(Object.entries(THEMES))("%s theme", (_themeName, t) => {
       expect(value.startsWith("oklch("), `--${name} must be oklch(), got ${value}`).toBe(true)
       expect(toRgb(parseOklch(value)).inGamut, `--${name} ${value}`).toBe(true)
     }
+  })
+
+  // The glass scale (theme.css): text on each level over the brightest glow. The surface and popover
+  // levels share the glass fill; the modal level is --glass-modal over whatever the scrim lets
+  // through (the background at 70% over anything on the page, as for a dialog), or over the glows with no
+  // scrim. A recessed glass-inset row sits on each of them.
+  describe("the glass scale", () => {
+    const modal = [...s.backdrops, ...s.scrim].map((b) => over(s.rgb("glass-modal"), s.c("glass-modal").alpha, b))
+    const modalInset = modal.map((m) => over(s.rgb("inset"), s.c("inset").alpha, m))
+    const levels: [string, Rgb[]][] = [
+      ["surface", s.glass],
+      ["popover", s.glass],
+      ["modal", modal],
+      ["glass-inset on surface and popover", s.inset],
+      ["glass-inset on modal", modalInset],
+    ]
+
+    test.each(["foreground", "muted-foreground", "brand-text", "signal", "success", "warning", "destructive"])(
+      "%s is readable on every level",
+      (role) => {
+        for (const [name, bgs] of levels) {
+          expect(worst(s.rgb(role), bgs), `${role} on ${name}`).toBeGreaterThanOrEqual(TEXT)
+        }
+      },
+    )
+
+    test("the modal fill is the popover, nearly opaque", () => {
+      // So the opaque fallback changes how much shows through, never the colour.
+      const { alpha, ...fill } = s.c("glass-modal")
+      const { alpha: opaque, ...popover } = s.c("popover")
+      expect(fill).toEqual(popover)
+      expect(opaque).toBe(1)
+      expect(alpha).toBeGreaterThan(s.c("glass").alpha)
+      expect(alpha).toBeLessThan(1)
+    })
+
+    test("the fallbacks the levels turn to are readable too", () => {
+      // Reduced transparency, more contrast and no backdrop-filter all turn a level into --popover.
+      for (const role of ["foreground", "muted-foreground", "brand-text"]) {
+        expect(contrast(s.rgb(role), s.rgb("popover")), `${role} on the popover fallback`).toBeGreaterThanOrEqual(TEXT)
+      }
+      // More contrast swaps the edge to --input, which holds 3:1 on the fallback.
+      expect(contrast(s.rgb("input"), s.rgb("popover")), "the more-contrast edge").toBeGreaterThanOrEqual(UI)
+    })
   })
 })
 
