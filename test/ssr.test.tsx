@@ -692,6 +692,79 @@ describe("the approval card's parts", () => {
   })
 })
 
+describe("AskPanel", () => {
+  const panel = (props: Partial<Parameters<typeof AskPanel>[0]> = {}) =>
+    renderToString(<AskPanel heading="Ask" exchanges={[]} remaining={3} action="/a" {...props} />)
+  const ids = (html: string) => Array.from(html.matchAll(/\sid="([^"]*)"/g), (m) => m[1])
+  /** The text of the first element with this data-slot, without React's text separators. */
+  const slotText = (html: string, slot: string) => new RegExp(`data-slot="${slot}"[^>]*>([\\s\\S]*?)</p>`).exec(html)?.[1].replaceAll("<!-- -->", "")
+
+  test("at the limit there is no field and no form, and the words say why", () => {
+    const html = panel({ remaining: 0, exchanges: [{ question: "Which?" }], children: <input type="hidden" name="csrf" />, error: "Too late" })
+    expect(html).not.toMatch(/<(form|input|button)\b/)
+    expect(slotText(html, "ask-limit")).toBe("No questions are left for this request.")
+    expect(slotText(html, "ask-waiting")).toBe("Waiting for an answer.")
+  })
+
+  test("an error is an alert the invalid field is described by, after the hint", () => {
+    const html = panel({ error: "Still open." })
+    const field = attributes(html, /<input[^>]*name="ask"[^>]*>/)
+    expect(field["aria-invalid"]).toBe("true")
+    const [hint, error] = field["aria-describedby"].split(" ")
+    expect(textOf(html, error)).toBe("Still open.")
+    expect(ids(html)).toContain(hint)
+    expect(attributes(html, /<div[^>]*data-slot="field-error"[^>]*>/)).toMatchObject({ role: "alert", id: error })
+  })
+
+  test("without an error the field is not marked invalid and no alert is rendered", () => {
+    const html = panel()
+    const field = attributes(html, /<input[^>]*name="ask"[^>]*>/)
+    expect(field).not.toHaveProperty("aria-invalid")
+    expect(field["aria-describedby"].split(" ")).toHaveLength(1)
+    expect(html).not.toContain('role="alert"')
+  })
+
+  test("the hint says asking decides nothing, and a product can say it in its own words", () => {
+    const text = (html: string) => html.replaceAll("<!-- -->", "")
+    expect(text(panel())).toContain("Asking does not approve or refuse this request. 3 questions left.")
+    expect(text(panel())).not.toContain("Asking changes nothing")
+    const own = text(panel({ askingNote: "The request stays open." }))
+    expect(own).toContain("The request stays open. 3 questions left.")
+    expect(own).not.toContain("Asking does not approve")
+  })
+
+  test("the waiting, limit and questions-left words can be replaced", () => {
+    const open = panel({ exchanges: [{ question: "Which?" }], waitingLabel: "Pas encore.", remainingLabel: (n) => `Reste ${n}.` })
+    expect(slotText(open, "ask-waiting")).toBe("Pas encore.")
+    expect(open).toContain("Reste 3.")
+    expect(open).not.toContain("questions left")
+    expect(slotText(panel({ remaining: 0, limitLabel: "Plus de questions." }), "ask-limit")).toBe("Plus de questions.")
+    expect(panel({ remaining: 1 }).replaceAll("<!-- -->", "")).toContain("One question left.")
+  })
+
+  test("the section is a region named by its heading, at the level asked for", () => {
+    for (const [level, tag] of [[undefined, "h2"], [3, "h3"]] as const) {
+      const html = panel({ level })
+      const id = attributes(html, /<section[^>]*>/)["aria-labelledby"]
+      expect(html).toMatch(new RegExp(`<${tag} id="${id}"[^>]*>Ask</${tag}>`))
+    }
+    // A name the product gives the section itself wins.
+    expect(attributes(panel({ "aria-label": "Questions" }), /<section[^>]*>/)).not.toHaveProperty("aria-labelledby")
+    expect(attributes(panel({ "aria-labelledby": "mine" }), /<section[^>]*>/)["aria-labelledby"]).toBe("mine")
+  })
+
+  test("an id keeps two separately rendered panels apart", () => {
+    // Two renderToString calls put on one page repeat the generated ids; an id of the product's does not.
+    expect(ids(panel({ error: "x" }))).toEqual(ids(panel({ error: "x" })))
+    const a = panel({ id: "ask-a", error: "x" })
+    expect(attributes(a, /<section[^>]*>/).id).toBe("ask-a")
+    const all = [...ids(a), ...ids(panel({ id: "ask-b", error: "x" }))]
+    expect(new Set(all).size).toBe(all.length)
+    for (const id of ids(a)) expect(id).toMatch(/^ask-a(-|$)/)
+    expect(attributes(a, /<label[^>]*>/).for).toBe("ask-a-question")
+  })
+})
+
 // Every story module, loaded through the same plugin as the recipes (built components).
 const STORY_MODULES = {
   ...import.meta.glob("../packages/react/src/**/*.stories.tsx", { eager: true }),
@@ -750,6 +823,31 @@ describe("HTML recipes", () => {
     expect(placeholders(recipeMarkup('<dialog id="a"></dialog><dialog id="b"></dialog>'))).toEqual(["{{dialog-id-1}}", "{{dialog-id-2}}"])
   })
 
+  test("a disabled tab or work token has no press to show", () => {
+    const press = /active:/
+    const tab = (disabled: boolean) => renderToString(<ui.Tabs defaultValue="a"><ui.TabsTrigger value="b" disabled={disabled}>B</ui.TabsTrigger></ui.Tabs>)
+    const token = (disabled: boolean) => renderToString(<ui.WorkToken repo="r" disabled={disabled} />)
+    for (const html of [tab, token]) {
+      expect(html(false)).toMatch(press)
+      expect(html(true)).not.toMatch(press)
+    }
+  })
+
+  test("chart recipes carry the {{chart-id}} placeholder wherever the id goes, and list it", () => {
+    for (const id of ["patterns-chart--line-chart", "patterns-chart--bar-chart"]) {
+      const recipe = readFileSync(path.join(RECIPES, `${id}.html`), "utf8")
+      expect(attributes(recipe, /<svg[^>]*role="img"[^>]*>/), id).toMatchObject({ "aria-labelledby": "{{chart-id}}-title", "aria-describedby": "{{chart-id}}-desc" })
+      expect(recipe).toContain('<title id="{{chart-id}}-title">')
+      expect(recipe).toContain('<desc id="{{chart-id}}-desc">')
+      // Two copies of a recipe must never share an id, so none is left fixed.
+      for (const [, value] of recipe.matchAll(/\sid="([^"]*)"/g)) expect(value, id).toMatch(/^\{\{chart-id\}\}-/)
+      const listed = index.recipes.find((r) => r.id === id) as { placeholders?: string[] }
+      expect(listed.placeholders).toEqual(["{{chart-id}}"])
+    }
+    const two = ["a", "b"].map((id) => `<svg role="img" aria-labelledby="${id}-title"><title id="${id}-title">T</title></svg>`).join("")
+    expect(placeholders(recipeMarkup(two))).toEqual(["{{chart-id-1}}", "{{chart-id-2}}"])
+  })
+
   test("the index's hashes match the files", () => {
     for (const r of index.recipes) {
       const hash = createHash("sha256").update(readFileSync(path.join(RECIPES, r.file), "utf8")).digest("hex")
@@ -774,6 +872,8 @@ describe("HTML recipes", () => {
     expect(app.offers["@type"]).toBe("Offer")
     expect(read("document.html")).toContain('<html lang="en-GB">')
     for (const f of ["head-private.html", "head-public.html", "document.html"]) expect(read(f)).not.toMatch(/\sstyle=/)
+    // The page shell's backdrop is written by hand: it must stay the component's own markup.
+    expect(read("document.html")).toContain(renderToString(<ui.AmbientBackdrop />))
   })
 })
 

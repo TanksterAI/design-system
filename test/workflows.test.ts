@@ -1,7 +1,8 @@
 // The workflows' safety rules, checked on the files themselves and, for the branch guards and the
 // publish steps, by running their scripts: release runs only on main; the commit-back workflows
 // (lockfiles, update-baselines) refuse main and the Version packages branch; the jobs that run
-// dependency code or third-party actions can only read; publishing is safe to re-run after a partial
+// dependency code or third-party actions can only read; the baseline review gate stands behind ci-gate,
+// and only because it does may bots run update-baselines; publishing is safe to re-run after a partial
 // release; every job runs bash; and every action and reusable workflow is pinned to a commit.
 import { execFileSync } from "node:child_process"
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs"
@@ -136,6 +137,79 @@ describe("the commit-back workflows never push to main or the Version packages b
     for (const branch of ["feat/packages-v1", "renovate/vitest", "maintain"]) {
       expect(exitCode(guard, { BRANCH: branch }), branch).toBe(0)
     }
+  })
+})
+
+test.each(["screenshots", "commit"])("update-baselines (%s) refuses a branch whose CI has no review gate, before writing anything", (job) => {
+  const all = steps(jobs(read("update-baselines.yml"))[job])
+  const at = all.findIndex((s) => s.includes("name: Refuse a branch without the review gate\n"))
+  expect(all[at - 1]).toContain("actions/checkout@")
+  const guard = script(all[at])
+  const dir = mkdtempSync(path.join(tmpdir(), "gate-"))
+  mkdirSync(path.join(dir, ".github/workflows"), { recursive: true })
+  mkdirSync(path.join(dir, "scripts"))
+  writeFileSync(path.join(dir, ".github/workflows/ci.yml"), "name: ci\n")
+  expect(run(guard, dir, {}).code).toBe(1)
+  writeFileSync(path.join(dir, ".github/workflows/ci.yml"), read("ci.yml"))
+  expect(run(guard, dir, {}).code).toBe(1)
+  writeFileSync(path.join(dir, "scripts/baseline-gate.mjs"), "")
+  expect(run(guard, dir, {}).code).toBe(0)
+})
+
+test("update-baselines rewrites only what is missing, and removes the pictures of deleted stories", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "baselines-"))
+  const shots = path.join(dir, "test/browser/__screenshots__/visual.browser.test.tsx")
+  mkdirSync(shots, { recursive: true })
+  writeFileSync(path.join(shots, "kept.png"), "committed")
+  writeFileSync(path.join(shots, "deleted-story.png"), "committed")
+  // As Vitest 5 does with --update: a picture that is there and within tolerance is left alone.
+  fake(
+    dir,
+    "npx",
+    `[ "$*" = "vitest run --project=visual-* --update" ]
+d=test/browser/__screenshots__/visual.browser.test.tsx
+mkdir -p "$d"
+for p in kept new-story; do [ -f "$d/$p.png" ] || echo fresh > "$d/$p.png"; done`,
+  )
+  const refresh = script(step(jobs(read("update-baselines.yml")).screenshots, "Refresh the baselines"))
+  expect(refresh).not.toContain("rm -rf")
+  const r = run(refresh, dir, {})
+  expect(r.code, r.out).toBe(0)
+  expect(readdirSync(shots).sort()).toEqual(["kept.png", "new-story.png"])
+  expect(readFileSync(path.join(shots, "kept.png"), "utf8")).toBe("committed")
+})
+
+describe("baselines: anyone on this repository may refresh them, and CI asks for a review", () => {
+  const ci = jobs(read("ci.yml"))
+  const update = jobs(read("update-baselines.yml"))
+
+  test("ci-gate, the required check, needs every job of ci.yml, the baseline review among them", () => {
+    const needs = /\n {4}needs: \[([^\]]+)\]/.exec(ci["ci-gate"])![1].split(", ")
+    expect(needs.sort()).toEqual(Object.keys(ci).filter((j) => j !== "ci-gate").sort())
+    expect(needs).toContain("baseline-review")
+    expect(ci["ci-gate"]).toContain("contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')")
+  })
+
+  test("the review job runs on every event, never skipped or forgiven, with the full history", () => {
+    const job = ci["baseline-review"]
+    expect(job).not.toMatch(/\n\s+if:|continue-on-error/)
+    expect(job).toMatch(/\n {10}fetch-depth: 0\n/)
+    const gate = step(job, "Every changed screenshot is named in a review record")
+    expect(gate).toContain("run: node scripts/baseline-gate.mjs")
+    for (const env of ["BEFORE: ${{ github.event.before }}", "DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}"]) {
+      expect(gate).toContain(env)
+    }
+  })
+
+  test("update-baselines runs for bots too, and still never for a fork's pull request or another label", () => {
+    expect(read("update-baselines.yml")).not.toMatch(/sender\.type|unlabel-bot/)
+    expect(Object.keys(update)).toEqual(["screenshots", "commit"])
+    const condition = /\n {4}if: >-\n((?: {6}[^\n]*\n)+)/.exec(update.screenshots)![1].replace(/\s+/g, " ").trim()
+    expect(condition).toBe(
+      "github.event_name == 'workflow_dispatch' || (github.event.label.name == 'update-baselines' && github.event.pull_request.head.repo.full_name == github.repository)",
+    )
+    expect(update.commit).toContain("needs: screenshots")
+    expect(update.commit).not.toMatch(/\n {4}if:/)
   })
 })
 

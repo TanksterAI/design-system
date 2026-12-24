@@ -32,6 +32,11 @@
       "$value": { "value": 16, "unit": "px" },
       "$description": "Backdrop blur behind glass"
     },
+    "blur-modal": {
+      "$type": "dimension",
+      "$value": { "value": 24, "unit": "px" },
+      "$description": "Backdrop blur behind the modal level of glass (glass-modal): the deepest there is"
+    },
     "saturate": {
       "$type": "number",
       "$value": 1.4,

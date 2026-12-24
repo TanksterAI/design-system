@@ -1,5 +1,53 @@
 # @tanksterai/react
 
+## 1.12.1
+
+### Patch Changes
+
+- 9f1585e: Stop `AmbientBackdrop` stretching into tall bands on long pages. Its glows are now sized by the screen instead of the page, and sit in the first and last screen. A page one screen tall looks the same, except while a phone's address bar is showing: the glows are then sized by the taller screen (`lvh`), so they are a little larger, and clipped by the backdrop. An area shorter than one screen does change: its glows now fill the box, as a stronger wash. A product that carries a copy of this markup, or of the `document.html` recipe, needs the new copy.
+- Updated dependencies [9f1585e]
+  - @tanksterai/css@1.12.1
+
+## 1.12.0
+
+### Minor Changes
+
+- be17886: Add the data-visualisation palette to Ember Glass, in both themes. Six ordered categorical roles (`series-1` … `series-6`: equal lightness band, spaced hue, ordered so neighbours stay apart under colour-vision deficiency), a five-step sequential ramp (`ramp-1` … `ramp-5`, weakest to strongest against the surface), a diverging pair (`diverge-low`, `diverge-high`) and a `gridline` role, each with Tailwind utilities (`fill-series-1`, `stroke-gridline`, `bg-ramp-3`). `Patterns/Chart` shows a line chart and a bar chart in plain SVG with direct labels, a line style and marker per series, a one-sentence summary and a table alternative. Each series, ramp step and diverging end reaches 3:1 as a graphic on glass, glass-inset, popover and the background; each series reaches 4.5:1 as label text; the gridline has its own 1.5:1 floor and is quieter than every series, so it is not held to 3:1; neighbouring series are at least 0.06 apart in OKLab for normal vision and for simulated protanopia, deuteranopia and tritanopia. Additive: `chart-1` … `chart-5` are unchanged. The chart recipes carry `{{chart-id}}` where a chart's id goes; give each copy its own.
+- 42a1a78: Add `checkFocusIndicators` to `@tanksterai/css/ui-checks`, and an opt-in `focus` option to `defineUiChecks` (off by default; pass `true` or `{ maxStops }`). It presses Tab through each route and compares every stop before and after focus: it fails a stop whose focus adds no outline, ring or opaque border change, one painted below 85% opacity (this check's threshold), one under 3:1 against the surface beside it, or one whose colour it cannot parse. The walk follows open shadow roots and same-origin frames, counts a date or time input as one stop, and reports a cross-origin frame as not checked. It reports when `maxStops` ends the walk early; `maxStops` must be a positive integer. Products that want the check add `focus: true` after they move to this release.
+- f5b3548: Controls that did not answer the mouse now do. On hover: `Switch` (its edge), `CollapsibleTrigger` (an underline), `SiteBrand` and `WorkToken` (the accent fill), and the `secondary` `Button` (its edge: the fill alone did not show in the light theme). On press, the same slight shrink as `Button`: `TabsTrigger`, `CollapsibleTrigger`, `NavLink`, `WorkToken`, the link in a table heading and the site frame's links and buttons. Nothing looks different at rest.
+- abd1104: Add `checkInteractionStates` to `@tanksterai/css/ui-checks`, and an opt-in `states` option to `defineUiChecks` (off by default; pass `true` or `{ hoverExempt, maxControls }`). It hovers and presses every interactive control with a real mouse and fails one whose colour, background, border, shadow, outline, text decoration, opacity or transform (`scale`, `translate` and `rotate` too) does not change (on hover, and again on press); text fields, range, colour and hidden inputs, what is already chosen (a checked radio, the selected tab, the current page's link) and `data-hover-exempt` controls are exempt (`HOVER_EXEMPT`, which a product can extend); a native `select` is not. Only what is painted counts. It opens each `<details>` and closed dialog, and reports a page with no control to check and controls in a shadow root or a frame. Disabled controls (`disabled` or `aria-disabled`) must be marked inactive, must not show the pointer cursor and must not trap focus. Clicks, submits and mouse and pointer presses are cancelled while it runs: ahead of every handler of the page's own under `defineUiChecks`, or when `guardInteractions(page)` runs before `page.goto`; on a page that was already open, a capture listener on `window` still runs. Hover, focus and key handlers always run, so point it at test data, never a live account. Run one check per page at a time: a second one started meanwhile, `checkFocusIndicators` included, throws. Stacked on the focus-indicator check; products that want it add `states: true` after they move to this release. The library's own recipes pass it in both themes, except for the gaps named in `test/ui-checks-recipes.test.ts`: links in `SiteFooterText` and inside sentences, and the press on a `Switch`, a `SegmentedOption` and a button that opens a dialog. Exempt those with `hoverExempt` or `data-hover-exempt` for now.
+
+### Patch Changes
+
+- 1fe65d9: Draw the site frame's links and buttons, the navigation and the scrollable table's focus ring in the full `ring` role. They used it at 40% opacity, which measured 1.9:1 on the light theme and 2.9:1 on dark, below the 3:1 the contrast contract proves for the role. Text fields now draw the same full ring on focus, an invalid field shows that ring when focused (it showed no focus indicator), and links and every other default outline use the full role (they were at 50%). A source test now fails a faded focus ring or outline, with no exemption.
+- f5b3548: Show the chosen segment's and tab's words in forced colours (Windows High Contrast). The browser painted a plate of the fill's own colour behind them, so they were invisible (1:1). The chosen item, and what is inside it, now sets its own system colours.
+- Updated dependencies [be17886]
+- Updated dependencies [fe2dca0]
+- Updated dependencies [42a1a78]
+- Updated dependencies [1fe65d9]
+- Updated dependencies [f5b3548]
+- Updated dependencies [f5b3548]
+- Updated dependencies [abd1104]
+  - @tanksterai/css@1.12.0
+
+## 1.11.0
+
+### Minor Changes
+
+- f273100: Visual change: `AskPanel`'s hint now says "Asking does not approve or refuse this request." in place of "Asking changes nothing about this request."; pass `askingNote` to say it your own way. `AskPanel` also takes `waitingLabel`, `limitLabel` and `remainingLabel` for its other fixed sentences, `level` (2 or 3) for its heading and `id` to keep separately rendered panels apart, and its section is now a region named by the heading. `method="get"` still works but is discouraged.
+
+### Patch Changes
+
+- Updated dependencies [f273100]
+  - @tanksterai/css@1.11.0
+
+## 1.10.1
+
+### Patch Changes
+
+- Updated dependencies [6e1ff00]
+  - @tanksterai/css@1.10.1
+
 ## 1.10.0
 
 ### Minor Changes

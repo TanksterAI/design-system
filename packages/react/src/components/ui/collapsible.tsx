@@ -24,7 +24,7 @@ function CollapsibleTrigger({ className, children, ...props }: React.ComponentPr
     <summary
       data-slot="collapsible-trigger"
       className={cn(
-        "flex min-h-6 w-fit list-none items-center gap-2 rounded-md text-sm font-semibold text-foreground outline-none select-none focus-visible:ring-3 focus-visible:ring-ring [&::-webkit-details-marker]:hidden",
+        "flex min-h-6 w-fit list-none items-center gap-2 rounded-md text-sm font-semibold text-foreground underline-offset-4 outline-none select-none hover:underline active:not-aria-[haspopup]:scale-[0.97] focus-visible:ring-3 focus-visible:ring-ring [&::-webkit-details-marker]:hidden",
         className,
       )}
       {...props}

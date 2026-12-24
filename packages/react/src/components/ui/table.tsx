@@ -17,7 +17,7 @@ function Table({ className, label, ...props }: Omit<React.ComponentProps<"table"
       role="region"
       aria-label={label}
       tabIndex={0}
-      className="glass-inset relative w-full overflow-x-auto rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-[color-mix(in_oklab,var(--ring),transparent_60%)]"
+      className="glass-inset relative w-full overflow-x-auto rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring"
     >
       <table
         data-slot="table"
@@ -85,7 +85,7 @@ function TableHead({
         <a
           data-slot="table-sort"
           href={sortHref}
-          className="inline-flex min-h-6 items-center gap-1 rounded-sm underline decoration-dotted underline-offset-4 outline-none hover:text-foreground hover:decoration-solid focus-visible:ring-3 focus-visible:ring-[color-mix(in_oklab,var(--ring),transparent_60%)]"
+          className="inline-flex min-h-6 items-center gap-1 rounded-sm underline decoration-dotted underline-offset-4 outline-none hover:text-foreground hover:decoration-solid active:not-aria-[haspopup]:scale-[0.97] focus-visible:ring-3 focus-visible:ring-ring"
         >
           {children}
           {Icon ? <Icon aria-hidden="true" className="size-3.5 shrink-0" /> : null}

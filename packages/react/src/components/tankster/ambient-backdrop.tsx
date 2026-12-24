@@ -13,14 +13,20 @@ function AmbientBackdrop({ className, ...props }: React.ComponentProps<"div">) {
       data-slot="ambient-backdrop"
       aria-hidden="true"
       className={cn(
-        "pointer-events-none absolute inset-0 -z-10 overflow-hidden reduce-transparency:hidden contrast-more:hidden forced-colors:hidden",
+        "pointer-events-none absolute inset-0 -z-10 flex items-end overflow-hidden reduce-transparency:hidden contrast-more:hidden forced-colors:hidden",
         className
       )}
       {...props}
     >
-      <div className="absolute -top-1/4 -left-1/4 size-[70%] rounded-full bg-[radial-gradient(circle,var(--glow-1),transparent_68%)] blur-2xl" />
-      <div className="absolute -top-1/3 left-1/3 size-[65%] rounded-full bg-[radial-gradient(circle,var(--glow-2),transparent_68%)] blur-2xl" />
-      <div className="absolute right-[-15%] bottom-[-20%] size-[55%] rounded-full bg-[radial-gradient(circle,var(--glow-1),transparent_70%)] opacity-60 blur-3xl" />
+      {/* Sized by the screen, not the page: a share of a long page's height stretched each glow into a tall
+          band with a visible edge. On a page one screen tall nothing differs. */}
+      <div className="absolute inset-0 h-lvh">
+        <div className="absolute -top-1/4 -left-1/4 size-[70%] rounded-full bg-[radial-gradient(circle,var(--glow-1),transparent_68%)] blur-2xl" />
+        <div className="absolute -top-1/3 left-1/3 size-[65%] rounded-full bg-[radial-gradient(circle,var(--glow-2),transparent_68%)] blur-2xl" />
+      </div>
+      <div className="relative h-lvh w-full">
+        <div className="absolute right-[-15%] bottom-[-20%] size-[55%] rounded-full bg-[radial-gradient(circle,var(--glow-1),transparent_70%)] opacity-60 blur-3xl" />
+      </div>
     </div>
   )
 }

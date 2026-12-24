@@ -45,7 +45,7 @@ function Switch({
       <span
         aria-hidden="true"
         data-slot="switch-track"
-        className="pointer-events-none absolute inset-0 rounded-full border border-input bg-[color-mix(in_oklab,var(--foreground),transparent_92%)] transition-[background-color,border-color,box-shadow] duration-200 peer-checked:border-transparent peer-checked:bg-primary peer-checked:shadow-[0_0_16px_color-mix(in_oklab,var(--primary),transparent_50%)] peer-focus-visible:ring-3 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background peer-disabled:opacity-50"
+        className="pointer-events-none absolute inset-0 rounded-full border border-input bg-[color-mix(in_oklab,var(--foreground),transparent_92%)] transition-[background-color,border-color,box-shadow] duration-200 peer-checked:border-transparent peer-checked:bg-primary peer-checked:shadow-[0_0_16px_color-mix(in_oklab,var(--primary),transparent_50%)] peer-focus-visible:ring-3 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background peer-disabled:opacity-50 peer-enabled:peer-hover:border-ring"
       />
       <span
         aria-hidden="true"

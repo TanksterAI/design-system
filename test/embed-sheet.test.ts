@@ -2,7 +2,7 @@
 // refuses; a nested brace would otherwise split a rule and leave a stray brace in the sheet.
 import { describe, expect, test } from "vitest"
 
-import { renderEmbeddedSheet, stripComments } from "../packages/css/scripts/embed-sheet.mjs"
+import { compactSpaces, renderEmbeddedSheet, stripComments } from "../packages/css/scripts/embed-sheet.mjs"
 
 const woff2 = () => Buffer.from([0x77, 0x4f, 0x46, 0x32])
 const parts = (fontsCss: string) => ({
@@ -119,5 +119,28 @@ describe("the embedded sheet's font parsing", () => {
     expect(stripComments('url("x") /* c */')).toBe('url("x")  ')
     expect(stripComments("myurl(/* c */)")).toBe("myurl( )")
     expect(() => stripComments("url(x/*y")).toThrow(/unterminated url/)
+  })
+})
+
+describe("the compiled sheet's spaces", () => {
+  test("a space goes after a comma and around a calc()'s * and /", () => {
+    expect(compactSpaces("a{color:color-mix(in oklab, var(--a) 9%, transparent);top:calc(var(--s) * -4);left:calc(1px / var(--n) * calc(2 + 1));right:calc(1px * .5 / -.5)}")).toBe(
+      "a{color:color-mix(in oklab,var(--a) 9%,transparent);top:calc(var(--s)*-4);left:calc(1px/var(--n)*calc(2 + 1));right:calc(1px*.5/-.5)}",
+    )
+  })
+
+  test("a space that means something stays", () => {
+    for (const css of [
+      String.raw`.a\, .b{top:0}`, // a class named "a," and its descendant
+      String.raw`.a\ * .b{top:0}`,
+      "a * b{top:0}",
+      "a * .b{top:0}",
+      "a *{top:0}",
+      `a{content:", * 2";font-family:'x, y'}`,
+      "a{background:url(x, * 2.png)}",
+      "/*! a, b * 2 */a{top:calc(1px + 2px - 3px)}",
+      "a{-webkit-backdrop-filter:none;backdrop-filter:none}",
+    ])
+      expect(compactSpaces(css)).toBe(css)
   })
 })

@@ -66,6 +66,8 @@ test("AGENTS.md is current, in both packages, and covers every token, component 
     '<form method=\"post\"',
     "Every dialog id is unique on the page",
     "`{{dialog-id}}`",
+    "Every chart id is unique on the page",
+    "`{{chart-id}}`",
     "Pick the head recipe",
     "`jsonLd()`",
     "No `style` prop",

@@ -121,6 +121,40 @@ describe("colours come only from the tokens", () => {
     expect(readFileSync(file, "utf8")).not.toMatch(/color-mix\(\s*in[\s_]+oklch/)
   })
 
+  test("focus rings and outlines are the full ring role: a faded one fails 3:1 on light", () => {
+    // The contrast contract proves the `ring` role reaches 3:1, so a ring or outline drawn from it at
+    // partial strength is not what was proved (at 40% it measured 1.9:1 on the light theme). The one deprecated alias is below.
+    const FADED = /(?:focus|focus-visible|focus-within):(?:ring|outline)-(?:ring\/\d|\[color-mix\(in_oklab,var\(--ring\),transparent)|(?:^|[\s"'`])outline-ring\/\d/
+    // The stylesheet and recipe sources too: a ring role at partial strength in a focus rule or an outline colour.
+    const FADED_CSS = /:focus(?:-visible|-within)?[^{]*\{[^}]*(?:color-mix\([^)]*var\(--ring\)[^)]*transparent|ring\/\d)|(?:^|[\s:])outline-ring\/\d/
+    // The width and the colour can be separate classes, on separate lines: `focus-visible:ring-3 ring-ring/40`
+    // draws the same faded ring. So a source that gives any focus state a ring width may not name a faded ring.
+    const FOCUS_WIDTH = /focus(?:-visible|-within)?\]?:ring-(?:\d|\[\d)/
+    const FADED_RING = /(?<![\w-])ring-(?:ring\/\d|\[color-mix\(in_oklab,var\(--ring\),transparent)/
+    const faded = (source: string) => FADED.test(source) || (FOCUS_WIDTH.test(source) && FADED_RING.test(source))
+    const offenders = filesUnder(REACT, /\.(tsx|ts)$/).flatMap((file) => {
+      const source = readFileSync(file, "utf8")
+      if (!faded(source)) return []
+      return source.split("\n").flatMap((line, i) => (FADED.test(line) || FADED_RING.test(line) ? [`${rel(file)}:${i + 1}`] : []))
+    })
+    const cssOffenders = [...filesUnder(CSS, /\.css$/), ...filesUnder(path.join(CSS, "recipes"), /\.(html|json)$/)].flatMap((file) => {
+      // One line only: tankster.css still emits the input halo 1.10.0 shipped (removing a class is breaking). No
+      // component may use it: the scan of the React sources above has no such exception.
+      const source = readFileSync(file, "utf8").replace('@source inline("focus-visible:ring-[color-mix(in_oklab,var(--ring),transparent_60%)]");', "")
+      return faded(source.replace(/\s+/g, " ")) || FADED_CSS.test(source.replace(/\s+/g, " ")) ? [rel(file)] : []
+    })
+    expect(offenders).toEqual([])
+    expect(cssOffenders).toEqual([])
+    // The rule catches the forms it is meant to.
+    for (const bad of ["focus-visible:ring-ring/40", "focus:ring-ring/50", "focus-within:ring-ring/30", "focus-visible:ring-[color-mix(in_oklab,var(--ring),transparent_60%)]", "@apply border-border outline-ring/50;", "focus-visible:outline-ring/50"]) expect(FADED.test(bad), bad).toBe(true)
+    for (const ok of ["focus-visible:ring-ring", "ring-ring/40", "focus-visible:ring-[3px]", "@apply border-border outline-ring;"]) expect(FADED.test(ok), ok).toBe(false)
+    for (const bad of ["focus-visible:ring-3 ring-ring/40", '"focus-visible:ring-[3px]",\n  "ring-[color-mix(in_oklab,var(--ring),transparent_60%)]"', "has-[:focus-visible]:ring-3 ring-ring/50"]) expect(faded(bad), bad).toBe(true)
+    for (const ok of ["ring-ring/40", "focus-visible:ring-3 focus-visible:ring-ring", "focus-visible:ring-3 ring-ring"]) expect(faded(ok), ok).toBe(false)
+    expect(FADED_CSS.test("a:focus-visible { box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 40%, transparent) }")).toBe(true)
+    expect(FADED_CSS.test("a:focus-visible { box-shadow: 0 0 0 3px var(--ring) }")).toBe(false)
+    expect(FADED_CSS.test("  @apply border-border outline-ring/50;")).toBe(true)
+  })
+
   test("the checks catch what they are meant to catch", () => {
     expect(PALETTE_CLASS.test('className="bg-black/50"')).toBe(true)
     expect(PALETTE_CLASS.test('className="text-red-500"')).toBe(true)
@@ -137,5 +171,47 @@ describe("colours come only from the tokens", () => {
     expect(NAMED.test("  border: 1px solid black;")).toBe(true)
     expect(NAMED.test("  background: var(--popover);")).toBe(false)
     expect(stripForcedColours("a{} @media (forced-colors: active) { b { c: Canvas; } } d{}")).toBe("a{}  d{}")
+  })
+})
+
+// The glass scale (theme.css): every level keeps the same four fallbacks, so a level cannot be added
+// that stays translucent or blurred where transparency is unwanted or unsupported.
+describe("every glass level keeps its four fallbacks", () => {
+  const theme = stripCssComments(readFileSync(path.join(CSS, "theme.css"), "utf8"))
+  const body = (name: string) => {
+    const start = theme.indexOf(`@utility ${name} {`)
+    expect(start, `@utility ${name}`).toBeGreaterThanOrEqual(0)
+    let depth = 0
+    let end = theme.indexOf("{", start)
+    for (; end < theme.length; end++) {
+      if (theme[end] === "{") depth++
+      else if (theme[end] === "}" && --depth === 0) break
+    }
+    return theme.slice(start, end + 1)
+  }
+
+  test.each(["glass-surface", "glass", "glass-modal"])("%s", (level) => {
+    const rule = body(level)
+    /** The declarations of one fallback, whole: each turns the level opaque by itself. */
+    const fallback = (condition: string) => {
+      const at = rule.indexOf(`${condition} {`)
+      expect(at, condition).toBeGreaterThan(0)
+      return rule.slice(at + condition.length, rule.indexOf("}", at))
+    }
+    const unsupported = fallback("@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)))")
+    const media = ["prefers-reduced-transparency: reduce", "prefers-contrast: more", "forced-colors: active"].map((q) => fallback(`@media (${q})`))
+    for (const body of [unsupported, media[0], media[1]]) expect(body).toContain("background-color: var(--popover);")
+    expect(media[2]).toContain("background-color: Canvas;")
+    expect(media[2]).toContain("border-color: CanvasText;")
+    // A level that blurs stops blurring in each of the three, with the prefix and without it.
+    if (level === "glass-surface") return
+    for (const body of media) {
+      expect(body).toMatch(/^\s*-webkit-backdrop-filter: none;$/m)
+      expect(body).toMatch(/^\s*backdrop-filter: none;$/m)
+    }
+  })
+
+  test("the surface level never blurs", () => {
+    expect(body("glass-surface")).not.toMatch(/^\s*(?:-webkit-)?backdrop-filter:/m)
   })
 })

@@ -12,7 +12,7 @@ const buttonVariants = cva(
       variant: {
         default: "bg-primary text-primary-foreground glow-primary hover:bg-primary-hover",
         outline: "border-input bg-transparent text-foreground hover:bg-accent aria-expanded:bg-accent",
-        secondary: "bg-secondary text-secondary-foreground hover:bg-accent aria-expanded:bg-accent",
+        secondary: "bg-secondary text-secondary-foreground hover:border-input hover:bg-accent aria-expanded:bg-accent",
         ghost: "text-foreground hover:bg-accent aria-expanded:bg-accent",
         destructive: "border-[color-mix(in_oklab,var(--destructive),transparent_55%)] bg-[color-mix(in_oklab,var(--destructive),transparent_88%)] text-destructive hover:bg-[color-mix(in_oklab,var(--destructive),transparent_80%)]",
         // The solid danger button, for the final step of a destructive action (the confirm in a dialog).

@@ -1,0 +1,16 @@
+{
+  "base": "dbf4135012d3ed293967109fe16fbce423f4bfab",
+  "reviewer": "Claude independent visual reviewer (did not author PR #86)",
+  "date": "2026-12-22",
+  "finding": "AskPanel hint now reads 'Asking does not approve or refuse this request.' in NoQuestionsYet, AnsweredAndWaiting and Refused (both themes, same wrapping, nothing moved); InTheProductsWords is new and shows its own wording, unclipped in both themes; light Refused also picks up #73's slightly darker danger red (under the diff tolerance until now).",
+  "changes": {
+    "test/browser/__screenshots__/visual.browser.test.tsx/tankster-ask-panel-answered-and-waiting-dark-chromium-linux.png": "e4e15a29e11c698e0c15881a8819e4edbb44829c..9435af218ac4798c3504103b7e4aa24bdd029b35",
+    "test/browser/__screenshots__/visual.browser.test.tsx/tankster-ask-panel-answered-and-waiting-light-chromium-linux.png": "4015cfdc93864dce4c9151b558544f6a53e4ee3d..d92933d5d134edd73c3c92366d8cc7a57d76fcf2",
+    "test/browser/__screenshots__/visual.browser.test.tsx/tankster-ask-panel-in-the-products-words-dark-chromium-linux.png": "added..acd788f852f50f65429027ce61707f4a7aa4d27f",
+    "test/browser/__screenshots__/visual.browser.test.tsx/tankster-ask-panel-in-the-products-words-light-chromium-linux.png": "added..08373f4f0c7972c64541321766049fe27d724654",
+    "test/browser/__screenshots__/visual.browser.test.tsx/tankster-ask-panel-no-questions-yet-dark-chromium-linux.png": "6df02a634f59187c7f8f5023c982bfb87dd4b3e8..380ccbd9e3a4df4178a1bc25f3e5e56f58555cb7",
+    "test/browser/__screenshots__/visual.browser.test.tsx/tankster-ask-panel-no-questions-yet-light-chromium-linux.png": "690050c66c0bebd4775c10bbac32f569d9dbf7fc..ed44e8144c0c374934f163ab873691e8c5c80d48",
+    "test/browser/__screenshots__/visual.browser.test.tsx/tankster-ask-panel-refused-dark-chromium-linux.png": "035ce3b96dc8c782672ab6a41b43a028cedd1b6e..474dbd2e3a5613b0b60c30f0bade3636ced245b2",
+    "test/browser/__screenshots__/visual.browser.test.tsx/tankster-ask-panel-refused-light-chromium-linux.png": "710ae2fab8624f42844ce8471646597f1f93e131..5b253063352675ce258df5df64e4f68eb8575305"
+  }
+}

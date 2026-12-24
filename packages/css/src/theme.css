@@ -58,6 +58,20 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-series-3: var(--series-3);
+  --color-series-4: var(--series-4);
+  --color-series-5: var(--series-5);
+  --color-series-6: var(--series-6);
+  --color-ramp-1: var(--ramp-1);
+  --color-ramp-2: var(--ramp-2);
+  --color-ramp-3: var(--ramp-3);
+  --color-ramp-4: var(--ramp-4);
+  --color-ramp-5: var(--ramp-5);
+  --color-diverge-low: var(--diverge-low);
+  --color-diverge-high: var(--diverge-high);
+  --color-gridline: var(--gridline);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -131,10 +145,6 @@
   initial-value: 0deg;
 }
 
-/*
- * Frosted glass. Text never relies on the blur: the fill alone keeps every text role at 4.5:1 over
- * the brightest glow, and wherever transparency is unwanted or unsupported the panel turns opaque.
- */
 @utility duration-feedback {
   --tw-duration: var(--duration-feedback);
   transition-duration: var(--duration-feedback);
@@ -169,12 +179,86 @@
   transition-duration: calc(var(--duration-hero) * var(--motion-exit-factor));
 }
 
+/*
+ * The glass scale: three depths, one rule. Blur says "what is behind this is set aside", so only the
+ * levels that sit above the page and take attention away from it blur.
+ *
+ *   level    utility        blur                fill                                  use
+ *   surface  glass-surface  none                --glass (translucent)                 panels that are part of the page
+ *   popover  glass          --glass-blur        --glass (translucent)                 menus, popovers, floating panels
+ *   modal    glass-modal    --glass-blur-modal  --glass-modal (the popover at 92%)    dialogs and sheets over a scrim
+ *
+ * `glass` is the popover level and has not changed; it stays the default panel. The ceiling is tested
+ * (test/budgets.test.ts): no backdrop blur above 24px, no saturation above 160%, and a level's blur
+ * never falls below the one beneath it. Text never relies on the blur: every level's fill alone keeps
+ * each text role at 4.5:1 over the brightest glow (test/contrast.test.ts), and every level keeps the
+ * same four fallbacks: no backdrop-filter, reduced transparency, more contrast and forced colours.
+ */
+/*
+ * Frosted glass (the popover level). Text never relies on the blur: the fill alone keeps every text
+ * role at 4.5:1 over the brightest glow, and wherever transparency is unwanted or unsupported the
+ * panel turns opaque.
+ */
 @utility glass {
   background-color: var(--glass);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   border: 1px solid var(--glass-border);
   box-shadow: inset 0 1px 0 var(--glass-highlight), 0 30px 60px -30px var(--glass-shadow);
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background-color: var(--popover);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--popover);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  @media (prefers-contrast: more) {
+    background-color: var(--popover);
+    border-color: var(--input);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  @media (forced-colors: active) {
+    background-color: Canvas;
+    border-color: CanvasText;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* The surface level: the glass fill and edge with no blur, for panels that are part of the page. */
+@utility glass-surface {
+  background-color: var(--glass);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 12px 28px -18px var(--glass-shadow);
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background-color: var(--popover);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--popover);
+  }
+  @media (prefers-contrast: more) {
+    background-color: var(--popover);
+    border-color: var(--input);
+  }
+  @media (forced-colors: active) {
+    background-color: Canvas;
+    border-color: CanvasText;
+    box-shadow: none;
+  }
+}
+
+/* The modal level: dialogs and sheets over a scrim. A near-opaque fill with the deepest blur. */
+@utility glass-modal {
+  background-color: var(--glass-modal);
+  -webkit-backdrop-filter: blur(var(--glass-blur-modal)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur-modal)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 40px 80px -32px var(--glass-shadow);
 
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     background-color: var(--popover);
@@ -242,9 +326,83 @@
   }
 }
 
+/*
+ * Density. `data-density="compact" | "comfortable"` on a container (the page's <html>, an app shell, a table's
+ * wrapper) remaps the control heights and spacing of what is inside it, not of the element itself: Button (default
+ * and icon sizes), Input, Table header, cells and caption, list rows (SettingRow) and Field. The nearest region
+ * decides; "default" ends one, and what it holds keeps its own sizes. An unknown value is ignored, so the region
+ * around it, if any, carries on. Outside a region no rule here matches, and every page is as it was.
+ * Compact is 2rem for a control: 32 px at a 16 px root, above the 24 px target floor. The primary
+ * pointer decides: where it is coarse (a phone, a tablet) compact's sizes are off, so nothing goes under its own default
+ * size, but a compact region inside a comfortable one still returns its controls to those sizes (44 px to 40 px for a
+ * default button). A laptop with a trackpad and a touch screen still gets compact. Comfortable is 2.75rem (44 px), for
+ * products that want that larger target everywhere. These rules are unlayered on purpose: in a region they beat the
+ * size utilities (h-10, py-2.5), which are in a layer; a product's own unlayered rule competes with them as usual.
+ * `@scope` is in Chrome 118, Safari 17.4 and Firefox 146; an older browser shows the default sizes. Express
+ * variation with the attribute, never with inline styles.
+ */
+@scope ([data-density="comfortable"]) to ([data-density="default"], [data-density="compact"]) {
+  [data-slot="button"]:is([data-size="default"], [data-size="icon"]) {
+    height: 2.75rem;
+  }
+  [data-slot="button"][data-size="default"] {
+    padding-inline: 1.25rem;
+  }
+  [data-slot="button"][data-size="icon"] {
+    width: 2.75rem;
+  }
+  [data-slot="input"] {
+    height: 2.75rem;
+    padding-block: 0.5rem;
+  }
+  [data-slot="table-head"] {
+    height: 3rem;
+  }
+  :is([data-slot="table-cell"], [data-slot="table-caption"]) {
+    padding-block: 0.875rem;
+  }
+  [data-slot="setting-row"] {
+    min-height: 3.25rem;
+    padding-block: 1rem;
+  }
+  [data-slot="field"] {
+    gap: 0.75rem;
+  }
+}
+@media not (pointer: coarse) {
+  @scope ([data-density="compact"]) to ([data-density="default"], [data-density="comfortable"]) {
+    [data-slot="button"]:is([data-size="default"], [data-size="icon"]) {
+      height: 2rem;
+    }
+    [data-slot="button"][data-size="default"] {
+      padding-inline: 0.75rem;
+    }
+    [data-slot="button"][data-size="icon"] {
+      width: 2rem;
+    }
+    [data-slot="input"] {
+      height: 2rem;
+      padding-block: 0.25rem;
+    }
+    [data-slot="table-head"] {
+      height: 2rem;
+    }
+    :is([data-slot="table-cell"], [data-slot="table-caption"]) {
+      padding-block: 0.375rem;
+    }
+    [data-slot="setting-row"] {
+      min-height: 2.25rem;
+      padding-block: 0.5rem;
+    }
+    [data-slot="field"] {
+      gap: 0.25rem;
+    }
+  }
+}
+
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
   body {
     @apply bg-background font-sans text-foreground antialiased;
@@ -560,17 +718,18 @@
     background-color: Highlight;
     box-shadow: none;
   }
-  @supports (anchor-name: --spark) {
-    [data-spark-scope] :is(label:has(:checked), [aria-selected="true"]) {
-      color: HighlightText;
-    }
+  /* The browser paints a plate behind text here, in the fill's own Highlight or over it, which hid the
+     words. The chosen item opts out, so its colours are set all the way down: a badge in it loses the fill
+     it brings, which would hide the same words. */
+  [data-spark-scope] :is(label:has(:checked), [aria-selected="true"], label:has(:checked) *, [aria-selected="true"] *) {
+    forced-color-adjust: none;
+    background-color: transparent;
+    color: HighlightText;
   }
   /* Without anchor positioning there is no indicator, so the chosen item carries the fill itself. */
   @supports not (anchor-name: --spark) {
     [data-spark-scope] :is(label:has(:checked), [aria-selected="true"]) {
-      forced-color-adjust: none;
       background-color: Highlight;
-      color: HighlightText;
     }
   }
 }

@@ -30,7 +30,7 @@ import path from "node:path"
 import { placeholders, renderAllStories } from "../../../scripts/stories.mjs"
 import { faviconSvg, markSvg, themeColors } from "./brand-assets.mjs"
 import { renderCheckedSheet, renderHashFile, sha256Hex, SHEET_HASH_FILE, SHEET_MODULE, SHEET_SOURCE } from "./checked-sheet.mjs"
-import { EMBEDDED_SHEET_OUTPUT, embedSheetFromDist } from "./embed-sheet.mjs"
+import { compactSpaces, EMBEDDED_SHEET_OUTPUT, embedSheetFromDist } from "./embed-sheet.mjs"
 import { writeFonts } from "./fonts.mjs"
 
 const root = path.resolve(import.meta.dirname, "..")
@@ -59,7 +59,7 @@ execFileSync(process.execPath, [cli, "-i", path.join(root, "src/tankster.css"), 
   stdio: ["ignore", "ignore", "inherit"],
 })
 // Tailwind's own licence banner (MIT) is kept: its notice must stay in every copy (NOTICE).
-const css = readFileSync(compiled, "utf8").trimEnd()
+const css = compactSpaces(readFileSync(compiled, "utf8").trimEnd())
 rmSync(compiled)
 writeFileSync(path.join(dist, "tankster.css"), `${banner("Ember Glass, compiled with Tailwind CSS 4")}${css}\n${versionRule}`)
 
