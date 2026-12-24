@@ -1,5 +1,11 @@
 # @tanksterai/tokens
 
+## 1.13.2
+
+### Patch Changes
+
+- 8d0299b: Comments and older changelog entries no longer carry names that belong to other work, and the names test now reads spaced, three-word and in-hyphen forms.
+
 ## 1.13.1
 
 ### Patch Changes
