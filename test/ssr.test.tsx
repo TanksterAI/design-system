@@ -19,13 +19,19 @@ import { placeholders, recipeMarkup } from "../scripts/stories.mjs"
 const { Alert, AlertDescription, AlertTitle, AmbientBackdrop, Badge, Button, Card, CardAction, CardContent, CardDescription } = ui
 const { CardFooter, CardHeader, CardTitle } = ui
 const { CodeDisplay, FactItem, FactList, Input, Kbd, Label, Mark, Separator, SettingGroup, SettingRow, Skeleton, Spinner } = ui
+const { Segmented, SegmentedOption, Tabs, TabsList, TabsTrigger, TabsContent } = ui
 const { StatusIndicator, Switch, Meter, Steps, Step, Field, FieldLabel, FieldDescription, FieldError } = ui
 const { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription, DialogClose } = ui
-const { Outcome, ActionCard, ActionCardHeader, ActionCardTitle, ActionFacts, ActionFact, AiCheck, ClaimQuote, RiskChip } = ui
+const { Outcome, ActionCard, ActionCardHeader, ActionCardTitle, ActionFacts, ActionFact, AiCheck, ClaimQuote, Evidence, RichText, RiskChip, UncertaintyMeter } = ui
+const { AskPanel } = ui
 const { Collapsible, CollapsibleTrigger, CollapsibleContent, CodeBlock, KeyValueTable, ShortId, shortenId, AI_CHECK_LABEL } = ui
 const { Actions, Stat, StatGroup, Table, TableHeader, TableBody, TableFooter, TableHead, TableRow, TableCell, TableCaption } = ui
 const { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent, EmptyMedia, Timeline, TimelineItem, Sparkline, sparklinePoints } = ui
 const { Nav, NavList, NavItem, NavLink, NavInset } = ui
+const { FloorGrid, FloorCorner, FloorStation, FloorLine, FloorCell, WorkToken, LineStrip, BudgetRibbon, BudgetItem } = ui
+const { Scrubber, CommandBar, Plan, PlanStep, ContextPane } = ui
+const { SiteHeader, SiteBrand, SiteNav, SiteNavLink, SiteMenuGroup, SiteMenuLink, SiteFooter, SiteFooterText, SiteFooterLinks, SiteFooterLink } = ui
+const { PageHeader, PageEyebrow, PageTitle, PageLede } = ui
 
 const OCID = "ocid1.instance.oc1.uk-london-1.anwgiljrz6zkcfqc4bn3xvp5qmdr7wuyhlk2tqfxnj4y3o2ek2q7a"
 
@@ -105,7 +111,23 @@ const EVERY_COMPONENT = (
         <ClaimQuote label="Claude says why" source="Claude Code">
           It is stuck.
         </ClaimQuote>
+        <AskPanel
+          heading="Ask about this request"
+          exchanges={[{ question: "Which apps?", answer: "The blog." }, { question: "Is it reversible?" }]}
+          remaining={1}
+          action="/oci-runner/approvals/a1b2"
+          answerSource="Claude Code, session 3f2a"
+        />
         <AiCheck state="mismatch">Says restart, does terminate.</AiCheck>
+        <RichText>
+          <p>
+            Grants <strong>two</strong> things on <code>x</code>:
+          </p>
+          <ol>
+            <li>One</li>
+            <li>Two</li>
+          </ol>
+        </RichText>
         <Collapsible>
           <CollapsibleTrigger>Request details</CollapsibleTrigger>
           <CollapsibleContent>
@@ -114,6 +136,34 @@ const EVERY_COMPONENT = (
             <ShortId value={OCID} />
           </CollapsibleContent>
         </Collapsible>
+        <UncertaintyMeter level="partial">
+          <ul>
+            <li>Which volumes it detaches</li>
+          </ul>
+        </UncertaintyMeter>
+        <Evidence claim="It detaches a boot volume" field="body.volumeId" value={OCID} />
+        <FloorGrid stations={2} aria-label="The floor">
+          <FloorCorner />
+          <FloorStation name="Verify" meta="2 · oldest 38 min" gate="1 held" agents={["CI router"]} />
+          <FloorStation name="Heal" meta="Not running yet" running={false} />
+          <FloorLine name="Software" state="1 held" />
+          <FloorCell note="Busy">
+            <WorkToken repo="ci-control-room" number="#7" status="38 min" state="held" station="Verify" selected />
+          </FloorCell>
+          <FloorCell running={false} note="never shown" />
+        </FloorGrid>
+        <LineStrip segments={["moving", "held", "idle", "off"]} label="Held at Verify" />
+        <BudgetRibbon title="Budgets before the wall" wall="KV reads, about 21:00">
+          <BudgetItem name="KV reads" state="Amber" value={61} tone="warning" detail="61k of 100k" />
+        </BudgetRibbon>
+        <ContextPane aria-label="Needs you">
+          <CommandBar label="Tell the Foreman" submitLabel="Make a plan" hint="Every write asks for your passkey." />
+          <Plan>
+            <PlanStep kind="write" facts="Free">Re-run ci-gate</PlanStep>
+            <PlanStep kind="unavailable">Hold new claims</PlanStep>
+          </Plan>
+          <Scrubber label="Time today" valueText="14:20" defaultValue={80} />
+        </ContextPane>
         <Dialog id="confirm">
           <DialogTrigger>Open</DialogTrigger>
           <DialogContent>
@@ -181,6 +231,26 @@ const EVERY_COMPONENT = (
           </NavList>
         </Nav>
         <NavInset />
+        <PageHeader>
+          <PageEyebrow>About</PageEyebrow>
+          <PageTitle>What we build</PageTitle>
+          <PageLede>Who we are, in plain words.</PageLede>
+        </PageHeader>
+        <SiteHeader>
+          <SiteBrand href="/">Tankster AI</SiteBrand>
+          <SiteNav aria-label="Site">
+            <SiteNavLink href="/about" current>
+              About
+            </SiteNavLink>
+            <SiteNavLink href="/products">Products</SiteNavLink>
+          </SiteNav>
+        </SiteHeader>
+        <SiteFooter>
+          <SiteFooterText>Registered in England and Wales.</SiteFooterText>
+          <SiteFooterLinks>
+            <SiteFooterLink href="/privacy">Privacy policy</SiteFooterLink>
+          </SiteFooterLinks>
+        </SiteFooter>
       </CardContent>
       <CardFooter>Footer</CardFooter>
     </Card>
@@ -227,6 +297,50 @@ describe("server rendering", () => {
     const nameHead = /<th data-slot="table-head"[^>]*>Name<\/th>/.exec(html)?.[0] ?? ""
     expect(nameHead).not.toBe("")
     expect(nameHead).not.toContain("aria-sort")
+  })
+
+  test("the site menu works without script: a native popover opened by its button, with no style attribute", () => {
+    const button = attributes(html, /<button[^>]*data-slot="site-menu-button"[^>]*>/)
+    expect(button).toMatchObject({ type: "button", popovertarget: "site-menu" })
+    const menu = attributes(html, /<ul[^>]*data-slot="site-menu"[^>]*>/)
+    expect(menu).toMatchObject({ id: "site-menu", popover: "auto", role: "list" })
+    // The current page says so, and the menu icon is decoration.
+    expect(attributes(html, /<a[^>]*data-slot="site-nav-link"[^>]*aria-current="page"[^>]*>/)).toMatchObject({ "aria-current": "page" })
+    expect(/<button[^>]*data-slot="site-menu-button"[^>]*><svg[^>]*aria-hidden="true"/.test(html)).toBe(true)
+  })
+
+  test("the sheet menu works without script: a modal dialog named by its title, opened and closed by invoker commands", () => {
+    const sheet = renderToString(
+      <SiteHeader floating>
+        <SiteBrand href="/">Tankster AI</SiteBrand>
+        <SiteNav
+          aria-label="Main"
+          menu="sheet"
+          sheetBrand={<SiteBrand href="/">Tankster AI</SiteBrand>}
+          sheet={
+            <SiteMenuGroup id="g" label="What we build">
+              <SiteMenuLink href="/products" current about="Every product.">
+                Products
+              </SiteMenuLink>
+            </SiteMenuGroup>
+          }
+        >
+          <SiteNavLink href="/products" look="pill" current>
+            Products
+          </SiteNavLink>
+        </SiteNav>
+      </SiteHeader>,
+    )
+    expect(sheet).not.toMatch(/\sstyle=/)
+    expect(attributes(sheet, /<header[^>]*data-slot="site-header"[^>]*>/)).toMatchObject({ "data-floating": "true" })
+    expect(attributes(sheet, /<button[^>]*data-slot="site-menu-button"[^>]*>/)).toMatchObject({ type: "button", commandfor: "site-menu", command: "show-modal", "aria-haspopup": "dialog" })
+    expect(attributes(sheet, /<dialog[^>]*>/)).toMatchObject({ id: "site-menu", "data-slot": "site-menu", "aria-labelledby": "site-menu-title" })
+    expect(sheet).toMatch(/<h2 id="site-menu-title" class="sr-only">Menu<\/h2>/)
+    expect(attributes(sheet, /<button[^>]*data-slot="site-menu-close"[^>]*>/)).toMatchObject({ type: "button", commandfor: "site-menu", command: "close" })
+    // The group names its list; the current page says so in words in both places.
+    expect(sheet).toMatch(/<p id="g-label"[^>]*>What we build<\/p><ul role="list" aria-labelledby="g-label"/)
+    expect(attributes(sheet, /<a[^>]*data-slot="site-menu-link"[^>]*>/)).toMatchObject({ "aria-current": "page" })
+    expect(attributes(sheet, /<a[^>]*data-slot="site-nav-link"[^>]*>/)).toMatchObject({ "aria-current": "page", "data-look": "pill" })
   })
 
   test("the empty state's icon is decoration", () => {
@@ -303,6 +417,22 @@ describe("server rendering", () => {
     // Checked by the type checker; never rendered.
     const typed = () => (
       <>
+        {/* @ts-expect-error no style prop */}
+        <Evidence claim="c" field="f" value="v" style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <FloorGrid stations={3} style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <WorkToken repo="r" style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <FloorCell style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <PlanStep kind="free" style={{}} />
+        {/* @ts-expect-error no style prop */}
+        <ContextPane style={{}} />
+        {/* @ts-expect-error at most 12 stations */}
+        <FloorGrid stations={13} />
+        {/* @ts-expect-error no style prop */}
+        <UncertaintyMeter level="known" style={{}} />
         {/* @ts-expect-error no style prop */}
         <StatGroup style={{}} />
         {/* @ts-expect-error no style prop */}
@@ -483,6 +613,40 @@ describe("the approval card's parts", () => {
     expect(html).toContain("Does not match the facts")
   })
 
+  test("the uncertainty meter says its level in words and lists what is not known; evidence is a closed <details>", () => {
+    expect(html).toMatch(/<figure data-slot="uncertainty-meter" data-level="partial"[^>]*><figcaption[^>]*>What is known about this request<\/figcaption>/)
+    expect(html).toContain("Partly known")
+    expect(html).toContain("Not told by the request:")
+    expect(html).not.toMatch(/data-slot="uncertainty-meter"[^>]*style=/)
+    const evidence = /<details data-slot="evidence"[^>]*>[\s\S]*?<\/details>/.exec(html)![0]
+    expect(evidence).not.toMatch(/\sopen=/)
+    expect(evidence).toContain("It detaches a boot volume")
+    expect(evidence).toContain("body.volumeId")
+    expect(renderToString(<UncertaintyMeter level="known" />)).not.toContain("Not told by the request:")
+    expect(renderToString(<UncertaintyMeter level="unknown" />)).toContain("Not known")
+  })
+
+  test("the floor's parts say every state in words, and a dark station shows nothing", () => {
+    const token = /<button[^>]*data-slot="work-token"[^>]*>[\s\S]*?<\/button>/.exec(html)![0]
+    expect(attributes(token, /<button[^>]*>/)).toMatchObject({ type: "button", "aria-pressed": "true", "data-state": "held" })
+    expect(token).toMatch(/data-slot="work-token-state"[^>]*>Held<\/span>/)
+    expect(token).toContain(">at Verify<")
+    // outline-none sets the outline style to none, so the pressed outline needs its own style.
+    expect(attributes(token, /<button[^>]*>/).class).toContain("aria-pressed:outline-solid")
+    expect(attributes(html, /<ul[^>]*data-slot="budget-list"[^>]*>/)).toMatchObject({ role: "list", tabindex: "0" })
+    expect(token).toMatch(/data-slot="work-token-mark"[^>]*aria-hidden="true"|aria-hidden="true"[^>]*data-slot="work-token-mark"/)
+    expect(html).toContain("Held gate: ")
+    expect(html).not.toContain("never shown")
+    expect(attributes(html, /<div[^>]*data-slot="floor"[^>]*>/)).toMatchObject({ role: "region", tabindex: "0", "aria-label": "The floor" })
+    expect(html).toContain('aria-label="KV reads: 61% used, Amber"')
+    expect(attributes(html, /<input[^>]*type="range"[^>]*>/)).toMatchObject({ "aria-valuetext": "14:20" })
+    expect(attributes(html, /<form[^>]*data-slot="command-bar"[^>]*>/)).not.toHaveProperty("role")
+    expect(html).toMatch(/<input[^>]*aria-describedby="[^"]*-hint"/)
+    expect(html).toContain("Write · passkey")
+    expect(html).toContain("Not available yet")
+    expect(html).not.toMatch(/data-slot="(floor|work-token|plan-step|context-pane|budget-item|scrubber)[^"]*"[^>]*style=/)
+  })
+
   test("the request details are a closed <details>, opened by the browser without JavaScript", () => {
     expect(attributes(html, /<details[^>]*>/)).toMatchObject({ "data-slot": "collapsible" })
     expect(attributes(html, /<details[^>]*>/)).not.toHaveProperty("open")
@@ -525,6 +689,79 @@ describe("the approval card's parts", () => {
     expect(table).toContain("<caption")
     expect(table).toMatch(/<th scope="col"[^>]*>Name<\/th><th scope="col"[^>]*>Value<\/th>/)
     expect(table).toMatch(/<th scope="row"[^>]*>if-match<\/th><td[^>]*>abc<\/td>/)
+  })
+})
+
+describe("AskPanel", () => {
+  const panel = (props: Partial<Parameters<typeof AskPanel>[0]> = {}) =>
+    renderToString(<AskPanel heading="Ask" exchanges={[]} remaining={3} action="/a" {...props} />)
+  const ids = (html: string) => Array.from(html.matchAll(/\sid="([^"]*)"/g), (m) => m[1])
+  /** The text of the first element with this data-slot, without React's text separators. */
+  const slotText = (html: string, slot: string) => new RegExp(`data-slot="${slot}"[^>]*>([\\s\\S]*?)</p>`).exec(html)?.[1].replaceAll("<!-- -->", "")
+
+  test("at the limit there is no field and no form, and the words say why", () => {
+    const html = panel({ remaining: 0, exchanges: [{ question: "Which?" }], children: <input type="hidden" name="csrf" />, error: "Too late" })
+    expect(html).not.toMatch(/<(form|input|button)\b/)
+    expect(slotText(html, "ask-limit")).toBe("No questions are left for this request.")
+    expect(slotText(html, "ask-waiting")).toBe("Waiting for an answer.")
+  })
+
+  test("an error is an alert the invalid field is described by, after the hint", () => {
+    const html = panel({ error: "Still open." })
+    const field = attributes(html, /<input[^>]*name="ask"[^>]*>/)
+    expect(field["aria-invalid"]).toBe("true")
+    const [hint, error] = field["aria-describedby"].split(" ")
+    expect(textOf(html, error)).toBe("Still open.")
+    expect(ids(html)).toContain(hint)
+    expect(attributes(html, /<div[^>]*data-slot="field-error"[^>]*>/)).toMatchObject({ role: "alert", id: error })
+  })
+
+  test("without an error the field is not marked invalid and no alert is rendered", () => {
+    const html = panel()
+    const field = attributes(html, /<input[^>]*name="ask"[^>]*>/)
+    expect(field).not.toHaveProperty("aria-invalid")
+    expect(field["aria-describedby"].split(" ")).toHaveLength(1)
+    expect(html).not.toContain('role="alert"')
+  })
+
+  test("the hint says asking decides nothing, and a product can say it in its own words", () => {
+    const text = (html: string) => html.replaceAll("<!-- -->", "")
+    expect(text(panel())).toContain("Asking does not approve or refuse this request. 3 questions left.")
+    expect(text(panel())).not.toContain("Asking changes nothing")
+    const own = text(panel({ askingNote: "The request stays open." }))
+    expect(own).toContain("The request stays open. 3 questions left.")
+    expect(own).not.toContain("Asking does not approve")
+  })
+
+  test("the waiting, limit and questions-left words can be replaced", () => {
+    const open = panel({ exchanges: [{ question: "Which?" }], waitingLabel: "Pas encore.", remainingLabel: (n) => `Reste ${n}.` })
+    expect(slotText(open, "ask-waiting")).toBe("Pas encore.")
+    expect(open).toContain("Reste 3.")
+    expect(open).not.toContain("questions left")
+    expect(slotText(panel({ remaining: 0, limitLabel: "Plus de questions." }), "ask-limit")).toBe("Plus de questions.")
+    expect(panel({ remaining: 1 }).replaceAll("<!-- -->", "")).toContain("One question left.")
+  })
+
+  test("the section is a region named by its heading, at the level asked for", () => {
+    for (const [level, tag] of [[undefined, "h2"], [3, "h3"]] as const) {
+      const html = panel({ level })
+      const id = attributes(html, /<section[^>]*>/)["aria-labelledby"]
+      expect(html).toMatch(new RegExp(`<${tag} id="${id}"[^>]*>Ask</${tag}>`))
+    }
+    // A name the product gives the section itself wins.
+    expect(attributes(panel({ "aria-label": "Questions" }), /<section[^>]*>/)).not.toHaveProperty("aria-labelledby")
+    expect(attributes(panel({ "aria-labelledby": "mine" }), /<section[^>]*>/)["aria-labelledby"]).toBe("mine")
+  })
+
+  test("an id keeps two separately rendered panels apart", () => {
+    // Two renderToString calls put on one page repeat the generated ids; an id of the product's does not.
+    expect(ids(panel({ error: "x" }))).toEqual(ids(panel({ error: "x" })))
+    const a = panel({ id: "ask-a", error: "x" })
+    expect(attributes(a, /<section[^>]*>/).id).toBe("ask-a")
+    const all = [...ids(a), ...ids(panel({ id: "ask-b", error: "x" }))]
+    expect(new Set(all).size).toBe(all.length)
+    for (const id of ids(a)) expect(id).toMatch(/^ask-a(-|$)/)
+    expect(attributes(a, /<label[^>]*>/).for).toBe("ask-a-question")
   })
 })
 
@@ -586,6 +823,31 @@ describe("HTML recipes", () => {
     expect(placeholders(recipeMarkup('<dialog id="a"></dialog><dialog id="b"></dialog>'))).toEqual(["{{dialog-id-1}}", "{{dialog-id-2}}"])
   })
 
+  test("a disabled tab or work token has no press to show", () => {
+    const press = /active:/
+    const tab = (disabled: boolean) => renderToString(<ui.Tabs defaultValue="a"><ui.TabsTrigger value="b" disabled={disabled}>B</ui.TabsTrigger></ui.Tabs>)
+    const token = (disabled: boolean) => renderToString(<ui.WorkToken repo="r" disabled={disabled} />)
+    for (const html of [tab, token]) {
+      expect(html(false)).toMatch(press)
+      expect(html(true)).not.toMatch(press)
+    }
+  })
+
+  test("chart recipes carry the {{chart-id}} placeholder wherever the id goes, and list it", () => {
+    for (const id of ["patterns-chart--line-chart", "patterns-chart--bar-chart"]) {
+      const recipe = readFileSync(path.join(RECIPES, `${id}.html`), "utf8")
+      expect(attributes(recipe, /<svg[^>]*role="img"[^>]*>/), id).toMatchObject({ "aria-labelledby": "{{chart-id}}-title", "aria-describedby": "{{chart-id}}-desc" })
+      expect(recipe).toContain('<title id="{{chart-id}}-title">')
+      expect(recipe).toContain('<desc id="{{chart-id}}-desc">')
+      // Two copies of a recipe must never share an id, so none is left fixed.
+      for (const [, value] of recipe.matchAll(/\sid="([^"]*)"/g)) expect(value, id).toMatch(/^\{\{chart-id\}\}-/)
+      const listed = index.recipes.find((r) => r.id === id) as { placeholders?: string[] }
+      expect(listed.placeholders).toEqual(["{{chart-id}}"])
+    }
+    const two = ["a", "b"].map((id) => `<svg role="img" aria-labelledby="${id}-title"><title id="${id}-title">T</title></svg>`).join("")
+    expect(placeholders(recipeMarkup(two))).toEqual(["{{chart-id-1}}", "{{chart-id-2}}"])
+  })
+
   test("the index's hashes match the files", () => {
     for (const r of index.recipes) {
       const hash = createHash("sha256").update(readFileSync(path.join(RECIPES, r.file), "utf8")).digest("hex")
@@ -610,8 +872,45 @@ describe("HTML recipes", () => {
     expect(app.offers["@type"]).toBe("Offer")
     expect(read("document.html")).toContain('<html lang="en-GB">')
     for (const f of ["head-private.html", "head-public.html", "document.html"]) expect(read(f)).not.toMatch(/\sstyle=/)
+    // The page shell's backdrop is written by hand: it must stay the component's own markup.
+    expect(read("document.html")).toContain(renderToString(<ui.AmbientBackdrop />))
   })
 })
 
 // The JSX above as text, so the coverage test can see which components it renders.
 const EVERY_COMPONENT_SOURCE = (await import("node:fs")).readFileSync(new URL(import.meta.url), "utf8")
+
+describe("Segmented and Tabs", () => {
+  test("Segmented renders a named radio group with the indicator and no inline style", () => {
+    const html = renderToString(
+      <Segmented legend="Show products for">
+        <SegmentedOption name="for" value="all" defaultChecked>
+          Everyone
+        </SegmentedOption>
+        <SegmentedOption name="for" value="owners">
+          Owners
+        </SegmentedOption>
+      </Segmented>
+    )
+    expect(html).toContain('data-slot="spark"')
+    expect(html).toContain("Show products for")
+    expect(html).toContain('type="radio"')
+    expect(html).not.toContain("style=")
+  })
+  test("Tabs renders the first panel chosen, wired to its tab, with no inline style", () => {
+    const html = renderToString(
+      <Tabs defaultValue="a">
+        <TabsList aria-label="Sections">
+          <TabsTrigger value="a">A</TabsTrigger>
+          <TabsTrigger value="b">B</TabsTrigger>
+        </TabsList>
+        <TabsContent value="a">One</TabsContent>
+        <TabsContent value="b">Two</TabsContent>
+      </Tabs>
+    )
+    expect(html).toContain('aria-selected="true"')
+    expect(html).toContain('role="tabpanel"')
+    expect(html).toMatch(/<div[^>]*role="tabpanel"[^>]*hidden/)
+    expect(html).not.toContain("style=")
+  })
+})

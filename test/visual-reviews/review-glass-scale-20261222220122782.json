@@ -1,0 +1,10 @@
+{
+  "base": "87587ddc2e3be99b467acfc9cd9707b094f406f7",
+  "reviewer": "Claude independent visual reviewer (did not author PR #75)",
+  "date": "2026-12-22",
+  "finding": "Opened both pictures of the new Glass scale story: the glows now fade out softly behind Surface and Modal in both themes (the straight cut found at decb79e is gone), text is readable and unclipped, the three panels line up and Modal is visibly the most opaque; the glow still ends at the sample's own rounded frame, which is intended, and little of it sits behind Popover.",
+  "changes": {
+    "test/browser/__screenshots__/visual.browser.test.tsx/foundations-glass-scale-levels-dark-chromium-linux.png": "added..c829cb6fc318a5a4bcbde608e83caaf8a3d88663",
+    "test/browser/__screenshots__/visual.browser.test.tsx/foundations-glass-scale-levels-light-chromium-linux.png": "added..083b6824ce2e0daabc3adb66ed4a723db3ad2972"
+  }
+}

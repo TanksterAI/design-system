@@ -3,11 +3,12 @@
 // that already passed here.
 import axe from "axe-core"
 import { afterEach, expect, test } from "vitest"
-import { page } from "vitest/browser"
+import { page, userEvent } from "vitest/browser"
 
 import "@tanksterai/css/fonts.css"
 import "@tanksterai/css/tankster.css"
 
+import compiledCss from "../../packages/css/dist/tankster.css?raw"
 import budgets from "../../budgets.json"
 import index from "../../packages/css/dist/recipes/recipes.json"
 import { finishAnimations, layoutProblems } from "../../packages/css/dist/ui-checks.mjs"
@@ -19,7 +20,7 @@ const html = (file: string) => {
   return found[1]
 }
 
-const BACKDROP = html("document.html").match(/<div data-slot="ambient-backdrop"[\s\S]*?<\/div><\/div>/)![0]
+const BACKDROP = html("document.html").match(/<div data-slot="ambient-backdrop"[^\n]*<\/div>/)![0]
 const stories = index.recipes.filter((r) => !["head", "jsonld", "document"].includes(r.kind))
 
 /** The text an aria-labelledby or <label> gives an element, or "". */
@@ -45,6 +46,8 @@ function nameOf(el: Element): string {
  *   - A dialog that offers a destructive action starts on a safe one (autofocus on a button that is
  *     not destructive), and its destructive button is a real submit, never just a close: copied
  *     without JavaScript, "Unpair" must do something "Keep it" does not.
+ *   - A live region holds no button: it is re-read whenever anything in it changes, and with the
+ *     default aria-atomic="true" of role="status" the whole region is read, controls included.
  */
 export function unwritten(root: Element): string[] {
   const problems: string[] = []
@@ -56,6 +59,11 @@ export function unwritten(root: Element): string[] {
     const control = [...field.querySelectorAll("[aria-describedby]")].find((c) => c.getAttribute("aria-describedby")!.split(/\s+/).includes(error.id))
     if (!error.id || !control) problems.push(`a field error is not referenced by its control's aria-describedby: ${error.textContent}`)
     else if (control.getAttribute("aria-invalid") !== "true") problems.push(`the control described by "${error.textContent}" is not aria-invalid="true"`)
+  }
+  for (const region of root.querySelectorAll('[role="status"], [role="alert"], [aria-live]:not([aria-live="off"])')) {
+    if (region.querySelector('button, [role="button"], input[type="button"], input[type="submit"]')) {
+      problems.push(`a live region contains a button; keep the actions outside it: ${region.outerHTML.slice(0, 100)}`)
+    }
   }
   for (const dialog of root.querySelectorAll("dialog")) {
     const destructive = [...dialog.querySelectorAll('button[data-variant^="destructive"]')]
@@ -113,6 +121,8 @@ test("the checks axe does not make catch what they are meant to catch", () => {
   expect(unwritten(html('<div data-slot="field"><input aria-invalid="true"><div data-slot="field-error" id="e">Bad</div></div>'))).toHaveLength(1)
   expect(unwritten(html('<div data-slot="field"><input aria-describedby="e2"><div data-slot="field-error" id="e2">Bad</div></div>'))).toHaveLength(1)
   expect(unwritten(html('<div data-slot="field"><input aria-invalid="true" aria-describedby="e3"><div data-slot="field-error" id="e3">Bad</div></div>'))).toEqual([])
+  expect(unwritten(html('<div role="status"><span>Online</span><button type="button">Sync</button></div>'))).toHaveLength(1)
+  expect(unwritten(html('<div role="status"><span>Online</span></div><button type="button">Sync</button>'))).toEqual([])
   const close = '<button type="button" command="close" commandfor="d" autofocus>Keep</button>'
   expect(unwritten(html(`<dialog id="d">${close}<button type="button" command="close" data-variant="destructive-solid">Unpair</button></dialog>`))).toHaveLength(1)
   expect(unwritten(html(`<dialog id="d"><form method="post">${close.replace(" autofocus", "")}<button type="submit" data-variant="destructive-solid" autofocus>Unpair</button></form></dialog>`))).toHaveLength(1)
@@ -203,7 +213,7 @@ test.each(popup.recipes)("%s fits the extension popup", async (id) => {
 // function, so a recipe that passes here passes in a product, and a fix to the rule reaches both.
 // Every call measures the whole page (document.body); dialogs are measured one at a time, open.
 const crowding = (_root: Element, minGap: number) => layoutProblems({ minGap, spill: false, dialogs: false })
-const dialogsCrowding = (_root: Element, minGap: number) => layoutProblems({ minGap, spill: false }).filter((p) => p.startsWith("in dialog #"))
+const dialogsCrowding = (_root: Element, minGap: number) => layoutProblems({ minGap, spill: false }).filter((p) => p.startsWith("in dialog #") || p.startsWith("a disclosure's opening could not"))
 
 const SPACE_2 = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--space-2"))
 
@@ -245,6 +255,71 @@ test.each(SCREENS.map((r) => [r.id, r] as const))("%s reflows to 320 px", async 
   } finally {
     await page.viewport(1024, 768)
   }
+})
+
+test.each(["line-chart", "bar-chart"])("patterns-chart--%s: the values are one press away, as a table", async (name) => {
+  document.body.innerHTML = html(`patterns-chart--${name}.html`)
+  const table = document.body.querySelector("table")!
+  const summary = document.body.querySelector("summary")!
+  expect(table.checkVisibility()).toBe(false)
+  summary.click()
+  await expect.poll(() => table.checkVisibility()).toBe(true)
+  summary.click()
+  await expect.poll(() => table.checkVisibility()).toBe(false)
+})
+
+// Density modes (data-density): the same screen in each mode must keep the layout invariants at the
+// three widths products are checked at, and never put a control under the 24 px target floor.
+const DENSITY_RECIPES = stories.filter((r) => r.id.startsWith("patterns-density--") && !r.id.endsWith("no-attribute"))
+test.each(DENSITY_RECIPES.flatMap((r) => [320, 412, 1280].map((w) => [r.id, w, r] as const)))("%s keeps the layout at %i px", async (_id, width, recipe) => {
+  await page.viewport(width, 4000)
+  try {
+    document.documentElement.lang = "en-GB"
+    document.body.innerHTML = `<div class="p-4">${html(recipe.file)}</div>`
+    await document.fonts.ready
+    expect(document.documentElement.scrollWidth, `${recipe.file} scrolls sideways`).toBeLessThanOrEqual(document.documentElement.clientWidth + 1)
+    expect(layoutProblems({ minGap: SPACE_2() }), recipe.file).toEqual([])
+    for (const control of document.body.querySelectorAll('[data-slot="button"], [data-slot="input"]')) {
+      expect(control.getBoundingClientRect().height, `${recipe.file}: ${control.getAttribute("data-slot")}`).toBeGreaterThanOrEqual(24)
+    }
+  } finally {
+    await page.viewport(1024, 768)
+  }
+})
+
+test("density rules: no inline styles, compact only for a fine pointer, an unknown value is ignored", () => {
+  const css = compiledCss
+  // Compact exists only behind (pointer: coarse) negated; test/density.test.ts measures a touch screen.
+  expect(css).toMatch(/@media not all and \(pointer:\s*coarse\)\{@scope\s*\(\[data-density=compact\]\)/)
+  // Outside a compact or comfortable region nothing is overridden: not a product's class, nor its own unlayered rule.
+  const controls = `<button data-slot="button" data-size="default" class="h-11 px-5">Go</button><button data-slot="button" data-size="icon" class="size-10 own">x</button><input data-slot="input" class="own py-1.5" aria-label="x"><div data-slot="field" class="flex gap-2 own"></div><div data-slot="setting-row" class="min-h-11 own"></div><table><tr><th data-slot="table-head" class="h-10 own"></th><td data-slot="table-cell" class="py-2.5 own"></td></tr></table>`
+  const sizes = (wrap: (html: string) => string) => {
+    document.body.innerHTML = `<style>.own { height: 51px; min-height: 13px; padding-block: 3px; gap: 5px }</style>${wrap(controls)}`
+    return [...document.body.querySelectorAll("[data-slot]")].map((el) => {
+      const s = getComputedStyle(el)
+      return [s.height, s.minHeight, s.paddingTop, s.paddingLeft, s.gap].join()
+    })
+  }
+  const plain = sizes((html) => html)
+  expect(plain[0]).toMatch(/^44px/)
+  expect(plain[1]).toMatch(/^51px/)
+  for (const value of ["default", "bogus"]) expect(sizes((html) => `<div data-density="${value}">${html}</div>`), value).toEqual(plain)
+  expect(sizes((html) => `<div data-density="compact"><div data-density="default">${html}</div></div>`)).toEqual(plain)
+  // The nearest region decides, however they nest; an unknown value is ignored, so it does not end one.
+  const compact = sizes((html) => `<div data-density="compact">${html}</div>`)
+  expect(compact[0]).toMatch(/^32px/)
+  expect(sizes((html) => `<div data-density="compact"><div data-density="bogus">${html}</div></div>`)).toEqual(compact)
+  expect(sizes((html) => `<div data-density="comfortable"><div data-density="default"><div data-density="compact">${html}</div></div></div>`)).toEqual(compact)
+  expect(sizes((html) => `<div data-density="comfortable"><div data-density="compact">${html}</div></div>`)).toEqual(compact)
+  const comfortable = sizes((html) => `<div data-density="comfortable">${html}</div>`)
+  expect(comfortable[1]).toBe(plain[1].replace(/^51px/, "44px")) // over the layered size, and over .own by specificity
+  expect(sizes((html) => `<div data-density="compact"><div data-density="comfortable">${html}</div></div>`)).toEqual(comfortable)
+  // What carries the attribute is not itself resized.
+  document.body.innerHTML = `<button data-density="compact" data-slot="button" data-size="default" class="h-10 px-4">Go</button>`
+  expect(document.body.querySelector("button")!.getBoundingClientRect().height).toBe(40)
+  document.body.innerHTML = `<div data-density="bogus"><button data-slot="button" data-size="default" class="h-10 px-4">Go</button></div>`
+  expect(document.body.querySelector("button")!.getBoundingClientRect().height).toBe(40)
+  expect(document.body.querySelector("[style]")).toBeNull()
 })
 
 test("the layout invariants catch what they are meant to catch", () => {
@@ -334,4 +409,82 @@ test("finishAnimations ends a dialog's fade-in at once and leaves a spinner spin
   } finally {
     dialog.close()
   }
+})
+
+// SiteNav's sheet menu on a phone (the stories run at 1024 px, where Menu is gone). Opened by its
+// invoker command, it is a modal dialog: focus starts on Close, the page behind it cannot be reached
+// by pointer or keyboard, and Close and Escape both put focus back on Menu.
+test("the sheet menu holds focus on a phone and gives it back to Menu", async () => {
+  await page.viewport(400, 800)
+  try {
+    document.documentElement.lang = "en-GB"
+    document.body.innerHTML = `${html("tankster-site--floating-with-sheet.html").replaceAll("{{dialog-id}}", "site-menu")}<main><a id="behind" href="#behind">A link behind the sheet</a></main>`
+    await document.fonts.ready
+    const menu = document.querySelector<HTMLButtonElement>('[data-slot="site-menu-button"]')!
+    const sheet = document.querySelector<HTMLDialogElement>('dialog[data-slot="site-menu"]')!
+    expect(getComputedStyle(menu).display).not.toBe("none")
+    // The button sits inside the floating header, even at a phone's width.
+    const header = document.querySelector('[data-slot="site-header"]')!.getBoundingClientRect()
+    expect(menu.getBoundingClientRect().right).toBeLessThanOrEqual(header.right - 0.5)
+    await page.elementLocator(menu).click()
+    await expect.poll(() => sheet.open).toBe(true)
+    await expect.poll(() => (document.activeElement as HTMLElement | null)?.dataset.slot).toBe("site-menu-close")
+    // Inert behind: the point where the link behind sits now hits the sheet, and Tab never reaches it.
+    const behind = document.getElementById("behind")!.getBoundingClientRect()
+    expect(sheet.contains(document.elementFromPoint(behind.left + 2, behind.top + 2))).toBe(true)
+    for (let i = 0; i < 8; i++) {
+      await userEvent.keyboard("{Tab}")
+      expect(document.activeElement?.id).not.toBe("behind")
+    }
+    expect(sheet.querySelector('[aria-current="page"]')?.textContent).toMatch(/^Products/)
+    await page.elementLocator(sheet.querySelector('[data-slot="site-menu-close"]')!).click()
+    await expect.poll(() => sheet.open).toBe(false)
+    await expect.poll(() => document.activeElement).toBe(menu)
+    await page.elementLocator(menu).click()
+    await expect.poll(() => sheet.open).toBe(true)
+    await userEvent.keyboard("{Escape}")
+    await expect.poll(() => sheet.open).toBe(false)
+    await expect.poll(() => document.activeElement).toBe(menu)
+    // The checks measure the sheet open, and find nothing wrong in it.
+    expect(layoutProblems({ root: 'dialog[data-slot="site-menu"]' })).toEqual([])
+  } finally {
+    await page.viewport(1024, 768)
+  }
+})
+
+// A Collapsible grows open, and its panel's opening is no animation getAnimations() can finish. The
+// layout checks switch it off while they measure, so a panel just opened on a rendered page is measured
+// at its full height: here the two buttons inside it touch, and the checks must see that.
+test("layoutProblems measures a just-opened Collapsible at its full height", async () => {
+  document.body.innerHTML = `<details data-slot="collapsible"><summary data-slot="collapsible-trigger">One</summary><div style="padding-top:16px"><button type="button">Inside</button><button type="button">Touching</button></div></details>`
+  // Rendered closed first, as a product's page is: only then does opening it transition.
+  await new Promise((r) => requestAnimationFrame(() => r(null)))
+  await new Promise((r) => requestAnimationFrame(() => r(null)))
+  const found = layoutProblems({})
+  expect(found.some((p) => p.includes('"Inside"') && p.includes('"Touching"')), found.join("; ")).toBe(true)
+  // Nothing is left behind: the panel animates again once the checks are done.
+  expect(document.adoptedStyleSheets).toHaveLength(0)
+})
+
+// The same holds under a nonce-only CSP: the checks pause the opening with CSSOM, which style-src does
+// not govern, not with a <style> element, which it does.
+test("layoutProblems adds no <style> element to the page", () => {
+  document.body.innerHTML = `<details data-slot="collapsible"><summary data-slot="collapsible-trigger">One</summary><p>Two</p></details>`
+  const before = document.querySelectorAll("style").length
+  const added: Node[] = []
+  const watch = new MutationObserver((records) => records.forEach((r) => added.push(...r.addedNodes)))
+  watch.observe(document.head, { childList: true })
+  layoutProblems({})
+  watch.disconnect()
+  expect(added.filter((n) => n.nodeName === "STYLE")).toEqual([])
+  expect(document.querySelectorAll("style").length).toBe(before)
+})
+
+// The sheet repeats the row's links; the current one must give up its pill's transition name there,
+// over the current link's own, more specific rule.
+test("the default sheet strips the pill's transition name from its copy of the links", () => {
+  document.body.innerHTML = `<a data-current="true" class="data-[current=true]:[view-transition-name:nav-pill]" href="#a">Row</a><ul class="[&_*]:[view-transition-name:none]!"><li><a data-current="true" class="data-[current=true]:[view-transition-name:nav-pill]" href="#b">Sheet</a></li></ul>`
+  const [row, sheet] = [...document.querySelectorAll("a")]
+  expect(getComputedStyle(row).viewTransitionName).toBe("nav-pill")
+  expect(getComputedStyle(sheet).viewTransitionName).toBe("none")
 })

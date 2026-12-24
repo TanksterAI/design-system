@@ -16,16 +16,18 @@ const UNTRUSTED = { "#trusted-events": path.join(dirname, "stories/support/trust
 
 type Mode = { colorScheme: "dark" | "light"; contrast?: "more"; forcedColors?: "active"; reducedMotion?: "reduce" }
 
-// The five display modes every story and every HTML recipe is checked in: dark, light, both again
+// The six display modes every story and every HTML recipe is checked in: dark, light, both again
 // with prefers-contrast: more (where glass is opaque, so axe can measure every text pair; over live
 // glass it can only mark them "needs review", and test/contrast.test.ts covers glass itself), and
-// forced colours (Windows High Contrast), where the system repaints every colour.
+// forced colours (Windows High Contrast) in each theme, where the system repaints every colour.
 const MODES: [string, Mode][] = [
   ["dark", { colorScheme: "dark" }],
   ["light", { colorScheme: "light" }],
   ["dark-solid", { colorScheme: "dark", contrast: "more" }],
   ["light-solid", { colorScheme: "light", contrast: "more" }],
   ["forced", { colorScheme: "dark", forcedColors: "active" }],
+  // Forced colours on the light theme too: the primary button's text and fill were only ever checked in dark.
+  ["forced-light", { colorScheme: "light", forcedColors: "active" }],
 ]
 
 function browser(contextOptions: Mode) {
@@ -90,6 +92,8 @@ function visualProject(scheme: "dark" | "light") {
 // on the BUILT packages: under Vitest, builtReact() points the stories' component imports at
 // packages/react/dist, and the stylesheet is always packages/css/dist/tankster.css. Run `npm run
 // build` first. Storybook itself reads the component sources, so its docs keep their prop tables.
+const UI_CHECKS_TESTS = ["test/ui-checks-focus.test.ts", "test/ui-checks-states.test.ts", "test/ui-checks-recipes.test.ts", "test/forced-colours.test.ts", "test/density.test.ts", "test/backdrop.test.ts"]
+
 export default defineConfig({
   plugins: [process.env.VITEST ? builtReact() : null, react()],
   resolve: {
@@ -103,9 +107,16 @@ export default defineConfig({
         test: {
           name: "unit",
           include: ["test/**/*.test.{ts,tsx}"],
-          exclude: ["test/browser/**"],
+          exclude: ["test/browser/**", ...UI_CHECKS_TESTS],
           environment: "node",
         },
+      },
+      {
+        // Node tests that drive Chromium through Playwright directly. They run only where Chromium is
+        // installed (the Playwright job), so the unit job excludes them.
+        extends: true,
+        resolve: { alias: UNTRUSTED },
+        test: { name: "ui-checks", include: UI_CHECKS_TESTS, environment: "node" },
       },
       ...MODES.map(([name, mode]) => storyProject(name, mode)),
       ...MODES.map(([name, mode]) => recipeProject(name, mode)),

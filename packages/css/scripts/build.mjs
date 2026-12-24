@@ -15,6 +15,9 @@
 //                   Tankster AI logo is final.
 //   jsonld.mjs      jsonLd() and jsonLdScript(): JSON-LD escaped for a <script> element, for the
 //                   public head recipe.
+//   tankster.embedded.css  tankster.css with the Geist faces inside it as woff2 data URLs (embed-sheet.mjs).
+//   tankster.css.ts    the embedded sheet as a TypeScript module with its body hash in the header (checked-sheet.mjs).
+//   tankster.css.sha256  The hash of the embedded sheet in sha256sum format.
 //   SHA256SUMS      A hash of every file above.
 //
 // AGENTS.md is written afterwards by scripts/agents.mjs at the repository root, from the API file.
@@ -26,6 +29,9 @@ import path from "node:path"
 
 import { placeholders, renderAllStories } from "../../../scripts/stories.mjs"
 import { faviconSvg, markSvg, themeColors } from "./brand-assets.mjs"
+import { renderCheckedSheet, renderHashFile, sha256Hex, SHEET_HASH_FILE, SHEET_MODULE, SHEET_SOURCE } from "./checked-sheet.mjs"
+import { compactSpaces, EMBEDDED_SHEET_OUTPUT, embedSheetFromDist } from "./embed-sheet.mjs"
+import { writeFonts } from "./fonts.mjs"
 
 const root = path.resolve(import.meta.dirname, "..")
 const dist = path.join(root, "dist")
@@ -53,7 +59,7 @@ execFileSync(process.execPath, [cli, "-i", path.join(root, "src/tankster.css"), 
   stdio: ["ignore", "ignore", "inherit"],
 })
 // Tailwind's own licence banner (MIT) is kept: its notice must stay in every copy (NOTICE).
-const css = readFileSync(compiled, "utf8").trimEnd()
+const css = compactSpaces(readFileSync(compiled, "utf8").trimEnd())
 rmSync(compiled)
 writeFileSync(path.join(dist, "tankster.css"), `${banner("Ember Glass, compiled with Tailwind CSS 4")}${css}\n${versionRule}`)
 
@@ -66,32 +72,30 @@ writeFileSync(
   `${banner("Ember Glass Tailwind theme: import after tailwindcss, add @tanksterai/react to @source")}${themeSource.replace(IMPORT, tokensCss.trim())}\n${versionRule}`,
 )
 
+// 2a. Page transitions, opt in (see src/transitions.css): a file of its own, never in theme.css.
+writeFileSync(
+  path.join(dist, "transitions.css"),
+  `${banner("Ember Glass page transitions: import after theme.css or tankster.css, for multi-page sites only")}${readFileSync(path.join(root, "src/transitions.css"), "utf8")}`,
+)
+
 // 2b. The JSON-LD helper for the public head recipe (no dependencies; see src/jsonld.mjs).
 for (const file of ["jsonld.mjs", "jsonld.d.mts", "ui-checks.mjs", "ui-checks.d.mts"]) copyFileSync(path.join(root, "src", file), path.join(dist, file))
+// The spark: the player, its types, and the approved lightning's shapes it draws (made by the private logo engine).
+copyFileSync(path.join(root, "src", "spark", "player.mjs"), path.join(dist, "spark.mjs"))
+copyFileSync(path.join(root, "src", "spark", "player.d.mts"), path.join(dist, "spark.d.mts"))
+mkdirSync(path.join(dist, "spark"), { recursive: true })
+copyFileSync(path.join(root, "src", "spark", "bolts.json"), path.join(dist, "spark", "bolts.json"))
 
-// 3. Fonts: every normal-style subset Fontsource ships, so unicode-range picks what a page needs.
-const faces = []
-const preload = []
-for (const [name, label] of [
-  ["@fontsource-variable/geist", "Geist"],
-  ["@fontsource-variable/geist-mono", "GeistMono"],
-]) {
-  const dir = path.dirname(require.resolve(`${name}/package.json`))
-  const index = readFileSync(path.join(dir, "index.css"), "utf8")
-  for (const block of index.match(/@font-face\s*\{[^}]*\}/g) ?? []) {
-    const file = /url\(\.\/files\/([^)]+\.woff2)\)/.exec(block)?.[1]
-    if (!file) throw new Error(`${name}: an @font-face without a woff2 file`)
-    if (!/font-display:\s*swap/.test(block)) throw new Error(`${name}: ${file} is not font-display: swap`)
-    copyFileSync(path.join(dir, "files", file), path.join(dist, "fonts", file))
-    faces.push(block.replace(`url(./files/${file})`, `url(./fonts/${file})`).replace(/'/g, '"'))
-    if (/-latin-wght-normal\.woff2$/.test(file)) preload.push(`fonts/${file}`)
-  }
-  copyFileSync(path.join(dir, "LICENSE"), path.join(dist, "fonts", `LICENSE-${label}.txt`))
-}
-writeFileSync(
-  path.join(dist, "fonts.css"),
-  `${banner("Geist and Geist Mono, self-hosted: no request leaves your origin")}${faces.join("\n\n")}\n`,
-)
+// 3. Fonts: every normal-style subset Fontsource ships, so unicode-range picks what a page needs
+// (scripts/fonts.mjs, which writes dist/fonts/ and fonts.css).
+const { faces, preload } = writeFonts({
+  packages: [
+    ["@fontsource-variable/geist", "Geist"],
+    ["@fontsource-variable/geist-mono", "GeistMono"],
+  ].map(([name, label]) => ({ name, label, dir: path.dirname(require.resolve(`${name}/package.json`)) })),
+  dist,
+  banner: banner("Geist and Geist Mono, self-hosted: no request leaves your origin"),
+})
 
 // 4. Recipes: every story's server markup, and the page-level templates.
 const stories = await renderAllStories()
@@ -138,6 +142,15 @@ writeFileSync(
 
 // 4b. The favicon: the first Mark any story renders, filled from the tokens (scripts/brand-assets.mjs).
 writeFileSync(path.join(dist, "favicon.svg"), faviconSvg(markSvg(stories.map((s) => s.html).join("\n")), tokensJson))
+
+// 4c. The embedded sheet: tankster.css with the typeface inside it (scripts/embed-sheet.mjs). A new file; the
+// stylesheet and fonts.css above stay as they are for existing consumers.
+writeFileSync(path.join(dist, EMBEDDED_SHEET_OUTPUT), embedSheetFromDist(dist))
+
+// 4d. The checked sheet: the embedded sheet as a TypeScript module, and its hash in sha256sum format (scripts/checked-sheet.mjs).
+const sheet = readFileSync(path.join(dist, SHEET_SOURCE), "utf8")
+writeFileSync(path.join(dist, SHEET_MODULE), renderCheckedSheet({ body: sheet, version: VERSION }))
+writeFileSync(path.join(dist, SHEET_HASH_FILE), renderHashFile(sha256Hex(sheet)))
 
 // 5. Checksums of everything in dist/.
 /**

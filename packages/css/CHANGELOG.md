@@ -1,5 +1,109 @@
 # @tanksterai/css
 
+## 1.12.1
+
+### Patch Changes
+
+- 9f1585e: Stop `AmbientBackdrop` stretching into tall bands on long pages. Its glows are now sized by the screen instead of the page, and sit in the first and last screen. A page one screen tall looks the same, except while a phone's address bar is showing: the glows are then sized by the taller screen (`lvh`), so they are a little larger, and clipped by the backdrop. An area shorter than one screen does change: its glows now fill the box, as a stronger wash. A product that carries a copy of this markup, or of the `document.html` recipe, needs the new copy.
+
+## 1.12.0
+
+### Minor Changes
+
+- be17886: Add the data-visualisation palette to Ember Glass, in both themes. Six ordered categorical roles (`series-1` … `series-6`: equal lightness band, spaced hue, ordered so neighbours stay apart under colour-vision deficiency), a five-step sequential ramp (`ramp-1` … `ramp-5`, weakest to strongest against the surface), a diverging pair (`diverge-low`, `diverge-high`) and a `gridline` role, each with Tailwind utilities (`fill-series-1`, `stroke-gridline`, `bg-ramp-3`). `Patterns/Chart` shows a line chart and a bar chart in plain SVG with direct labels, a line style and marker per series, a one-sentence summary and a table alternative. Each series, ramp step and diverging end reaches 3:1 as a graphic on glass, glass-inset, popover and the background; each series reaches 4.5:1 as label text; the gridline has its own 1.5:1 floor and is quieter than every series, so it is not held to 3:1; neighbouring series are at least 0.06 apart in OKLab for normal vision and for simulated protanopia, deuteranopia and tritanopia. Additive: `chart-1` … `chart-5` are unchanged. The chart recipes carry `{{chart-id}}` where a chart's id goes; give each copy its own.
+- fe2dca0: Add density modes. `data-density="compact"` or `"comfortable"` on a container remaps the control heights and spacing of the Button (default and icon sizes), Input, Table, Field and list rows (SettingRow) inside it, not of the element that carries it. The nearest region decides; `"default"` ends one, and what it holds keeps its own sizes. An unknown value is ignored: the region around it, if any, carries on. Pages without the attribute are unchanged. Compact controls are 2rem (32 px at the browser's default 16 px root size, where they clear the 24 px target floor). The primary pointer decides: where it is coarse (a phone or a tablet) compact's sizes are off, so no control goes under its own default size there, but a compact region inside a comfortable one still ends it and returns its controls to their default sizes (44 px to 40 px for a default button); a laptop with a trackpad and a touch screen still gets compact. Comfortable controls are 2.75rem (44 px). In a region the density wins over size classes; a product's own unlayered rule competes with it as usual. It uses `@scope` (Chrome 118, Safari 17.4, Firefox 146); an older browser shows the default sizes. The attribute and classes only: no inline styles.
+- 42a1a78: Add `checkFocusIndicators` to `@tanksterai/css/ui-checks`, and an opt-in `focus` option to `defineUiChecks` (off by default; pass `true` or `{ maxStops }`). It presses Tab through each route and compares every stop before and after focus: it fails a stop whose focus adds no outline, ring or opaque border change, one painted below 85% opacity (this check's threshold), one under 3:1 against the surface beside it, or one whose colour it cannot parse. The walk follows open shadow roots and same-origin frames, counts a date or time input as one stop, and reports a cross-origin frame as not checked. It reports when `maxStops` ends the walk early; `maxStops` must be a positive integer. Products that want the check add `focus: true` after they move to this release.
+- f5b3548: Controls that did not answer the mouse now do. On hover: `Switch` (its edge), `CollapsibleTrigger` (an underline), `SiteBrand` and `WorkToken` (the accent fill), and the `secondary` `Button` (its edge: the fill alone did not show in the light theme). On press, the same slight shrink as `Button`: `TabsTrigger`, `CollapsibleTrigger`, `NavLink`, `WorkToken`, the link in a table heading and the site frame's links and buttons. Nothing looks different at rest.
+- abd1104: Add `checkInteractionStates` to `@tanksterai/css/ui-checks`, and an opt-in `states` option to `defineUiChecks` (off by default; pass `true` or `{ hoverExempt, maxControls }`). It hovers and presses every interactive control with a real mouse and fails one whose colour, background, border, shadow, outline, text decoration, opacity or transform (`scale`, `translate` and `rotate` too) does not change (on hover, and again on press); text fields, range, colour and hidden inputs, what is already chosen (a checked radio, the selected tab, the current page's link) and `data-hover-exempt` controls are exempt (`HOVER_EXEMPT`, which a product can extend); a native `select` is not. Only what is painted counts. It opens each `<details>` and closed dialog, and reports a page with no control to check and controls in a shadow root or a frame. Disabled controls (`disabled` or `aria-disabled`) must be marked inactive, must not show the pointer cursor and must not trap focus. Clicks, submits and mouse and pointer presses are cancelled while it runs: ahead of every handler of the page's own under `defineUiChecks`, or when `guardInteractions(page)` runs before `page.goto`; on a page that was already open, a capture listener on `window` still runs. Hover, focus and key handlers always run, so point it at test data, never a live account. Run one check per page at a time: a second one started meanwhile, `checkFocusIndicators` included, throws. Stacked on the focus-indicator check; products that want it add `states: true` after they move to this release. The library's own recipes pass it in both themes, except for the gaps named in `test/ui-checks-recipes.test.ts`: links in `SiteFooterText` and inside sentences, and the press on a `Switch`, a `SegmentedOption` and a button that opens a dialog. Exempt those with `hoverExempt` or `data-hover-exempt` for now.
+
+### Patch Changes
+
+- 1fe65d9: Draw the site frame's links and buttons, the navigation and the scrollable table's focus ring in the full `ring` role. They used it at 40% opacity, which measured 1.9:1 on the light theme and 2.9:1 on dark, below the 3:1 the contrast contract proves for the role. Text fields now draw the same full ring on focus, an invalid field shows that ring when focused (it showed no focus indicator), and links and every other default outline use the full role (they were at 50%). A source test now fails a faded focus ring or outline, with no exemption.
+- f5b3548: Show the chosen segment's and tab's words in forced colours (Windows High Contrast). The browser painted a plate of the fill's own colour behind them, so they were invisible (1:1). The chosen item, and what is inside it, now sets its own system colours.
+
+## 1.11.0
+
+### Minor Changes
+
+- f273100: Visual change: `AskPanel`'s hint now says "Asking does not approve or refuse this request." in place of "Asking changes nothing about this request."; pass `askingNote` to say it your own way. `AskPanel` also takes `waitingLabel`, `limitLabel` and `remainingLabel` for its other fixed sentences, `level` (2 or 3) for its heading and `id` to keep separately rendered panels apart, and its section is now a region named by the heading. `method="get"` still works but is discouraged.
+
+## 1.10.1
+
+### Patch Changes
+
+- 6e1ff00: The checked sheet module (`tankster.css.ts`) now starts with a `cerberus-generated` header naming the sha256 of every byte after it, and the repository commits the same hash as the release anchor in `dist/SHA256SUMS`, so a reviewer can verify a vendored copy. The embedded sheet no longer rewrites an apostrophe inside a font name, and no longer reads a `/*` inside an unquoted `url()` as a comment. The built stylesheets are unchanged by this.
+
+## 1.10.0
+
+### Minor Changes
+
+- 4c5c4b6: Add `AskPanel`: the owner's questions to an agent under an approval, with the answers quoted as the agent's claims. It posts a native form (no script), says how many questions are left, and wires its error to the field.
+- 1faa318: Publish a checked copy of the embedded stylesheet. `dist/tankster.embedded.css` is `tankster.css` with the Geist and Geist Mono faces embedded as woff2 data URLs (the sheet the consumers vendor: one file, no network for the typeface). `dist/tankster.css.ts` is that sheet as a TypeScript module whose header names its generator, its source and version, and the sha256 of its body, and `dist/tankster.css.sha256` holds that hash in sha256sum format. The body hash is the release checksum of `tankster.embedded.css`, so a consumer can vendor the same bytes and a reviewer can verify them. No existing file or export changes: `tankster.css` and `fonts.css` are unchanged.
+- 934a407: Add motion tokens by role. Durations `--duration-feedback` (150 ms), `--duration-state` (250 ms), `--duration-overlay` (450 ms) and `--duration-hero` (700 ms, once per screen); matching easings `--easing-feedback`, `-state`, `-overlay`, `-hero` and a new `--easing-exit`; an exit factor `--motion-exit-factor` (0.6) and a stagger ceiling `--motion-stagger-step` / `--motion-stagger-ceiling`. Tailwind gets `duration-feedback|state|overlay|hero` (and `-exit` variants) and `ease-feedback|state|overlay|hero|exit`. Components adopt them only where the value was already the same, so nothing looks different. The 1.9.0 utilities `duration-150` and `duration-(--duration-base)` stay as deprecated aliases with the same values, so nothing that uses them breaks; they are removed in a future major. `test/budgets.test.ts` now checks the tokens, bans `transition: all` and keeps the infinite-animation cap.
+
+### Patch Changes
+
+- 84c5682: Darken the light theme's `--destructive` from `oklch(0.48 0.18 25)` to `oklch(0.47 0.18 25)`, so destructive text on the 20% destructive tint over the raised surface (the destructive button's hover tint) reaches 4.5:1 (it measured 4.41:1). This is a value correction to meet the existing contrast contract, not a new or renamed token, so it is a patch. The dark theme is unchanged.
+- b725df9: Stop the Meter's fill transition under `prefers-reduced-motion`. The global rule's `*` does not reach `::-webkit-meter-optimum-value`, so the fill still animated for 1000ms; the meter's pseudo-elements are now in the rule.
+- b725df9: The relay popup recipe's status region is `aria-atomic="false"`, so a change to the wake line is read alone instead of the whole card, and `StatusIndicator`'s docs say to keep buttons outside a live region. The recipe gate now fails any live region that contains a button.
+- 730463b: Fix the primary button and the default badge in forced colours (Windows High Contrast) on the light theme. Their text stayed the theme's near-white on the system's white (about 1.02:1), so axe's colour-contrast rule failed. They now take the system's button colours (ButtonFace and ButtonText) inside the existing forced-colours block. Nothing outside forced colours changes, and no class, token, recipe or prop is removed or renamed.
+- 15dba97: Fix the Ember spark player (`createSpark`) so it does nothing in forced colours, as its header says: it now checks `(forced-colors: active)` next to `prefers-reduced-motion` and creates no overlay. A missing `matchMedia` no longer throws.
+
+## 1.9.0
+
+### Minor Changes
+
+- 7cb7e42: Add the Ember spark as a package: `@tanksterai/css/spark` (a small player, `createSpark`) and `@tanksterai/css/spark/bolts.json` (twelve strikes of the approved lightning, written by the logo engine as data). The drawing's CSS (`spark-glow`, `spark-core`, streak, after-images, flare, sparks and the overlay) now lives in the theme, and the page-transition pill stretches and flares on its way. Nothing is drawn under reduced motion or in forced colours, and the player writes no style attribute.
+
+## 1.8.0
+
+### Minor Changes
+
+- 781029e: `Segmented` and `Tabs`, with an indicator that slides to the chosen option.
+  
+  - `Segmented` and `SegmentedOption`: a choice between a few options on native radio buttons, so it renders the same on the server, works without JavaScript, submits with its form and is read as a radio group. `legend` names the group.
+  - `Tabs`, `TabsList`, `TabsTrigger` and `TabsContent`: one panel of several. The first tab (or `defaultValue`) is chosen when the page is rendered, so its panel is there before any script runs. Arrow keys, Home and End move between tabs.
+  - The indicator is one element that CSS anchors to the chosen option (`data-spark-scope`, `data-slot="spark"`), so there is no inline style. Browsers without anchor positioning fill the chosen option itself; nothing moves under reduced motion; forced colours use Highlight.
+
+## 1.7.0
+
+### Minor Changes
+
+- 55e901d: The site frame for a marketing site, and motion for pages and disclosures:
+  
+  - `SiteHeader floating`: a glass pill that stays at the top as the page scrolls, carried unchanged across page transitions.
+  - `SiteNav menu="sheet"`: on a phone, a full-screen sheet on the native modal `<dialog>`, opened and closed by invoker commands with no script. It keeps keyboard focus inside it, makes the page behind it inert, closes on Escape and returns focus to Menu. Menu and Close sit in the same place. It is named by a hidden `site-menu-title` heading. `sheet` and `sheetBrand` set what it shows; the default `menu="panel"` is unchanged. Its bar and links sit on glass over the page's glow. Invoker commands need Chrome 135, Firefox 144 or Safari 26.2: a product that uses the sheet ships the invokers polyfill under its own CSP nonce, or keeps the panel. Mark one link per page `current`: two pills cancel a page transition.
+  - `SiteMenuGroup` (a labelled list) and `SiteMenuLink` (a large link with a line on what it holds) fill the sheet.
+  - `SiteNavLink look="pill"`: the current page as a filled pill, with `view-transition-name: nav-pill`.
+  - `@tanksterai/css/transitions.css`, opt in: cross-document page transitions (the page cross-fades and settles; the header stays; the pill runs to the new page). A file of its own, so an app's screens never animate between pages unless it asks.
+  - `Collapsible` opens and closes by growing to its content's height where the browser supports `::details-content` and `interpolate-size`, and at once under reduced motion.
+  - `@tanksterai/css/ui-checks`: `layoutProblems`, `checkLayout` and `checkAccessibility` switch that opening off while they measure (through CSSOM, so it holds under a nonce-only CSP, and they report it if it does not take), so a disclosure just opened on a rendered page is measured, and checked by axe, at its full height rather than as still closed.
+  - Forced colours: the sheet's Close button and links get the system focus outline; the current sheet link keeps an outline.
+
+## 1.6.0
+
+### Minor Changes
+
+- e9232ce: Add the factory-floor parts: `FloorGrid`, `FloorCorner`, `FloorStation`, `FloorLine`, `FloorCell` and `WorkToken` (work moving through stations, each state said in words first), `LineStrip` (a line at a glance for a phone), `BudgetRibbon` and `BudgetItem` (allowances led by the next wall), `Scrubber` (a replay control on a native range input), and `CommandBar`, `Plan`, `PlanStep` and `ContextPane` (asking an agent and the numbered plan it returns). The forced-colours focus rule covers the new focusable parts.
+- 467877e: Add the frame of a public website: `SiteHeader`, `SiteBrand`, `SiteNav` and `SiteNavLink`, `SiteFooter` (`SiteFooterText`, `SiteFooterLinks`, `SiteFooterLink`) and `PageHeader` (`PageEyebrow`, `PageTitle`, `PageLede`).
+  
+  - On a phone the header's links fold into a Menu button that opens a native popover (no script; it closes on Escape or a click outside and returns focus to the button). From `md` up they sit in a row. Every link is a 44 px target on a phone. The current page is `aria-current="page"` and is heavier and underlined, never colour alone. A page has one `SiteNav`: its menu has the fixed id `site-menu`.
+  - The footer carries the legal words once and the policy links; the page header is an optional eyebrow, the page's one `h1` and a lede.
+  - None takes a `style` prop. The forced-colours focus rule covers the new focusable parts, and the menu panel and current link keep an edge and an outline there.
+  - Agent guide rule 16 says how to compose them. The stylesheet budget is raised from 14,600 to 16,159 bytes gzipped (this build is 14,690).
+
+## 1.5.0
+
+### Minor Changes
+
+- 1241b40: Add `UncertaintyMeter` (how much of a request is understood, in words: Known, Partly known, Not known, with what is not known listed under it; an unknown is hollow and dashed, never green or red) and `Evidence` (a claim that opens, on the native `<details>`, to the request field and value it came from).
+
+## 1.4.0
+
+### Minor Changes
+
+- e90a79d: Add `RichText`: free-flowing words with structure (paragraphs, numbered and bulleted lists, bold, inline code) for a fact whose value is more than one line, such as the statements an approval would grant. The product builds plain elements from text; the component styles them by element.
+
 ## 1.3.0
 
 ### Minor Changes

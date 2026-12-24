@@ -58,6 +58,20 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-series-3: var(--series-3);
+  --color-series-4: var(--series-4);
+  --color-series-5: var(--series-5);
+  --color-series-6: var(--series-6);
+  --color-ramp-1: var(--ramp-1);
+  --color-ramp-2: var(--ramp-2);
+  --color-ramp-3: var(--ramp-3);
+  --color-ramp-4: var(--ramp-4);
+  --color-ramp-5: var(--ramp-5);
+  --color-diverge-low: var(--diverge-low);
+  --color-diverge-high: var(--diverge-high);
+  --color-gridline: var(--gridline);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -91,11 +105,18 @@
   --ease-out: var(--easing-out);
   --ease-standard: var(--easing-standard);
   --ease-spring: var(--easing-spring);
+  /* Motion by role (tokens/motion.tokens.json): durations are the `duration-feedback`, `-state`,
+     `-overlay` and `-hero` utilities below; the exit variants multiply by --motion-exit-factor. */
+  --ease-feedback: var(--easing-feedback);
+  --ease-state: var(--easing-state);
+  --ease-overlay: var(--easing-overlay);
+  --ease-hero: var(--easing-hero);
+  --ease-exit: var(--easing-exit);
 }
 
 @theme {
   --animate-signal-pulse: signal-pulse 2.4s ease-in-out 3;
-  --animate-rise: rise 0.45s var(--easing-spring) both;
+  --animate-rise: rise var(--duration-overlay) var(--easing-hero) both;
   --animate-orbit: orbit 2.8s linear infinite;
   /* A line drawn in once (Sparkline): the image is revealed left to right by a clip. */
   --animate-draw: draw 0.9s var(--easing-out) both;
@@ -124,9 +145,59 @@
   initial-value: 0deg;
 }
 
+@utility duration-feedback {
+  --tw-duration: var(--duration-feedback);
+  transition-duration: var(--duration-feedback);
+}
+@utility duration-state {
+  --tw-duration: var(--duration-state);
+  transition-duration: var(--duration-state);
+}
+@utility duration-overlay {
+  --tw-duration: var(--duration-overlay);
+  transition-duration: var(--duration-overlay);
+}
+@utility duration-hero {
+  --tw-duration: var(--duration-hero);
+  transition-duration: var(--duration-hero);
+}
+/* Exits are quicker than the entrance they undo. */
+@utility duration-feedback-exit {
+  --tw-duration: calc(var(--duration-feedback) * var(--motion-exit-factor));
+  transition-duration: calc(var(--duration-feedback) * var(--motion-exit-factor));
+}
+@utility duration-state-exit {
+  --tw-duration: calc(var(--duration-state) * var(--motion-exit-factor));
+  transition-duration: calc(var(--duration-state) * var(--motion-exit-factor));
+}
+@utility duration-overlay-exit {
+  --tw-duration: calc(var(--duration-overlay) * var(--motion-exit-factor));
+  transition-duration: calc(var(--duration-overlay) * var(--motion-exit-factor));
+}
+@utility duration-hero-exit {
+  --tw-duration: calc(var(--duration-hero) * var(--motion-exit-factor));
+  transition-duration: calc(var(--duration-hero) * var(--motion-exit-factor));
+}
+
 /*
- * Frosted glass. Text never relies on the blur: the fill alone keeps every text role at 4.5:1 over
- * the brightest glow, and wherever transparency is unwanted or unsupported the panel turns opaque.
+ * The glass scale: three depths, one rule. Blur says "what is behind this is set aside", so only the
+ * levels that sit above the page and take attention away from it blur.
+ *
+ *   level    utility        blur                fill                                  use
+ *   surface  glass-surface  none                --glass (translucent)                 panels that are part of the page
+ *   popover  glass          --glass-blur        --glass (translucent)                 menus, popovers, floating panels
+ *   modal    glass-modal    --glass-blur-modal  --glass-modal (the popover at 92%)    dialogs and sheets over a scrim
+ *
+ * `glass` is the popover level and has not changed; it stays the default panel. The ceiling is tested
+ * (test/budgets.test.ts): no backdrop blur above 24px, no saturation above 160%, and a level's blur
+ * never falls below the one beneath it. Text never relies on the blur: every level's fill alone keeps
+ * each text role at 4.5:1 over the brightest glow (test/contrast.test.ts), and every level keeps the
+ * same four fallbacks: no backdrop-filter, reduced transparency, more contrast and forced colours.
+ */
+/*
+ * Frosted glass (the popover level). Text never relies on the blur: the fill alone keeps every text
+ * role at 4.5:1 over the brightest glow, and wherever transparency is unwanted or unsupported the
+ * panel turns opaque.
  */
 @utility glass {
   background-color: var(--glass);
@@ -134,6 +205,60 @@
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   border: 1px solid var(--glass-border);
   box-shadow: inset 0 1px 0 var(--glass-highlight), 0 30px 60px -30px var(--glass-shadow);
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background-color: var(--popover);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--popover);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  @media (prefers-contrast: more) {
+    background-color: var(--popover);
+    border-color: var(--input);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  @media (forced-colors: active) {
+    background-color: Canvas;
+    border-color: CanvasText;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* The surface level: the glass fill and edge with no blur, for panels that are part of the page. */
+@utility glass-surface {
+  background-color: var(--glass);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 12px 28px -18px var(--glass-shadow);
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background-color: var(--popover);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--popover);
+  }
+  @media (prefers-contrast: more) {
+    background-color: var(--popover);
+    border-color: var(--input);
+  }
+  @media (forced-colors: active) {
+    background-color: Canvas;
+    border-color: CanvasText;
+    box-shadow: none;
+  }
+}
+
+/* The modal level: dialogs and sheets over a scrim. A near-opaque fill with the deepest blur. */
+@utility glass-modal {
+  background-color: var(--glass-modal);
+  -webkit-backdrop-filter: blur(var(--glass-blur-modal)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur-modal)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 40px 80px -32px var(--glass-shadow);
 
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     background-color: var(--popover);
@@ -201,9 +326,83 @@
   }
 }
 
+/*
+ * Density. `data-density="compact" | "comfortable"` on a container (the page's <html>, an app shell, a table's
+ * wrapper) remaps the control heights and spacing of what is inside it, not of the element itself: Button (default
+ * and icon sizes), Input, Table header, cells and caption, list rows (SettingRow) and Field. The nearest region
+ * decides; "default" ends one, and what it holds keeps its own sizes. An unknown value is ignored, so the region
+ * around it, if any, carries on. Outside a region no rule here matches, and every page is as it was.
+ * Compact is 2rem for a control: 32 px at a 16 px root, above the 24 px target floor. The primary
+ * pointer decides: where it is coarse (a phone, a tablet) compact's sizes are off, so nothing goes under its own default
+ * size, but a compact region inside a comfortable one still returns its controls to those sizes (44 px to 40 px for a
+ * default button). A laptop with a trackpad and a touch screen still gets compact. Comfortable is 2.75rem (44 px), for
+ * products that want that larger target everywhere. These rules are unlayered on purpose: in a region they beat the
+ * size utilities (h-10, py-2.5), which are in a layer; a product's own unlayered rule competes with them as usual.
+ * `@scope` is in Chrome 118, Safari 17.4 and Firefox 146; an older browser shows the default sizes. Express
+ * variation with the attribute, never with inline styles.
+ */
+@scope ([data-density="comfortable"]) to ([data-density="default"], [data-density="compact"]) {
+  [data-slot="button"]:is([data-size="default"], [data-size="icon"]) {
+    height: 2.75rem;
+  }
+  [data-slot="button"][data-size="default"] {
+    padding-inline: 1.25rem;
+  }
+  [data-slot="button"][data-size="icon"] {
+    width: 2.75rem;
+  }
+  [data-slot="input"] {
+    height: 2.75rem;
+    padding-block: 0.5rem;
+  }
+  [data-slot="table-head"] {
+    height: 3rem;
+  }
+  :is([data-slot="table-cell"], [data-slot="table-caption"]) {
+    padding-block: 0.875rem;
+  }
+  [data-slot="setting-row"] {
+    min-height: 3.25rem;
+    padding-block: 1rem;
+  }
+  [data-slot="field"] {
+    gap: 0.75rem;
+  }
+}
+@media not (pointer: coarse) {
+  @scope ([data-density="compact"]) to ([data-density="default"], [data-density="comfortable"]) {
+    [data-slot="button"]:is([data-size="default"], [data-size="icon"]) {
+      height: 2rem;
+    }
+    [data-slot="button"][data-size="default"] {
+      padding-inline: 0.75rem;
+    }
+    [data-slot="button"][data-size="icon"] {
+      width: 2rem;
+    }
+    [data-slot="input"] {
+      height: 2rem;
+      padding-block: 0.25rem;
+    }
+    [data-slot="table-head"] {
+      height: 2rem;
+    }
+    :is([data-slot="table-cell"], [data-slot="table-caption"]) {
+      padding-block: 0.375rem;
+    }
+    [data-slot="setting-row"] {
+      min-height: 2.25rem;
+      padding-block: 0.5rem;
+    }
+    [data-slot="field"] {
+      gap: 0.25rem;
+    }
+  }
+}
+
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
   body {
     @apply bg-background font-sans text-foreground antialiased;
@@ -302,7 +501,20 @@
   [data-slot="table-container"]:focus-visible,
   [data-slot="nav-link"]:focus-visible,
   [data-slot="table-sort"]:focus-visible,
-  [data-slot="badge"]:focus-visible {
+  [data-slot="badge"]:focus-visible,
+  [data-slot="floor"]:focus-visible,
+  [data-slot="budget-list"]:focus-visible,
+  [data-slot="work-token"]:focus-visible,
+  [data-slot="scrubber-input"]:focus-visible,
+  [data-slot="site-brand"]:focus-visible,
+  [data-slot="site-menu-button"]:focus-visible,
+  [data-slot="site-menu-close"]:focus-visible,
+  [data-slot="site-menu-link"]:focus-visible,
+  [data-slot="site-nav-link"]:focus-visible,
+  [data-slot="site-footer-link"]:focus-visible,
+  [data-slot="segmented-input"]:focus-visible,
+  [data-slot="tabs-trigger"]:focus-visible,
+  [data-slot="tabs-content"]:focus-visible {
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }
@@ -312,6 +524,16 @@
   /* SVG keeps its token colour here; the line takes the system text colour instead. */
   [data-slot="sparkline-line"] {
     stroke: CanvasText;
+  }
+  /* A chosen work token keeps an outline, since its ring is a box shadow. */
+  [data-slot="work-token"][aria-pressed="true"] {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
+  }
+  /* Focus wins over the pressed outline, so a focused chosen token still shows where focus is. */
+  [data-slot="work-token"][aria-pressed="true"]:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
   }
   /* The current page keeps its indicator and gains an outline, since its tint is dropped. */
   [data-slot="nav-link"][aria-current="page"] {
@@ -327,6 +549,27 @@
     forced-color-adjust: none;
     background-color: Highlight;
   }
+  /* The menu panel and the current page keep an edge and an outline, since their fill and tint are dropped. */
+  [data-slot="site-menu"] {
+    border: 1px solid CanvasText;
+  }
+  [data-slot="site-nav-link"][data-current="true"] {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
+  }
+  [data-slot="site-nav-link"][data-current="true"]:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+  /* The sheet menu's current page loses its fill: an outline says it instead. */
+  [data-slot="site-menu-link"][data-current="true"] {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
+  }
+  [data-slot="site-menu-link"][data-current="true"]:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
   /* An invalid control's edge cannot change colour here, so it gets heavier. */
   [aria-invalid="true"]:is([data-slot="input"], input, textarea, select) {
     border-width: 3px;
@@ -334,6 +577,16 @@
   }
   /* The solid danger button keeps system colours like every other button. */
   [data-variant="destructive-solid"] {
+    background-color: ButtonFace;
+    border-color: ButtonText;
+    color: ButtonText;
+  }
+  /* The primary fill keeps system colours too. In the light theme its text stayed the theme's near-white
+     on the system's white (about 1.02:1), so the text and fill are set here, not left to the forced
+     palette. Only the primary button and the default badge: glow-primary also lights the decorative
+     spark on tabs and segmented controls, which must keep their own fill. */
+  :is(button, [data-slot="button"]).glow-primary,
+  [data-slot="badge"][data-variant="default"] {
     background-color: ButtonFace;
     border-color: ButtonText;
     color: ButtonText;
@@ -393,6 +646,192 @@
   }
 }
 
+/* A Collapsible opens and closes by growing to its content's height. Browsers without
+   ::details-content or interpolate-size open it at once; under reduced motion it opens at once. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot="collapsible"]::details-content {
+    /* Inherited by what is inside the panel, which animates to or from auto only if it declares
+       its own size transition: nothing in this design system does. */
+    interpolate-size: allow-keywords;
+    block-size: 0;
+    overflow-y: clip;
+    /* The clip must not cut a focus ring on the last control inside the open panel. */
+    overflow-clip-margin: 0.25rem;
+    opacity: 0;
+    transition:
+      block-size var(--duration-base) var(--easing-out),
+      opacity var(--duration-base) var(--easing-out),
+      content-visibility var(--duration-base) allow-discrete;
+  }
+  [data-slot="collapsible"][open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
+}
+
+/* Segmented and Tabs: the chosen option is filled by one indicator (data-slot="spark") that a CSS anchor
+   ties to the chosen item, so it slides from the last one instead of blinking. Without anchor
+   positioning the chosen item keeps its own fill; under reduced motion the indicator does not move. */
+[data-slot="spark"] {
+  display: none;
+}
+@supports (anchor-name: --spark) {
+  [data-spark-scope] {
+    position: relative;
+    anchor-scope: --spark;
+  }
+  [data-spark-scope] :is(label:has(:checked), [aria-selected="true"]) {
+    anchor-name: --spark;
+    background-color: transparent;
+  }
+  /* The chosen item drops its resting shadow, never its focus ring. */
+  [data-spark-scope] :is(label:has(:checked):not(:has(:focus-visible)), [aria-selected="true"]:not(:focus-visible)) {
+    box-shadow: none;
+  }
+  [data-spark-scope] [data-slot="spark"] {
+    display: block;
+    position: absolute;
+    position-anchor: --spark;
+    inset-block-start: anchor(top);
+    inset-inline-start: anchor(left);
+    inline-size: anchor-size(width);
+    block-size: anchor-size(height);
+    z-index: 0;
+    pointer-events: none;
+  }
+  [data-spark-scope] :is([data-slot="segmented-option"], [role="tab"]) {
+    z-index: 1;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-spark-scope] [data-slot="spark"] {
+      transition:
+        inset-inline-start var(--duration-base) var(--easing-spring),
+        inset-block-start var(--duration-base) var(--easing-spring),
+        inline-size var(--duration-base) var(--easing-spring),
+        block-size var(--duration-base) var(--easing-spring);
+    }
+  }
+}
+@media (forced-colors: active) {
+  [data-slot="spark"] {
+    forced-color-adjust: none;
+    background-color: Highlight;
+    box-shadow: none;
+  }
+  /* The browser paints a plate behind text here, in the fill's own Highlight or over it, which hid the
+     words. The chosen item opts out, so its colours are set all the way down: a badge in it loses the fill
+     it brings, which would hide the same words. */
+  [data-spark-scope] :is(label:has(:checked), [aria-selected="true"], label:has(:checked) *, [aria-selected="true"] *) {
+    forced-color-adjust: none;
+    background-color: transparent;
+    color: HighlightText;
+  }
+  /* Without anchor positioning there is no indicator, so the chosen item carries the fill itself. */
+  @supports not (anchor-name: --spark) {
+    [data-spark-scope] :is(label:has(:checked), [aria-selected="true"]) {
+      background-color: Highlight;
+    }
+  }
+}
+
+/* The spark's hot core: near-white on the dark theme, the brand's deep orange on the light one, where
+   a pale core would read as a smear. On light, the flickering lines are the ember mixed a third of the
+   way to the text colour: the pure ember flickered as a saturated red, which the motion evals
+   (e2e/motion.pw.ts, WCAG 2.3.1's red-flash rule) refuse. */
+[data-slot="spark-overlay"] {
+  --spark-core: color-mix(in oklab, var(--brand-text), var(--foreground) 70%);
+  --spark-line: var(--brand-text);
+  --spark-glow-opacity: 0.55;
+}
+@media (prefers-color-scheme: light) {
+  :root:not(.dark, [data-theme="dark"]) [data-slot="spark-overlay"] {
+    --spark-core: color-mix(in oklab, var(--brand-text), var(--foreground) 35%);
+    --spark-line: color-mix(in oklab, var(--brand-text), var(--foreground) 35%);
+    --spark-glow-opacity: 0.28;
+  }
+}
+:is(.light, [data-theme="light"]) [data-slot="spark-overlay"] {
+  --spark-core: color-mix(in oklab, var(--brand-text), var(--foreground) 35%);
+  --spark-line: color-mix(in oklab, var(--brand-text), var(--foreground) 35%);
+  --spark-glow-opacity: 0.28;
+}
+
+/* The Ember spark's drawing (@tanksterai/css/spark).
+   One overlay above the page that never takes the pointer; in forced-colours mode it is not drawn. */
+[data-slot="spark-overlay"] {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  overflow: visible;
+  view-transition-name: spark;
+}
+::view-transition-new(spark),
+::view-transition-old(spark) {
+  animation: none;
+}
+@media (forced-colors: active), (prefers-reduced-motion: reduce) {
+  [data-slot="spark-overlay"] {
+    display: none;
+  }
+}
+.spark-glow {
+  fill: none;
+  stroke: var(--spark-line);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: var(--spark-glow-opacity);
+  filter: blur(3px);
+}
+.spark-core {
+  fill: none;
+  stroke: var(--spark-core);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 3px var(--brand-text)) drop-shadow(0 0 8px var(--primary));
+}
+.spark-branch {
+  fill: none;
+  stroke: var(--spark-line);
+  stroke-width: 1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 4px var(--brand-text));
+}
+.spark-bolts-thin .spark-glow { stroke-width: 2.5; }
+.spark-bolts-thin .spark-core { stroke-width: 1; }
+.spark-head {
+  fill: var(--spark-core);
+  filter: blur(5px) drop-shadow(0 0 10px var(--brand-text));
+}
+.spark-small .spark-glow { stroke-width: 3; }
+.spark-small .spark-core { stroke-width: 1.2; }
+.spark-stop-tail { stop-color: var(--primary); stop-opacity: 0; }
+.spark-stop-mid { stop-color: var(--primary); stop-opacity: 0.6; }
+.spark-stop-head { stop-color: var(--brand-text); stop-opacity: 1; }
+.spark-streak { filter: blur(4px); }
+.spark-ghost {
+  fill: color-mix(in oklab, var(--primary), transparent 70%);
+  stroke: var(--brand-text);
+  stroke-width: 1;
+}
+.spark-flare {
+  fill: none;
+  stroke: var(--brand-text);
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+  filter: drop-shadow(0 0 6px var(--brand-text));
+}
+.spark-particle {
+  stroke: var(--spark-core);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 3px var(--brand-text));
+}
+
 /* Every animation and transition stops for people who ask for less motion. */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -404,5 +843,22 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  /* The universal selector does not reach a meter's fill (the Meter transitions its width). Each
+     pseudo-element is its own rule: a browser drops a whole selector list for one it does not know. */
+  ::-webkit-meter-bar {
+    transition-duration: 0.01ms !important;
+  }
+  ::-webkit-meter-optimum-value {
+    transition-duration: 0.01ms !important;
+  }
+  ::-webkit-meter-suboptimum-value {
+    transition-duration: 0.01ms !important;
+  }
+  ::-webkit-meter-even-less-good-value {
+    transition-duration: 0.01ms !important;
+  }
+  ::-moz-meter-bar {
+    transition-duration: 0.01ms !important;
   }
 }

@@ -18,6 +18,18 @@
 @source "./recipes";
 
 /*
+ * Deprecated aliases, kept since 1.9.0 so products that use them keep building. They are not used by
+ * any component any more: the role classes replaced them. `duration-150` is the feedback role (150 ms);
+ * `duration-(--duration-base)` is the 250 ms base, which `--duration-state` also has. Remove them in a
+ * major release, not before. inline() makes Tailwind emit them even though no source names them.
+ */
+@source inline("duration-150 duration-(--duration-base)");
+/* The faint input halo 1.10.0 shipped. Deprecated: inputs now use the full ring; remove only in a major. */
+@source inline("focus-visible:ring-[color-mix(in_oklab,var(--ring),transparent_60%)]");
+/* Words in prose ("blur", "backdrop-filter") that Tailwind reads as class names. */
+@source not inline("{blur,transform,backdrop-filter}");
+
+/*
  * Chrome extension pages (browser-relay's popup and settings page). Chrome injects its own stylesheet
  * into every extension page, `body { font-family: <its UI font>; font-size: 75% }`, as an unlayered
  * author sheet, and an unlayered rule beats every layer whatever its specificity, so the base layer's
