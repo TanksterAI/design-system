@@ -1,5 +1,18 @@
 # @tanksterai/css
 
+## 1.13.0
+
+### Minor Changes
+
+- 63c0a21: Document and test a three-level glass scale: surface, popover and modal. `glass` is the popover level and is unchanged. New `glass-surface` (the glass fill and edge with no blur, for panels that are part of the page) and `glass-modal` (the popover at 92% with a 24 px blur, for dialogs and sheets over a scrim) join it, with two new tokens, `--glass-modal` and `--glass-blur-modal`. Blur is reserved for the two overlay levels, a test holds every backdrop blur to 24 px and saturation to 160%, and every level keeps the same four fallbacks (no backdrop-filter, reduced transparency, more contrast, forced colours). Text on each level is held to 4.5:1 over the brightest glow and over a dialog's scrim.
+  
+  `tankster.css` no longer carries the spaces Tailwind's minifier leaves after commas and around `*` and `/` inside `var()` values, so the new levels fit the existing size budget. No declaration changed.
+
+### Patch Changes
+
+- c4b5ae4: `checkFocusIndicators` no longer reports, now and then, that focus leaves an `autofocus` control "as soon as it arrives" (WCAG failure F55) on a page that has only just loaded. The browser applies `autofocus` in its next rendering update, which could come after the check had cleared focus; the check now waits for that update first. Nothing it measures has changed.
+- 994efad: `checkFocusIndicators` and `checkInteractionStates` no longer wait for ever on a page whose clock is stopped (Playwright's `page.clock.pauseAt()`, or virtual time paused over CDP). A step that gets no answer for 10 seconds, measured outside the page, now ends the check with an error that names the cause and the way out (`page.clock.resume()`), and the page is put back as it was. If putting it back fails too, or gets no answer within a further second, you still get the first error; its message then says the page may not be put back yet (a step already sent runs if the page answers). Focus is taken off what a failed focus walk left it on, and again after a key press that lands once the check has given up; that happens when the page answers, which can be just after the error. That later blur takes focus off whatever has it then, focus you set after the error included, and the press's remaining keys can still move focus. The next check on the same page object waits for both; before using the page yourself, take a fresh one. What the checks measure has not changed.
+
 ## 1.12.1
 
 ### Patch Changes
