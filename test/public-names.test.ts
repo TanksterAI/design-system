@@ -53,16 +53,32 @@ const packed = ["tokens", "css", "react"].flatMap((name) => {
 const sources = run("git", ["ls-files", "-z"], ROOT).split("\0").filter(Boolean)
 
 // The checked sheet starts with a generated-file header whose reader fixes its marker word. That word is not
-// counted as a name in two places only: the header itself, whole, on a file's first line; and before
-// "generator=" in the two files that write and check it. It is read everywhere else.
-const HEADER_LINE = /^\/\* [a-z]+-generated: (?=generator=ember-glass-sheet source=@tanksterai\/css version=\S+ body-sha256=[0-9a-f]{64} \*\/(?:\n|$))/
-const HEADER_WRITERS = new Set(["packages/css/scripts/checked-sheet.mjs", "test/checked-sheet.test.ts"])
-const WRITTEN_MARKER = /\b[a-z]+-generated: (?=generator=)/g
+// counted as a name in two places only: the header itself, whole, on a file's first line; and the lines of
+// the two files below that write or check that header, matched from the start of the line. It is read
+// everywhere else, those files' comments included.
+const HEADER_LINE = /^(\/\* )[a-z]+-generated: (?=generator=ember-glass-sheet source=@tanksterai\/css version=\S+ body-sha256=[0-9a-f]{64} \*\/(?:\n|$))/
+const HEADER_WRITERS = new Map([
+  [
+    "packages/css/scripts/checked-sheet.mjs",
+    [
+      /^(\s*\/\^\\\/\\\* )[a-z]+-generated: (?=generator=ember-glass-sheet source=@tanksterai\\\/css version=)/gm,
+      /^(\s*return `\/\* )[a-z]+-generated: (?=generator=\$\{ANCHOR_GENERATOR\} source=\$\{ANCHOR_SOURCE\} )/gm,
+    ],
+  ],
+  [
+    "test/checked-sheet.test.ts",
+    [
+      /^(\s*\/\^\(\\\/\\\*\|\\\/\\\/\|#\|<!--\) )[a-z]+-generated: (?=generator=\(\[a-z0-9\])/gm,
+      /^(\s*`\/\* )[a-z]+-generated: (?=generator=ember-glass-sheet source=@tanksterai\/css version=\$\{version\} )/gm,
+    ],
+  ],
+])
 
 /** Every run of one to three neighbouring words, joined by hyphens, so "a b c" and "x-a-b-c" both read as "a-b-c". */
 function candidates(text: string, file = ""): string[] {
-  const unmarked = text.replace(HEADER_LINE, "/* ")
-  const words = (HEADER_WRITERS.has(file) ? unmarked.replace(WRITTEN_MARKER, " ") : unmarked).toLowerCase().match(/[a-z0-9]+/g) ?? []
+  const forms = [HEADER_LINE, ...(HEADER_WRITERS.get(file) ?? [])]
+  const unmarked = forms.reduce((rest, form) => rest.replace(form, "$1"), text)
+  const words = unmarked.toLowerCase().match(/[a-z0-9]+/g) ?? []
   return words.flatMap((word, i) => [1, 2, 3].filter((size) => i + size <= words.length).map((size) => (size === 1 ? word : words.slice(i, i + size).join("-"))))
 }
 const hash = (word: string) => createHash("sha256").update(word).digest("hex")
@@ -102,9 +118,30 @@ describe("public names", () => {
     // The same words anywhere else are read: in prose, in a shortened header, or in a header below the first line.
     for (const text of ["An old-some-thing-generated: generator=a example.", "thing-generated: generator=ember-glass-sheet", `words\n${header}`, "a `thing-generated` header"])
       expect(candidates(text)).toContain("thing")
-    for (const writer of HEADER_WRITERS) {
-      expect(candidates("thing-generated: generator=", writer)).not.toContain("thing")
-      expect(candidates("the thing-generated header", writer)).toContain("thing")
+  })
+
+  test.each([
+    [
+      "packages/css/scripts/checked-sheet.mjs",
+      [
+        String.raw`  /^\/\* thing-generated: generator=ember-glass-sheet source=@tanksterai\/css version=(\S+) `,
+        "  return `/* thing-generated: generator=${ANCHOR_GENERATOR} source=${ANCHOR_SOURCE} version=${version} ",
+      ],
+    ],
+    [
+      "test/checked-sheet.test.ts",
+      [
+        String.raw`  /^(\/\*|\/\/|#|<!--) thing-generated: generator=([a-z0-9][a-z0-9-]{0,39}) `,
+        "      `/* thing-generated: generator=ember-glass-sheet source=@tanksterai/css version=${version} body-sha256=",
+      ],
+    ],
+  ])("%s skips the marker only where it writes or checks the header", (writer, lines) => {
+    for (const line of lines) {
+      expect(candidates(line, writer)).not.toContain("thing")
+      expect(candidates(line, "README.md")).toContain("thing")
+      expect(candidates(`// as in: ${line.trim()}`, writer)).toContain("thing")
     }
+    for (const prose of ["// An old-some-thing-generated: generator=a example.", "thing-generated: generator=", "the thing-generated header"])
+      expect(candidates(prose, writer)).toContain("thing")
   })
 })
