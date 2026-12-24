@@ -1,12 +1,14 @@
 // This repository and its packages are public. Two checks keep other repositories' names out of what is
-// committed and what is packed (after `npm run build`):
+// committed and what is packed (after `npm run build`). It reads every tracked text file (lockfiles apart)
+// and every file `npm pack` would put in each package, as it is on disk:
 //
 // 1. An owner/repository reference must be to a public repository.
 // 2. No word, or pair of words, may be a name removed from here before. Those are kept as SHA-256 hashes so
 //    this file does not list them. A hash hides a name from a reader, not from someone who guesses it, so
 //    add only names that this repository's public history already holds.
+import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { readdirSync, readFileSync, statSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
 
 import { describe, expect, test } from "vitest"
@@ -29,32 +31,17 @@ const REMOVED = new Set([
   "f99d499bb049f6ad4382f2f0988e31d1461aa7cb8c5806d9b168d77728f5a900",
   "fc36a5e7716d67bb1aba12cb69b99073cabdb4328938b297c8595d753cb045b9",
 ])
-const TEXT = /\.(c|m)?(j|t)sx?$|\.(json|md|mdx|css|html|ya?ml|txt|toml|svg)$|(^|\/)(LICENSE|NOTICE)$/
+const SKIP = /(^|\/)package-lock\.json$|\.(png|jpe?g|gif|webp|ico|woff2?)$/
 
-/** Every text file under a path, leaving out installed packages and binaries. */
-function files(rel: string): string[] {
-  const at = path.join(ROOT, rel)
-  if (statSync(at).isFile()) return TEXT.test(rel) ? [rel] : []
-  return readdirSync(at).flatMap((name) => (name === "node_modules" ? [] : files(path.join(rel, name))))
-}
+const run = (command: string, args: string[], cwd: string) => execFileSync(command, args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })
 
-// What each package packs (its manifest and its `files`), then the sources a reader of the repository sees.
+// What npm would pack, asked of npm itself, so no rule of its own about what it adds or leaves out.
 const packed = ["tokens", "css", "react"].flatMap((name) => {
   const base = path.join("packages", name)
-  const manifest = JSON.parse(readFileSync(path.join(ROOT, base, "package.json"), "utf8")) as { files: string[] }
-  return ["package.json", ...manifest.files].flatMap((entry) => files(path.join(base, entry)))
+  const report = JSON.parse(run("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], path.join(ROOT, base))) as Record<string, { files: { path: string }[] }>
+  return Object.values(report)[0].files.map((file) => path.join(base, file.path))
 })
-const sources = [
-  ".changeset", ".github", "drift", "scripts", "stories", "test", "CLAUDE.md", "README.md",
-  ...["tokens", "css", "react"].flatMap((name) => ["CHANGELOG.md", "scripts", "src", "tokens"].map((d) => `packages/${name}/${d}`)),
-].flatMap((entry) => {
-  try {
-    return files(entry)
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return []
-    throw error
-  }
-})
+const sources = run("git", ["ls-files", "-z"], ROOT).split("\0").filter(Boolean)
 
 /** The words of a text, and each neighbouring pair joined by a hyphen, so "a b" reads as "a-b". */
 function candidates(text: string): string[] {
@@ -63,8 +50,9 @@ function candidates(text: string): string[] {
 }
 const hash = (word: string) => createHash("sha256").update(word).digest("hex")
 const removedIn = (text: string) => [...new Set(candidates(text))].filter((word) => REMOVED.has(hash(word)))
+// Not an npm scope: "@tanksterai/css" is a package, not a repository.
 const privateReferences = (text: string) =>
-  [...text.matchAll(/TanksterAI\/([A-Za-z0-9._-]+)/g)].map((m) => m[1].replace(/\.git$|\.+$/g, "")).filter((repo) => !PUBLIC_REPOSITORIES.has(repo))
+  [...text.matchAll(/(?<!@)TanksterAI\/([A-Za-z0-9._-]+)/gi)].map((m) => m[1].toLowerCase().replace(/\.git$|\.+$/g, "")).filter((repo) => !PUBLIC_REPOSITORIES.has(repo))
 
 describe("public names", () => {
   test("the packed files are there to be read", () => {
@@ -72,7 +60,8 @@ describe("public names", () => {
   })
 
   test("no packed or committed text refers to a private repository or a removed name", () => {
-    const found = [...new Set([...packed, ...sources])].flatMap((file) => {
+    const read = [...new Set([...packed, ...sources])].filter((file) => !SKIP.test(file) && existsSync(path.join(ROOT, file)))
+    const found = read.flatMap((file) => {
       const text = readFileSync(path.join(ROOT, file), "utf8")
       const names = [...privateReferences(text), ...removedIn(text)]
       // The names are not printed: CI logs are public.
@@ -82,8 +71,9 @@ describe("public names", () => {
   })
 
   test("the checks see a reference and a name written as two words", () => {
-    expect(privateReferences(["TanksterAI", "some-private-thing"].join("/"))).toHaveLength(1)
-    expect(privateReferences("https://github.com/TanksterAI/design-system.git")).toEqual([])
+    for (const owner of ["TanksterAI", "tanksterai"]) expect(privateReferences([owner, "some-private-thing"].join("/"))).toHaveLength(1)
+    expect(privateReferences("https://github.com/tanksterai/Design-System.git")).toEqual([])
+    expect(privateReferences(["@tanksterai", "css"].join("/"))).toEqual([])
     expect(candidates("The Some Thing, a some-thing")).toEqual(expect.arrayContaining(["some-thing"]))
   })
 })

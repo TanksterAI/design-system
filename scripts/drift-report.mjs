@@ -135,7 +135,7 @@ export function consumers(raw) {
   } catch {
     list = null
   }
-  const ok = (/** @type {any} */ c) => typeof c?.product === "string" && typeof c.repo === "string" && Array.isArray(c.files)
+  const ok = (/** @type {any} */ c) => typeof c?.product === "string" && typeof c.repo === "string" && Array.isArray(c.files) && c.files.every((/** @type {any} */ f) => typeof f === "string") && (c.url === null || typeof c.url === "string")
   if (!Array.isArray(list) || !list.length || !list.every(ok)) throw new Error("DRIFT_CONSUMERS must be a non-empty JSON array of { product, repo, files, url } (see the README).")
   return list
 }

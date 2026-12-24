@@ -72,7 +72,7 @@ test("a live mismatch is dated from the saved report in a private repository, an
 test("the product list comes from the secret, and a bad one is refused without quoting it", () => {
   const list = [{ product: "Example", repo: "owner/example", files: ["package.json"], url: null }]
   expect(consumers(JSON.stringify(list))).toEqual(list)
-  for (const bad of [undefined, "", "[]", "{}", "owner/example", '[{"repo":"owner/example"}]']) {
+  for (const bad of [undefined, "", "[]", "{}", "owner/example", '[{"repo":"owner/example"}]', JSON.stringify([{ ...list[0], files: [null] }]), JSON.stringify([{ ...list[0], url: false }])]) {
     expect(() => consumers(bad)).toThrow(/^DRIFT_CONSUMERS must be/)
     if (bad) expect(() => consumers(bad)).not.toThrow(/owner\/example/)
   }
