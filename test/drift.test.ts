@@ -1,7 +1,7 @@
 // The drift report's rules, without the network: reading pins, and deciding what needs an alert.
 import { describe, expect, test } from "vitest"
 
-import { assess, destination, inRange, mismatchSince, parse, pinnedVersion } from "../scripts/drift-report.mjs"
+import { assess, consumers, destination, inRange, mismatchSince, parse, pinnedVersion } from "../scripts/drift-report.mjs"
 
 const DAY = 86_400_000
 const now = Date.parse("2026-12-01T07:00:00Z")
@@ -67,4 +67,13 @@ test("a live mismatch is dated from the saved report in a private repository, an
   expect(mismatchSince({}, "app", now, "issue")).toBe(now)
   // No issue, no state: the weekly run must not wait for a second sighting it can never remember.
   expect(now - mismatchSince({}, "app", now, "ntfy-only")).toBeGreaterThanOrEqual(DAY)
+})
+
+test("the product list comes from the secret, and a bad one is refused without quoting it", () => {
+  const list = [{ product: "Example", repo: "owner/example", files: ["package.json"], url: null }]
+  expect(consumers(JSON.stringify(list))).toEqual(list)
+  for (const bad of [undefined, "", "[]", "{}", "owner/example", '[{"repo":"owner/example"}]', JSON.stringify([{ ...list[0], files: [null] }]), JSON.stringify([{ ...list[0], url: false }])]) {
+    expect(() => consumers(bad)).toThrow(/^DRIFT_CONSUMERS must be/)
+    if (bad) expect(() => consumers(bad)).not.toThrow(/owner\/example/)
+  }
 })

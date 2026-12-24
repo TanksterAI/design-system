@@ -30,7 +30,7 @@ const afterFirstLine = (text: string) => text.slice(text.indexOf("\n") + 1)
 // reviewer then finds no header or anchor and reviews the file, which fails closed.
 const isPlainVersion = (v: string) => /^\d+\.\d+\.\d+$/.test(v)
 
-// TanksterAI/cerberus-review's worker/src/generated.js reads a module by these two patterns. Its copy here
+// The code reviewer that consumes the sheet reads a module by these two patterns. Their copy here
 // is the contract: the header is the whole first line, and the anchor line names generator@version.
 const CERBERUS_HEADER =
   /^(\/\*|\/\/|#|<!--) cerberus-generated: generator=([a-z0-9][a-z0-9-]{0,39}) source=(@?[a-z0-9][a-z0-9._/-]{0,99}) version=(\d{1,4}\.\d{1,4}\.\d{1,4}) body-sha256=([0-9a-f]{64})( \*\/| -->)?$/

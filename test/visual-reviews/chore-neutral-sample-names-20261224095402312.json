@@ -1,0 +1,29 @@
+{
+  "base": "835ff6a13c2e6f360bc581303ae13ee4750b3581",
+  "reviewer": "Claude Code independent reviewer (did not make the change)",
+  "date": "2026-12-24",
+  "finding": "All 21 changes are the intended sample-text swaps in both themes and every density; light field-states also picks up the red-480 to red-470 destructive token from #73, which the old baseline predated.",
+  "changes": {
+    "test/browser/__screenshots__/visual.browser.test.tsx/components-form-and-primitives-field-states-dark-chromium-linux.png": "7f52b7c134ecf6118abba22b44ece8f3daacc15e..be25e0716bc9f5eb5ba558dd8ccb45ffa3ca3466",
+    "test/browser/__screenshots__/visual.browser.test.tsx/components-form-and-primitives-field-states-light-chromium-linux.png": "0a49d502efac44c8379e3e2dd86b2c273ea2c27c..0280b364ec274866a267057e7a73f758fc430372",
+    "test/browser/__screenshots__/visual.browser.test.tsx/components-form-and-primitives-input-with-label-dark-chromium-linux.png": "532199ea1237b7f3f2bb42551ccb561d6e9dcaa8..ad309295fa1ba1199daffa659488617aa7de19b8",
+    "test/browser/__screenshots__/visual.browser.test.tsx/components-form-and-primitives-input-with-label-light-chromium-linux.png": "635f89d5771feae5cfe851f6064ac53aef7f2ac5..87270faafb87bc3a2237418ccd1c40a74e3255f5",
+    "test/browser/__screenshots__/visual.browser.test.tsx/patterns-density-comfortable-dark-chromium-linux.png": "ee22f1f04e418a3fd7dea37dc1e0b87f5d65415f..c46bbf47197dc57bfe4b578ab756d77335d71ed8",
+    "test/browser/__screenshots__/visual.browser.test.tsx/patterns-density-comfortable-light-chromium-linux.png": "a387690b36156c0ed887bbaf515588adb9369934..c2a0efea0a8beb99bd18ed20e8477930b9b99316",
+    "test/browser/__screenshots__/visual.browser.test.tsx/patterns-density-compact-dark-chromium-linux.png": "a1fde180dc0d978a15fb86cee9bb34531aa337a7..bf9e02451fcfc2ebc3e05a82b1b5952bcf3a625d",
+    "test/browser/__screenshots__/visual.browser.test.tsx/patterns-density-compact-light-chromium-linux.png": "33884ca4fb4ea87aa899d57f92d69bb076902a28..bf68032bb449b55eac3530647796fd26e66d1c28",
+    "test/browser/__screenshots__/visual.browser.test.tsx/patterns-density-default-dark-chromium-linux.png": "01231834db5cb5b2b85e96dd35f005aa3bcb2af6..b78a73d75ad4171632332f21a84528286b6f017c",
+    "test/browser/__screenshots__/visual.browser.test.tsx/patterns-density-default-light-chromium-linux.png": "1198733bc59c6807e796d8db118a28c8739d4927..e195af23e34119b9930d848537515e656cdab572",
+    "test/browser/__screenshots__/visual.browser.test.tsx/patterns-density-no-attribute-dark-chromium-linux.png": "01231834db5cb5b2b85e96dd35f005aa3bcb2af6..b78a73d75ad4171632332f21a84528286b6f017c",
+    "test/browser/__screenshots__/visual.browser.test.tsx/patterns-density-no-attribute-light-chromium-linux.png": "1198733bc59c6807e796d8db118a28c8739d4927..e195af23e34119b9930d848537515e656cdab572",
+    "test/browser/__screenshots__/visual.browser.test.tsx/patterns-screens-consent-page-light-chromium-linux.png": "95061d5b6d3e04a794a0b24bc6faf475ee2aea6a..b59267c1b9123f07313e1f10ccb664d4fb5a9343",
+    "test/browser/__screenshots__/visual.browser.test.tsx/tankster-ask-panel-answered-and-waiting-dark-chromium-linux.png": "9435af218ac4798c3504103b7e4aa24bdd029b35..08340d8b66ad99803b2d577e49aaa9e5796f18ea",
+    "test/browser/__screenshots__/visual.browser.test.tsx/tankster-ask-panel-answered-and-waiting-light-chromium-linux.png": "d92933d5d134edd73c3c92366d8cc7a57d76fcf2..854cbb183530bce82fa2f110cb5b1770a3e8d565",
+    "test/browser/__screenshots__/visual.browser.test.tsx/tankster-floor-ask-for-a-plan-dark-chromium-linux.png": "fc3110bd71f41230044c63d14abc05a981bc379f..fa079d91378e561b557e54efbae1bc4d405b1c6d",
+    "test/browser/__screenshots__/visual.browser.test.tsx/tankster-floor-ask-for-a-plan-light-chromium-linux.png": "8c1cafb3a110c1ef37882c0bad4615fd36214d79..4d404e511153c68900eb5d4c3793ad8217c60c31",
+    "test/browser/__screenshots__/visual.browser.test.tsx/tankster-floor-grid-dark-chromium-linux.png": "4cf94eee02b224c378674d7fe5fa3e3c8036f326..3e336f6a891ad3853ab3b6471b686a2dea5f5682",
+    "test/browser/__screenshots__/visual.browser.test.tsx/tankster-floor-grid-light-chromium-linux.png": "fc1efaaca8147a6bf2f4e2af3c2490634a700975..f78fcaf76caa7c71bbea141b8c2cd4de87f684bb",
+    "test/browser/__screenshots__/visual.browser.test.tsx/tankster-floor-tokens-dark-chromium-linux.png": "e4fcda7770d7799828256de1985611dd1f55eb9c..ee6d14f75865cb7d214871b7386775ad68687f2e",
+    "test/browser/__screenshots__/visual.browser.test.tsx/tankster-floor-tokens-light-chromium-linux.png": "23f9e3e117eabb1f698611cbdfc601134573258c..92abed25832b2dc1a2b74e3f68fa72f1c79cdd85"
+  }
+}

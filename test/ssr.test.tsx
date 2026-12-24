@@ -148,7 +148,7 @@ const EVERY_COMPONENT = (
           <FloorStation name="Heal" meta="Not running yet" running={false} />
           <FloorLine name="Software" state="1 held" />
           <FloorCell note="Busy">
-            <WorkToken repo="ci-control-room" number="#7" status="38 min" state="held" station="Verify" selected />
+            <WorkToken repo="web-app" number="#7" status="38 min" state="held" station="Verify" selected />
           </FloorCell>
           <FloorCell running={false} note="never shown" />
         </FloorGrid>

@@ -17,7 +17,7 @@ import { Step, Steps } from "@/components/tankster/steps"
 import budgets from "../../budgets.json"
 import { submitInStory } from "../support/submit-in-story"
 
-// Whole screens composed from the system: what the Browser Relay popup and the MCP front door's
+// Whole screens composed from the system: what an extension popup and a
 // consent page are built from. Review these for layout and feel; the components have their own pages.
 const meta = {
   title: "Patterns/Screens",
@@ -43,7 +43,7 @@ function PopupHeader() {
     <div className="flex items-center gap-3">
       <Mark className="size-7" />
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="text-[0.9375rem] font-semibold">Browser Relay</span>
+        <span className="text-[0.9375rem] font-semibold">Example Relay</span>
         <span className="font-mono text-[0.6875rem] text-muted-foreground">Always-on browser · 0.4.0</span>
       </div>
       <Button variant="ghost" size="icon-sm" aria-label="Settings">
@@ -142,7 +142,7 @@ export const ConsentPage: Story = {
           </h1>
           <p className="m-0 text-sm text-muted-foreground">
             <strong className="font-semibold text-foreground">Claude</strong> is asking to use{" "}
-            <strong className="font-semibold text-foreground">browser-relay/mcp</strong> for you.
+            <strong className="font-semibold text-foreground">example-relay/mcp</strong> for you.
           </p>
           <FactList>
             <FactItem tone="warning" icon={<TriangleAlertIcon />} title="This app registered itself">
@@ -163,7 +163,7 @@ export const ConsentPage: Story = {
               Deny
             </Button>
           </form>
-          <p className="m-0 text-center font-mono text-xs text-muted-foreground">Private MCP front door</p>
+          <p className="m-0 text-center font-mono text-xs text-muted-foreground">Private MCP server</p>
         </CardContent>
       </Card>
     </main>

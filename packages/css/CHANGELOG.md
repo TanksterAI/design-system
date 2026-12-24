@@ -66,7 +66,7 @@
 
 ### Minor Changes
 
-- 7cb7e42: Add the Ember spark as a package: `@tanksterai/css/spark` (a small player, `createSpark`) and `@tanksterai/css/spark/bolts.json` (twelve strikes of the approved lightning, written by the logo engine as data). The drawing's CSS (`spark-glow`, `spark-core`, streak, after-images, flare, sparks and the overlay) now lives in the theme, and the page-transition pill stretches and flares on its way. Nothing is drawn under reduced motion or in forced colours, and the player writes no style attribute.
+- 7cb7e42: Add the Ember spark as a package: `@tanksterai/css/spark` (a small player, `createSpark`) and `@tanksterai/css/spark/bolts.json` (twelve strikes of the approved lightning, written once as data). The drawing's CSS (`spark-glow`, `spark-core`, streak, after-images, flare, sparks and the overlay) now lives in the theme, and the page-transition pill stretches and flares on its way. Nothing is drawn under reduced motion or in forced colours, and the player writes no style attribute.
 
 ## 1.8.0
 
@@ -121,7 +121,7 @@
 
 ### Minor Changes
 
-- 014dd77: Console building blocks, for operator consoles (the Rhapsode Console first):
+- 014dd77: Console building blocks, for operator consoles (an operator console first):
   - `StatGroup` and `Stat`: headline numbers as a description list; a change says its direction in words ("Up:", "Down:", "No change:") and its tone says whether that is good. The value rises in once.
   - `Table` (with `TableHeader`, `TableBody`, `TableFooter`, `TableRow`, `TableHead`, `TableCell`, `TableCaption`), after shadcn/ui's: the container is a named region that takes focus, so a wide table scrolls sideways from the keyboard. A sortable `TableHead` takes `sortHref` and `sort`: a link with a direction glyph, and `aria-sort`. A selected row is `data-state="selected"`.
   - `Empty` (with `EmptyHeader`, `EmptyMedia`, `EmptyTitle`, `EmptyDescription`, `EmptyContent`), after shadcn/ui's.
@@ -193,7 +193,7 @@
 
 ### Patch Changes
 
-- 50dc9e8: Keep Geist and the 16 px base on Chrome extension pages. Chrome injects `body { font-family: …; font-size: 75% }` into every extension page as an unlayered stylesheet, which beat the base layer's body type, so browser-relay's popup and settings page showed Chrome's UI font at 12 px. `tankster.css` now restates the body's font family and size outside its layers. Pages that do not set type on `<body>` render the same as before. A type utility on `<body>`, or a product's own `body` font or size rule, now loses to it: set type on a wrapper inside `<body>` (the agent guide says so).
+- 50dc9e8: Keep Geist and the 16 px base on Chrome extension pages. Chrome injects `body { font-family: …; font-size: 75% }` into every extension page as an unlayered stylesheet, which beat the base layer's body type, so an extension's popup and settings page showed Chrome's UI font at 12 px. `tankster.css` now restates the body's font family and size outside its layers. Pages that do not set type on `<body>` render the same as before. A type utility on `<body>`, or a product's own `body` font or size rule, now loses to it: set type on a wrapper inside `<body>` (the agent guide says so).
 
 ## 1.0.1
 
