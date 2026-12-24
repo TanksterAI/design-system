@@ -1,0 +1,5 @@
+{
+  "$comment": "The support policy the weekly drift report applies (scripts/drift-report.mjs).",
+  "supportWindowDays": 90,
+  "minorGraceDays": 14
+}

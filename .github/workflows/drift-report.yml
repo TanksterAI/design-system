@@ -6,7 +6,8 @@
 # advisory, serving something other than what it pins, or when package use passes 80% of the plan.
 #
 # Needs the DRIFT_REPORT_TOKEN secret: a fine-grained token, read-only, on the consumer repositories
-# (see the README). Without it the run skips with a notice. ALERT_NTFY_URL is optional.
+# (see the README), and the DRIFT_CONSUMERS secret, the product
+# list. Without the token the run skips with a notice. ALERT_NTFY_URL is optional.
 name: drift-report
 
 on:
@@ -52,6 +53,7 @@ jobs:
         if: steps.token.outputs.present == 'true'
         env:
           DRIFT_REPORT_TOKEN: ${{ secrets.DRIFT_REPORT_TOKEN }}
+          DRIFT_CONSUMERS: ${{ secrets.DRIFT_CONSUMERS }}
           GITHUB_TOKEN: ${{ github.token }}
           ALERT_NTFY_URL: ${{ secrets.ALERT_NTFY_URL }}
         # No dependencies: the script uses only Node's own fetch.

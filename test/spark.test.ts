@@ -1,5 +1,5 @@
-// The spark player (@tanksterai/css/spark): it draws the approved lightning's shapes from the library the
-// private logo engine wrote, writes no style attribute, and draws nothing under reduced motion, with no
+// The spark player (@tanksterai/css/spark): it draws the approved lightning's shapes from the shipped
+// library, writes no style attribute, and draws nothing under reduced motion, with no
 // library, or when the visit is not shown it. Run on the built package, against a small stand-in DOM.
 import { readFileSync } from "node:fs"
 
@@ -70,7 +70,7 @@ afterEach(() => {
 })
 
 describe("the spark library", () => {
-  test("is the engine's data: twelve strikes, each a channel with forks, as fractions of the run", () => {
+  test("is the shipped library: twelve strikes, each a channel with forks, as fractions of the run", () => {
     expect(library.bolts).toHaveLength(12)
     for (const b of library.bolts) {
       expect(b.main.length).toBeGreaterThan(20)

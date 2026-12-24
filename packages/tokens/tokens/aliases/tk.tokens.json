@@ -1,6 +1,6 @@
 {
   "tk": {
-    "$description": "Migration aliases with the names TanksterAI/design-tokens used (--tk-*). Written out as literal values in every theme block. Removed in 2.0.0 once every product has moved to the Ember Glass names.",
+    "$description": "Migration aliases with the names design-tokens used (--tk-*). Written out as literal values in every theme block. Removed in 2.0.0 once every product has moved to the Ember Glass names.",
     "space-1": {"$value": "{space.1}"},
     "space-2": {"$value": "{space.2}"},
     "space-3": {"$value": "{space.3}"},

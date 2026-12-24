@@ -32,10 +32,10 @@ type Story = StoryObj<typeof meta>
 function ChoosableTokens() {
   const [chosen, setChosen] = React.useState<string | null>(null)
   const tokens = [
-    { id: "a", repo: "ci-control-room", number: "#7", status: "38 min", state: "held" },
-    { id: "b", repo: "agent-os", number: "#62", status: "22 min in", state: "working" },
-    { id: "c", repo: "rhapsode", number: "#20", status: "9 min", state: "waiting" },
-    { id: "d", repo: "mcp-workers", number: "#98", status: "15:20", state: "done" },
+    { id: "a", repo: "web-app", number: "#7", status: "38 min", state: "held" },
+    { id: "b", repo: "api-service", number: "#62", status: "22 min in", state: "working" },
+    { id: "c", repo: "docs-site", number: "#20", status: "9 min", state: "waiting" },
+    { id: "d", repo: "edge-workers", number: "#98", status: "15:20", state: "done" },
     { id: "e", repo: "Launch drafts", status: "6 h", state: "held" },
   ] as const
   return (
@@ -62,11 +62,11 @@ export const Tokens: Story = {
   render: () => <ChoosableTokens />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const held = canvas.getByRole("button", { name: /^Held\s+ci-control-room\s*#7\s+38 min\s+at Verify$/ })
+    const held = canvas.getByRole("button", { name: /^Held\s+web-app\s*#7\s+38 min\s+at Verify$/ })
     await expect(held).toHaveAttribute("aria-pressed", "false")
     await userEvent.click(held)
     await expect(held).toHaveAttribute("aria-pressed", "true")
-    await expect(canvas.getByRole("button", { name: /^Agent working\s+agent-os/ })).toHaveAttribute("aria-pressed", "false")
+    await expect(canvas.getByRole("button", { name: /^Agent working\s+api-service/ })).toHaveAttribute("aria-pressed", "false")
     await userEvent.click(held)
     await expect(held).toHaveAttribute("aria-pressed", "false")
     // The state is a visible word, not only a colour.
@@ -86,23 +86,23 @@ export const Grid: Story = {
       <FloorGrid stations={5} aria-label="The floor">
         <FloorCorner />
         <FloorStation name="Claim" meta="1 waiting · 9 min" />
-        <FloorStation name="Build" meta="1 · 22 min" agents={["agent-os session"]} />
-        <FloorStation name="Verify" meta="2 · oldest 38 min" gate="1 held" agents={["CI router"]} />
-        <FloorStation name="Review" meta="3 · oldest 1 h 12 min" agents={["ai-review"]} />
+        <FloorStation name="Build" meta="1 · 22 min" agents={["api-service session"]} />
+        <FloorStation name="Verify" meta="2 · oldest 38 min" gate="1 held" agents={["CI runner"]} />
+        <FloorStation name="Review" meta="3 · oldest 1 h 12 min" agents={["code review"]} />
         <FloorStation name="Heal" meta="Not running yet" running={false} />
         <FloorLine name="Software" state="5 moving, 1 held" />
         <FloorCell>
-          <WorkToken repo="rhapsode" number="#20" status="9 min" state="waiting" station="Claim" />
+          <WorkToken repo="docs-site" number="#20" status="9 min" state="waiting" station="Claim" />
         </FloorCell>
         <FloorCell>
-          <WorkToken repo="agent-os" number="#62" status="22 min in" state="working" station="Build" />
+          <WorkToken repo="api-service" number="#62" status="22 min in" state="working" station="Build" />
         </FloorCell>
         <FloorCell>
-          <WorkToken repo="ci-control-room" number="#7" status="38 min" state="held" station="Verify" />
-          <WorkToken repo="tankster-infra" number="#41" status="Running" station="Verify" />
+          <WorkToken repo="web-app" number="#7" status="38 min" state="held" station="Verify" />
+          <WorkToken repo="infra" number="#41" status="Running" station="Verify" />
         </FloorCell>
         <FloorCell>
-          <WorkToken repo="skills-factory" number="#3" status="Reviewed" station="Review" />
+          <WorkToken repo="cli-tools" number="#3" status="Reviewed" station="Review" />
         </FloorCell>
         <FloorCell running={false} />
         <FloorLine name="Media" state="Console live" />
@@ -205,7 +205,7 @@ function AskAndPlan() {
   return (
     <ContextPane aria-labelledby="pane-h" className="w-[560px]">
       <CommandBar
-        label="Tell the Foreman"
+        label="Tell the planner"
         placeholder="Ask why something is stuck, or say what you want done"
         submitLabel="Make a plan"
         hint="Plans use only catalogued actions. Every write asks for your passkey."
@@ -225,17 +225,17 @@ function AskAndPlan() {
       {planned ? (
         <Plan aria-labelledby="pane-h">
           <PlanStep kind="write" facts="Free · undo: cancel the new run">
-            Re-run ci-gate on ci-control-room #7
+            Re-run ci-gate on web-app #7
           </PlanStep>
           <PlanStep kind="yours" facts="Publishing stays with you">
             Read the two launch drafts
           </PlanStep>
-          <PlanStep kind="unavailable" facts="Needs Agent OS control, once its worker runs">
+          <PlanStep kind="unavailable" facts="Needs queue control, once its worker runs">
             Hold new claims on the Growth line
           </PlanStep>
         </Plan>
       ) : (
-        <p className="m-0 text-sm text-muted-foreground">Ask the Foreman, and its plan appears here.</p>
+        <p className="m-0 text-sm text-muted-foreground">Ask the planner, and its plan appears here.</p>
       )}
     </ContextPane>
   )
@@ -248,7 +248,7 @@ export const AskForAPlan: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(canvas.getByRole("complementary", { name: "Needs you" })).toBeVisible()
-    const box = canvas.getByRole("textbox", { name: "Tell the Foreman" })
+    const box = canvas.getByRole("textbox", { name: "Tell the planner" })
     await expect(box).toHaveAccessibleDescription("Plans use only catalogued actions. Every write asks for your passkey.")
     await userEvent.click(canvas.getByRole("button", { name: "Unstick everything held over 30 min" }))
     await expect(box).toHaveValue("Unstick everything held over 30 min")

@@ -30,7 +30,7 @@ export const InputWithLabel: Story = {
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
           <Label htmlFor="endpoint">Relay Worker URL</Label>
-          <Input id="endpoint" type="url" placeholder="https://browser-relay.example.workers.dev" />
+          <Input id="endpoint" type="url" placeholder="https://sync.example.workers.dev" />
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="name">Name for this relay</Label>
@@ -77,7 +77,7 @@ export const FieldStates: Story = {
       <CardContent className="flex flex-col gap-5">
         <Field>
           <FieldLabel htmlFor="relay-url">Relay Worker URL</FieldLabel>
-          <Input id="relay-url" type="url" defaultValue="https://browser-relay.example.workers.dev" aria-describedby="relay-url-help" />
+          <Input id="relay-url" type="url" defaultValue="https://sync.example.workers.dev" aria-describedby="relay-url-help" />
           <FieldDescription id="relay-url-help">The address of your private relay Worker.</FieldDescription>
         </Field>
         <Field invalid>

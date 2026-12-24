@@ -1,5 +1,5 @@
-# The org-wide agent pipeline, identical to the other TanksterAI repos (see mcp-workers'
-# agent-pipeline.yml for the full history behind every choice below).
+# The org-wide agent pipeline, identical to the other TanksterAI repos. The choices below are explained
+# beside each one.
 #
 # PERMISSIONS are granted per job and equal what each called workflow declares: a top-level ceiling
 # that is narrower makes GitHub refuse the run at creation (`startup_failure`, zero jobs, no logs).
