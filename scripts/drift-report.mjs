@@ -1,6 +1,6 @@
 // The weekly UI version drift report (.github/workflows/drift-report.yml).
 //
-// For every product in drift/consumers.json it reads, through the contents API, the version of
+// For every product in DRIFT_CONSUMERS it reads, through the contents API, the version of
 // @tanksterai/css the product pins (its lockfile, package.json or tankster.version file), and the
 // version its public page actually serves (<meta name="tankster-ui">), where it has one. It then
 // rewrites one pinned issue, "UI version drift", and sends an ntfy alert when a product is on an
@@ -15,7 +15,7 @@
 //
 // A report over ntfy's 4 KB message limit arrives as an attachment.
 //
-// Environment: DRIFT_REPORT_TOKEN (fine-grained, read-only, the consumer repositories), GITHUB_TOKEN
+// Environment: DRIFT_CONSUMERS (the product list, JSON; see the README), DRIFT_REPORT_TOKEN (fine-grained, read-only, the consumer repositories), GITHUB_TOKEN
 // (this repository: issues and releases), ALERT_NTFY_URL (optional), GITHUB_REPOSITORY.
 import { readFileSync } from "node:fs"
 import path from "node:path"
@@ -121,6 +121,25 @@ export function assess(pinned, releases, advisories, now, policy) {
   return { alerts, behind, daysBehind }
 }
 
+/**
+ * The products to check, from the DRIFT_CONSUMERS secret. The list names repositories, so it is never
+ * committed here, and an error never quotes it.
+ * @param {string | undefined} raw
+ * @returns {{ product: string, repo: string, files: string[], url: string | null }[]}
+ */
+export function consumers(raw) {
+  /** @type {any} */
+  let list = null
+  try {
+    list = JSON.parse(raw ?? "")
+  } catch {
+    list = null
+  }
+  const ok = (/** @type {any} */ c) => typeof c?.product === "string" && typeof c.repo === "string" && Array.isArray(c.files) && c.files.every((/** @type {any} */ f) => typeof f === "string") && (c.url === null || typeof c.url === "string")
+  if (!Array.isArray(list) || !list.length || !list.every(ok)) throw new Error("DRIFT_CONSUMERS must be a non-empty JSON array of { product, repo, files, url } (see the README).")
+  return list
+}
+
 /** @param {string} url @param {string | undefined} token @param {RequestInit} [init] */
 async function gh(url, token, init = {}) {
   const res = await fetch(url.startsWith("http") ? url : `${API}${url}`, {
@@ -172,7 +191,8 @@ async function notify(title, body, priority = "default", options = {}) {
 }
 
 async function main() {
-  const config = JSON.parse(readFileSync(path.join(ROOT, "drift/consumers.json"), "utf8"))
+  const config = JSON.parse(readFileSync(path.join(ROOT, "drift/policy.json"), "utf8"))
+  const products = consumers(process.env.DRIFT_CONSUMERS)
   const readToken = process.env.DRIFT_REPORT_TOKEN
   const repoToken = process.env.GITHUB_TOKEN
   const repo = process.env.GITHUB_REPOSITORY ?? "TanksterAI/design-system"
@@ -220,7 +240,7 @@ async function main() {
   const rows = []
   /** @type {string[]} */
   const alerts = []
-  for (const c of config.consumers) {
+  for (const c of products) {
     let pinned = null
     let source = ""
     let error = ""

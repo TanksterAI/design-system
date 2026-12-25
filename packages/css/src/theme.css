@@ -145,10 +145,6 @@
   initial-value: 0deg;
 }
 
-/*
- * Frosted glass. Text never relies on the blur: the fill alone keeps every text role at 4.5:1 over
- * the brightest glow, and wherever transparency is unwanted or unsupported the panel turns opaque.
- */
 @utility duration-feedback {
   --tw-duration: var(--duration-feedback);
   transition-duration: var(--duration-feedback);
@@ -183,12 +179,86 @@
   transition-duration: calc(var(--duration-hero) * var(--motion-exit-factor));
 }
 
+/*
+ * The glass scale: three depths, one rule. Blur says "what is behind this is set aside", so only the
+ * levels that sit above the page and take attention away from it blur.
+ *
+ *   level    utility        blur                fill                                  use
+ *   surface  glass-surface  none                --glass (translucent)                 panels that are part of the page
+ *   popover  glass          --glass-blur        --glass (translucent)                 menus, popovers, floating panels
+ *   modal    glass-modal    --glass-blur-modal  --glass-modal (the popover at 92%)    dialogs and sheets over a scrim
+ *
+ * `glass` is the popover level and has not changed; it stays the default panel. The ceiling is tested
+ * (test/budgets.test.ts): no backdrop blur above 24px, no saturation above 160%, and a level's blur
+ * never falls below the one beneath it. Text never relies on the blur: every level's fill alone keeps
+ * each text role at 4.5:1 over the brightest glow (test/contrast.test.ts), and every level keeps the
+ * same four fallbacks: no backdrop-filter, reduced transparency, more contrast and forced colours.
+ */
+/*
+ * Frosted glass (the popover level). Text never relies on the blur: the fill alone keeps every text
+ * role at 4.5:1 over the brightest glow, and wherever transparency is unwanted or unsupported the
+ * panel turns opaque.
+ */
 @utility glass {
   background-color: var(--glass);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   border: 1px solid var(--glass-border);
   box-shadow: inset 0 1px 0 var(--glass-highlight), 0 30px 60px -30px var(--glass-shadow);
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background-color: var(--popover);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--popover);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  @media (prefers-contrast: more) {
+    background-color: var(--popover);
+    border-color: var(--input);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  @media (forced-colors: active) {
+    background-color: Canvas;
+    border-color: CanvasText;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* The surface level: the glass fill and edge with no blur, for panels that are part of the page. */
+@utility glass-surface {
+  background-color: var(--glass);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 12px 28px -18px var(--glass-shadow);
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background-color: var(--popover);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--popover);
+  }
+  @media (prefers-contrast: more) {
+    background-color: var(--popover);
+    border-color: var(--input);
+  }
+  @media (forced-colors: active) {
+    background-color: Canvas;
+    border-color: CanvasText;
+    box-shadow: none;
+  }
+}
+
+/* The modal level: dialogs and sheets over a scrim. A near-opaque fill with the deepest blur. */
+@utility glass-modal {
+  background-color: var(--glass-modal);
+  -webkit-backdrop-filter: blur(var(--glass-blur-modal)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur-modal)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 40px 80px -32px var(--glass-shadow);
 
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     background-color: var(--popover);

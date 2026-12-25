@@ -5,9 +5,8 @@
  * works the same without it. Shapes are SVG attributes and the Web Animations API, so no style attribute
  * is ever written (the products' CSP forbids one).
  *
- * The lightning itself is not made here. `bolts` is the approved lightning's own shapes, written once by
- * the logo engine (a fixed library of strikes as fractions of a run); this file only scales, places,
- * rotates and fades them, so it holds none of the recipe. Every other look (the streak, the after-images,
+ * The lightning itself is not made here. `bolts` is the approved lightning's own shapes, a fixed library of
+ * strikes as fractions of a run; this file only scales, places, rotates and fades them. Every other look (the streak, the after-images,
  * the flare, the sparks) is drawn from the CSS classes in theme.css.
  */
 

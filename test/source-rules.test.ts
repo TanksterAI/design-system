@@ -173,3 +173,45 @@ describe("colours come only from the tokens", () => {
     expect(stripForcedColours("a{} @media (forced-colors: active) { b { c: Canvas; } } d{}")).toBe("a{}  d{}")
   })
 })
+
+// The glass scale (theme.css): every level keeps the same four fallbacks, so a level cannot be added
+// that stays translucent or blurred where transparency is unwanted or unsupported.
+describe("every glass level keeps its four fallbacks", () => {
+  const theme = stripCssComments(readFileSync(path.join(CSS, "theme.css"), "utf8"))
+  const body = (name: string) => {
+    const start = theme.indexOf(`@utility ${name} {`)
+    expect(start, `@utility ${name}`).toBeGreaterThanOrEqual(0)
+    let depth = 0
+    let end = theme.indexOf("{", start)
+    for (; end < theme.length; end++) {
+      if (theme[end] === "{") depth++
+      else if (theme[end] === "}" && --depth === 0) break
+    }
+    return theme.slice(start, end + 1)
+  }
+
+  test.each(["glass-surface", "glass", "glass-modal"])("%s", (level) => {
+    const rule = body(level)
+    /** The declarations of one fallback, whole: each turns the level opaque by itself. */
+    const fallback = (condition: string) => {
+      const at = rule.indexOf(`${condition} {`)
+      expect(at, condition).toBeGreaterThan(0)
+      return rule.slice(at + condition.length, rule.indexOf("}", at))
+    }
+    const unsupported = fallback("@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)))")
+    const media = ["prefers-reduced-transparency: reduce", "prefers-contrast: more", "forced-colors: active"].map((q) => fallback(`@media (${q})`))
+    for (const body of [unsupported, media[0], media[1]]) expect(body).toContain("background-color: var(--popover);")
+    expect(media[2]).toContain("background-color: Canvas;")
+    expect(media[2]).toContain("border-color: CanvasText;")
+    // A level that blurs stops blurring in each of the three, with the prefix and without it.
+    if (level === "glass-surface") return
+    for (const body of media) {
+      expect(body).toMatch(/^\s*-webkit-backdrop-filter: none;$/m)
+      expect(body).toMatch(/^\s*backdrop-filter: none;$/m)
+    }
+  })
+
+  test("the surface level never blurs", () => {
+    expect(body("glass-surface")).not.toMatch(/^\s*(?:-webkit-)?backdrop-filter:/m)
+  })
+})

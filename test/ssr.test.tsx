@@ -144,11 +144,11 @@ const EVERY_COMPONENT = (
         <Evidence claim="It detaches a boot volume" field="body.volumeId" value={OCID} />
         <FloorGrid stations={2} aria-label="The floor">
           <FloorCorner />
-          <FloorStation name="Verify" meta="2 · oldest 38 min" gate="1 held" agents={["CI router"]} />
+          <FloorStation name="Verify" meta="2 · oldest 38 min" gate="1 held" agents={["CI runner"]} />
           <FloorStation name="Heal" meta="Not running yet" running={false} />
           <FloorLine name="Software" state="1 held" />
           <FloorCell note="Busy">
-            <WorkToken repo="ci-control-room" number="#7" status="38 min" state="held" station="Verify" selected />
+            <WorkToken repo="web-app" number="#7" status="38 min" state="held" station="Verify" selected />
           </FloorCell>
           <FloorCell running={false} note="never shown" />
         </FloorGrid>
@@ -157,7 +157,7 @@ const EVERY_COMPONENT = (
           <BudgetItem name="KV reads" state="Amber" value={61} tone="warning" detail="61k of 100k" />
         </BudgetRibbon>
         <ContextPane aria-label="Needs you">
-          <CommandBar label="Tell the Foreman" submitLabel="Make a plan" hint="Every write asks for your passkey." />
+          <CommandBar label="Tell the planner" submitLabel="Make a plan" hint="Every write asks for your passkey." />
           <Plan>
             <PlanStep kind="write" facts="Free">Re-run ci-gate</PlanStep>
             <PlanStep kind="unavailable">Hold new claims</PlanStep>

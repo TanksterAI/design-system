@@ -5,9 +5,9 @@ import { Button } from "../ui/button.tsx"
 import { Meter } from "../ui/meter.tsx"
 
 /*
- * The parts of a factory floor: work moving through stations, one line per stream of work. A product
- * composes them into its own screen (the CI Control Room's Factory Floor is the first) and owns every
- * word, every number and the state machine; the looks live here.
+ * The parts of a work floor: work moving through stations, one line per stream of work. A product
+ * composes them into its own screen and owns every word, every number and the state machine; the looks
+ * live here.
  *
  * States are always said in words. A held item carries a square mark and the word, a working item a
  * ring; colour only repeats what the words say. Nothing here takes a style prop.

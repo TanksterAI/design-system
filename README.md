@@ -86,7 +86,7 @@ and an install token: `GITHUB_TOKEN` in Actions; elsewhere a classic token with 
 
 ## Drift
 
-The **drift-report** workflow (Mondays 07:00 UTC) reads which version each product pins and serves, and alerts on ntfy when a product falls out of support. While the repository is private it keeps one pinned issue, "UI version drift", up to date. Once it is public, the whole report goes only to the private ntfy topic (`ALERT_NTFY_URL`, then required), because the table names each product's version and any advisory it is exposed to. Its product list is `drift/consumers.json`.
+The **drift-report** workflow (Mondays 07:00 UTC) reads which version each product pins and serves, and alerts on ntfy when a product falls out of support. While the repository is private it keeps one pinned issue, "UI version drift", up to date. Once it is public, the whole report goes only to the private ntfy topic (`ALERT_NTFY_URL`, then required), because the table names each product's version and any advisory it is exposed to. Its product list names repositories, so it is not kept here: it is the `DRIFT_CONSUMERS` secret, a JSON array of `{ "product", "repo", "files", "url" }` (`files` are read through the contents API in order, and the first that mentions `@tanksterai/css` decides the pinned version; `url` is one public page that shows the deployed version, or null). The support policy is in `drift/policy.json`.
 
 ## Hosting Storybook
 
@@ -102,7 +102,7 @@ Workers Builds deploys it on each push to `main`. Its settings live in Cloudflar
 | Build command | `npm run build-storybook` (builds the packages, then Storybook) |
 | Deploy command | `npx wrangler deploy` |
 | Preview builds | Off (the Worker has no preview URLs, and `wrangler preview` needs a `previews` block it does not have) |
-| Build token | `browser-relay-builds` (account-scoped Workers deploy token) |
+| Build token | An account-scoped Workers deploy token |
 
 ## Dependency overrides
 
@@ -121,7 +121,8 @@ Workers Builds deploys it on each push to `main`. Its settings live in Cloudflar
 | --- | --- | --- |
 | "Allow GitHub Actions to create and approve pull requests" | Repository settings, Actions, General | The Version packages pull request |
 | `CI_RUNNER` | Organisation variable (maintained by the fallback dispatcher) | Not used here: this public repository's jobs ask for GitHub-hosted runners. A repository variable of that name must not be set on it |
-| `ALERT_NTFY_URL` | Repository secret | The private ntfy topic URL for release and drift alerts (the same topic browser-relay's Worker uses) |
+| `ALERT_NTFY_URL` | Repository secret | The private ntfy topic URL for release and drift alerts (shared with the organisation's other alerts) |
+| `DRIFT_CONSUMERS` | Repository secret | The drift report's product list (see [Drift](#drift)); required once the token is set |
 | `DRIFT_REPORT_TOKEN` | Repository secret | Fine-grained token, read-only Contents and Pull requests on the consumer repositories (and the organisation's billing usage, if the quota line is wanted) |
 
 ## Licence

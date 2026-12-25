@@ -57,6 +57,7 @@
     "signal": {"$value": "{color.mint-470}", "$description": "The mint signal: live, focus"},
     "warning": {"$value": "{color.amber-500}", "$description": "Needs attention"},
     "glass": {"$value": "{color.white-a72}", "$description": "Glass fill"},
+    "glass-modal": {"$value": "{color.white-a92}", "$description": "Glass fill of the modal level (glass-modal): the popover at 92%"},
     "glass-border": {"$value": "{color.char-620-a35}", "$description": "Glass edge"},
     "glass-highlight": {"$value": "{color.white-a60}", "$description": "Glass top highlight"},
     "glass-shadow": {"$value": "{color.char-300-a18}", "$description": "Glass drop shadow"},

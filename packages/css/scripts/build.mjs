@@ -30,7 +30,7 @@ import path from "node:path"
 import { placeholders, renderAllStories } from "../../../scripts/stories.mjs"
 import { FAVICON, themeColors } from "./brand-assets.mjs"
 import { renderCheckedSheet, renderHashFile, sha256Hex, SHEET_HASH_FILE, SHEET_MODULE, SHEET_SOURCE } from "./checked-sheet.mjs"
-import { EMBEDDED_SHEET_OUTPUT, embedSheetFromDist } from "./embed-sheet.mjs"
+import { compactSpaces, EMBEDDED_SHEET_OUTPUT, embedSheetFromDist } from "./embed-sheet.mjs"
 import { writeFonts } from "./fonts.mjs"
 
 const root = path.resolve(import.meta.dirname, "..")
@@ -59,7 +59,7 @@ execFileSync(process.execPath, [cli, "-i", path.join(root, "src/tankster.css"), 
   stdio: ["ignore", "ignore", "inherit"],
 })
 // Tailwind's own licence banner (MIT) is kept: its notice must stay in every copy (NOTICE).
-const css = readFileSync(compiled, "utf8").trimEnd()
+const css = compactSpaces(readFileSync(compiled, "utf8").trimEnd())
 rmSync(compiled)
 writeFileSync(path.join(dist, "tankster.css"), `${banner("Ember Glass, compiled with Tailwind CSS 4")}${css}\n${versionRule}`)
 
@@ -80,7 +80,7 @@ writeFileSync(
 
 // 2b. The JSON-LD helper for the public head recipe (no dependencies; see src/jsonld.mjs).
 for (const file of ["jsonld.mjs", "jsonld.d.mts", "ui-checks.mjs", "ui-checks.d.mts"]) copyFileSync(path.join(root, "src", file), path.join(dist, file))
-// The spark: the player, its types, and the approved lightning's shapes it draws (made by the private logo engine).
+// The spark: the player, its types, and the approved lightning's shapes it draws.
 copyFileSync(path.join(root, "src", "spark", "player.mjs"), path.join(dist, "spark.mjs"))
 copyFileSync(path.join(root, "src", "spark", "player.d.mts"), path.join(dist, "spark.d.mts"))
 mkdirSync(path.join(dist, "spark"), { recursive: true })

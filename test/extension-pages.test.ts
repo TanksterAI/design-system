@@ -1,4 +1,4 @@
-// Chrome extension pages (browser-relay's popup and settings page) get a stylesheet Chrome injects
+// Chrome extension pages (a product's popup and settings page) get a stylesheet Chrome injects
 // itself, `body { font-family: <its UI font>; font-size: 75% }`, unlayered, so it beats every layer of
 // tankster.css. The stylesheet restates the body's type outside its layers so those pages keep Geist
 // and the 16 px base like any other page. test/browser/extension-pages.browser.test.ts checks the

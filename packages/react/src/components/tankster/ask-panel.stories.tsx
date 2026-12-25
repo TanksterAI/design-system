@@ -57,7 +57,7 @@ export const AnsweredAndWaiting: Story = {
       <AskPanel
         heading="Ask about this request"
         exchanges={[
-          { question: "Which apps will stop?", answer: "Three: the Sentry relay, the Incident Bridge and the blog." },
+          { question: "Which apps will stop?", answer: "Three: the API, the job runner and the blog." },
           { question: "Will the database stop too?" },
         ]}
         remaining={1}

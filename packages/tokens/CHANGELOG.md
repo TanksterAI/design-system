@@ -1,5 +1,26 @@
 # @tanksterai/tokens
 
+## 1.13.2
+
+### Patch Changes
+
+- 8d0299b: Comments and older changelog entries no longer carry names that belong to other work, and the names test now reads spaced, three-word and in-hyphen forms.
+
+## 1.13.1
+
+### Patch Changes
+
+- 4e3ad6a: The agent guide, sample content, generated recipes, comments and changelogs now use generic names in their examples.
+- c445ee6: Update lucide-react to 1.84.0 and tailwind-merge to 3.7.1.
+
+## 1.13.0
+
+### Minor Changes
+
+- 63c0a21: Document and test a three-level glass scale: surface, popover and modal. `glass` is the popover level and is unchanged. New `glass-surface` (the glass fill and edge with no blur, for panels that are part of the page) and `glass-modal` (the popover at 92% with a 24 px blur, for dialogs and sheets over a scrim) join it, with two new tokens, `--glass-modal` and `--glass-blur-modal`. Blur is reserved for the two overlay levels, a test holds every backdrop blur to 24 px and saturation to 160%, and every level keeps the same four fallbacks (no backdrop-filter, reduced transparency, more contrast, forced colours). Text on each level is held to 4.5:1 over the brightest glow and over a dialog's scrim.
+  
+  `tankster.css` no longer carries the spaces Tailwind's minifier leaves after commas and around `*` and `/` inside `var()` values, so the new levels fit the existing size budget. No declaration changed.
+
 ## 1.12.1
 
 ### Patch Changes
@@ -85,7 +106,7 @@ No changes in this release.
 
 ### Minor Changes
 
-- 014dd77: Console building blocks, for operator consoles (the Rhapsode Console first):
+- 014dd77: Console building blocks, for operator consoles (an operator console first):
   - `StatGroup` and `Stat`: headline numbers as a description list; a change says its direction in words ("Up:", "Down:", "No change:") and its tone says whether that is good. The value rises in once.
   - `Table` (with `TableHeader`, `TableBody`, `TableFooter`, `TableRow`, `TableHead`, `TableCell`, `TableCaption`), after shadcn/ui's: the container is a named region that takes focus, so a wide table scrolls sideways from the keyboard. A sortable `TableHead` takes `sortHref` and `sort`: a link with a direction glyph, and `aria-sort`. A selected row is `data-state="selected"`.
   - `Empty` (with `EmptyHeader`, `EmptyMedia`, `EmptyTitle`, `EmptyDescription`, `EmptyContent`), after shadcn/ui's.
@@ -111,7 +132,7 @@ No changes in this release.
 
 ### Minor Changes
 
-- c5a1d77: `Actions`, a row of buttons that keeps them apart on one line and when it wraps (`justify`: start, end, between; the primary action first), with its recipe `tankster-building-blocks--action-row`. Night Ledger shipped two buttons loose in a paragraph that touched on a phone; every product now uses this instead.
+- c5a1d77: `Actions`, a row of buttons that keeps them apart on one line and when it wraps (`justify`: start, end, between; the primary action first), with its recipe `tankster-building-blocks--action-row`. Two buttons loose in a paragraph touched on a phone in one product; every product now uses this instead.
   
   A layout gate on every recipe: controls at least `--space-2` apart and never overlapping, every target at least 24 by 24 px (WCAG 2.5.8), and whole screens reflowing to 320 px (WCAG 1.4.10; the 360 px extension popups keep their own popup gate). Open dialogs and open `<details>` are measured too. It found and fixed:
   - `CollapsibleTrigger` was 20 px tall. It is now at least 24 px.

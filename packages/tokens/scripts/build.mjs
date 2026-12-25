@@ -2,7 +2,7 @@
 //
 //   dist/tokens.css    The Ember Glass names (shadcn/ui's, plus the glass and Tankster roles) and the
 //                      shared scales, for dark (the default) and light.
-//   dist/tankster.css  The --tk-* migration aliases (the names TanksterAI/design-tokens used), written
+//   dist/tankster.css  The --tk-* migration aliases (the names design-tokens used), written
 //                      as literal values in every theme block, never as var() on :root, so a theme set
 //                      on any element re-resolves them there.
 //   dist/tokens.json   The same values, resolved, for tests, agents and design tools.

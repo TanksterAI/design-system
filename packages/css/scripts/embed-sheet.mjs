@@ -1,6 +1,6 @@
 // The embedded sheet: dist/tankster.css with the Geist and Geist Mono faces inside it as woff2 data URLs,
 // so one file is the whole typeface and needs no request. This is the sheet the consumers vendor
-// (mcp-workers' scripts/vendor-ember-glass.mjs builds the same bytes from tankster.css and fonts.css); the
+// (a consumer can also build the same bytes from tankster.css and fonts.css); the
 // build writes it as dist/tankster.embedded.css, beside the unchanged tankster.css and fonts.css.
 //
 // The layout is fixed: tankster.css, one newline, then each licence (fonts/LICENSE-Geist.txt and
@@ -62,6 +62,35 @@ function* runs(text, file) {
     yield { type, text: text.slice(i, end) }
     i = end
   }
+}
+
+/**
+ * Takes out the spaces a compiled stylesheet does not need and Tailwind's minifier leaves inside var() values:
+ * after a comma, and around the * and / of a calc(). Strings, url()s, comments and escapes are left alone (`.a\\, b`
+ * is a class and its descendant). No declaration, fallback or vendor prefix goes, as a second minifier would do
+ * (it drops -webkit-backdrop-filter, which Safari before 18 needs).
+ *
+ * @param {string} text
+ * @returns {string}
+ */
+export function compactSpaces(text) {
+  let out = ""
+  let code = ""
+  // A run of code is put back together first, so a pattern can see past the single characters runs() yields.
+  const flush = () => {
+    out += code.replace(/(\\[\s\S])|, +| ([*/]) (?=-?\.?\d|(?:var|calc)\()/g, (_, escape, sign) => escape ?? sign ?? ",")
+    code = ""
+  }
+  for (const run of runs(text, "tankster.css")) {
+    if (run.type === "other") {
+      code += run.text
+      continue
+    }
+    flush()
+    out += run.text
+  }
+  flush()
+  return out
 }
 
 /**

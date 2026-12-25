@@ -328,7 +328,7 @@ test("the layout invariants catch what they are meant to catch", () => {
     return document.body
   }
   const btn = (t: string) => `<button data-slot="button" class="inline-flex h-10 items-center px-4">${t}</button>`
-  // Night Ledger's bug: two buttons loose in a paragraph, wrapped onto two lines in a narrow column.
+  // A bug one product shipped: two buttons loose in a paragraph, wrapped onto two lines in a narrow column.
   expect(crowding(mount(`<p class="w-[300px]">${btn("Use the free calculators")} ${btn("Read the rules")}</p>`), 8).some((p) => /apart/.test(p))).toBe(true)
   // Playwright sends the function by its source text: rebuilt from it, it must give the same answer.
   const rebuilt = new Function(`return (${layoutProblems.toString()})`)() as typeof layoutProblems
