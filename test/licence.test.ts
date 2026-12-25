@@ -143,6 +143,6 @@ describe("the runners", () => {
         expect(job, `${f}: ${job.split("\n")[0]}`).toMatch(/\n {4}with:\n(?: {6}[^\n]*\n)* {6}runs-on: ubuntu-latest\n/)
       }
     }
-    expect(calls).toBe(5)
+    expect(calls).toBe(6)
   })
 })
