@@ -1,4 +1,4 @@
-// This repository and its packages are public. Two checks keep other repositories' names out of what is
+// The packages leave this repository, and its history has been public. Two checks keep other repositories' names out of what is
 // committed and what is packed (after `npm run build`). It reads every tracked text file (lockfiles apart)
 // and every file `npm pack` would put in each package, as it is on disk:
 //
@@ -100,7 +100,7 @@ describe("public names", () => {
     const found = read.flatMap((file) => {
       const text = readFileSync(path.join(ROOT, file), "utf8")
       const names = [...privateReferences(text), ...removedIn(text, file)]
-      // The names are not printed: CI logs are public.
+      // The names are not printed: CI logs are read more widely than this file.
       return names.length ? [`${file}: ${names.length}`] : []
     })
     expect(found).toEqual([])

@@ -1,4 +1,4 @@
-// The repository is public, and its licence is source-available, not open source: the code may be
+// The licence is source-available, not open source, whether or not the repository is public: the code may be
 // read, and used only for Tankster AI Ltd's own products; the names and marks are never licensed.
 // Every package ships the same LICENSE and NOTICE, so a package installed alone says the same.
 import { execFileSync } from "node:child_process"
@@ -104,34 +104,25 @@ describe("the licence", () => {
 })
 
 describe("the runners", () => {
-  test("every job asks for GitHub-hosted runners: free for a public repository, and the fallback never serves one", async () => {
-    const { readdirSync } = await import("node:fs")
-    const dir = path.join(ROOT, ".github/workflows")
-    for (const f of readdirSync(dir).filter((n) => n.endsWith(".yml"))) {
-      const text = readFileSync(path.join(dir, f), "utf8")
-      expect(text, f).not.toMatch(/runs-on:\s*\$\{\{\s*vars\.CI_RUNNER/)
-    }
-    for (const f of ["security.yml", "workflows-lint.yml"]) {
-      expect(readFileSync(path.join(dir, f), "utf8"), f).toMatch(/\n {6}runs-on: ubuntu-latest\n/)
-    }
-  })
+  // The organisation's CI_RUNNER variable chooses the runner pool; unset, it is a GitHub-hosted runner.
+  const RUNNER = "${{ vars.CI_RUNNER || 'ubuntu-latest' }}"
 
-  test("every job-level GitHub-hosted runner says hosted-only, as the organisation's runner lint requires", async () => {
+  test("every job-level runner follows CI_RUNNER, with ubuntu-latest when it is unset", async () => {
     const { readdirSync } = await import("node:fs")
     const dir = path.join(ROOT, ".github/workflows")
     let seen = 0
     for (const f of readdirSync(dir).filter((n) => n.endsWith(".yml"))) {
-      // Every job-level runs-on, whatever it says, must be exactly ubuntu-latest with the marker: a
-      // block scalar or an expression on the next line (vars.CI_RUNNER, an input) fails here.
+      // Every job-level runs-on must be exactly the expression: a fixed label, a block scalar or an
+      // expression on the next line fails here.
       for (const line of readFileSync(path.join(dir, f), "utf8").split("\n").filter((l) => /^ {4}runs-on:/.test(l))) {
         seen++
-        expect(line, f).toMatch(/^ {4}runs-on: ubuntu-latest # hosted-only: /)
+        expect(line, f).toBe(`    runs-on: ${RUNNER}`)
       }
     }
     expect(seen).toBeGreaterThan(10)
   })
 
-  test("every call to a shared workflow passes a GitHub-hosted runner, so none follows CI_RUNNER", async () => {
+  test("every call to a shared workflow passes the same runner", async () => {
     const { readdirSync } = await import("node:fs")
     const dir = path.join(ROOT, ".github/workflows")
     let calls = 0
@@ -140,7 +131,8 @@ describe("the runners", () => {
       for (const job of readFileSync(path.join(dir, f), "utf8").split(/\n(?= {2}[\w-]+:\n)/)) {
         if (!/\n {4}uses: TanksterAI\/\.github\//.test(job)) continue
         calls++
-        expect(job, `${f}: ${job.split("\n")[0]}`).toMatch(/\n {4}with:\n(?: {6}[^\n]*\n)* {6}runs-on: ubuntu-latest\n/)
+        const inputs = /\n {4}with:\n((?: {6}[^\n]*(?:\n|$))+)/.exec(job)?.[1] ?? ""
+        expect(inputs.split("\n"), `${f}: ${job.split("\n")[0]}`).toContain(`      runs-on: ${RUNNER}`)
       }
     }
     expect(calls).toBe(6)
