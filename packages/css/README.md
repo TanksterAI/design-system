@@ -19,7 +19,7 @@ Private, on GitHub Packages. Source-available, not open source: see LICENSE and 
 
 ## The logo kit
 
-`@tanksterai/css/brand/*` holds the Tankster AI logo and the twenty product logos. `brand/index.json` lists every
+`@tanksterai/css/brand/*` holds the Tankster AI logo and fourteen product logos. `brand/index.json` lists every
 file in the package (its path under `brand/`) and what it is for.
 
 - `brand/svg/master/`: the lightning T (`mark.svg`, plus one-colour `mark-ember`, `mark-white`, `mark-black`), the
