@@ -1,5 +1,11 @@
 # @tanksterai/tokens
 
+## 1.14.0
+
+### Patch Changes
+
+- f09f9b6: Build the stylesheet with Tailwind CSS 4.3.5.
+
 ## 1.13.2
 
 ### Patch Changes
