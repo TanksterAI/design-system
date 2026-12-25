@@ -13,7 +13,7 @@ An npm workspace of three packages, released together by Changesets (a fixed gro
 
 ## What belongs here, and what belongs in a product
 
-Products (the MCP front door, Browser Relay, mcp-commerce, the website, Quarterdeck) have no CSS of their own: the front door's build fails on any class the package lacks. So the line is drawn by what a thing is, not by who needs it first.
+Products (extensions, Worker pages, React apps, the website) have no CSS of their own: a product's build fails on any class the package lacks. So the line is drawn by what a thing is, not by who needs it first.
 
 | Here | In the product |
 | --- | --- |

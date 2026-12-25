@@ -281,7 +281,7 @@ function typeTokens(families) {
         note: "Geist, self-hosted (SIL OFL 1.1). Headings are semibold and tight; the outcome title is the largest text a screen shows.",
         styles: [
           from("outcome-title", "tankster/outcome.tsx", ["text-2xl", "font-semibold", "tracking-tight"], { fontSize: size("2xl").fontSize, lineHeight: size("2xl").lineHeight, fontWeight: weight("semibold"), letterSpacing: tight, sample: "Approved" }, "The outcome of a flow, often the page's main heading"),
-          from("card-title", "ui/card.tsx", ["text-lg", "leading-snug", "font-semibold", "tracking-tight"], { fontSize: size("lg").fontSize, lineHeight: leading("snug"), fontWeight: weight("semibold"), letterSpacing: tight, sample: "Browser Relay" }, "A card's title"),
+          from("card-title", "ui/card.tsx", ["text-lg", "leading-snug", "font-semibold", "tracking-tight"], { fontSize: size("lg").fontSize, lineHeight: leading("snug"), fontWeight: weight("semibold"), letterSpacing: tight, sample: "Example Relay" }, "A card's title"),
           from("status-title", "tankster/status-indicator.tsx", ["text-lg", "leading-tight", "font-semibold"], { fontSize: size("lg").fontSize, lineHeight: leading("tight"), fontWeight: weight("semibold"), sample: "Connected" }, "A status headline beside its dot"),
         ],
       },

@@ -20,8 +20,8 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 const ROWS = [
-  ["Browser Relay", "Online", "2 min ago"],
-  ["Front door", "Online", "9 min ago"],
+  ["Sync service", "Online", "2 min ago"],
+  ["API gateway", "Online", "9 min ago"],
   ["Website", "Paused", "1 h ago"],
 ]
 

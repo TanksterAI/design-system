@@ -1,7 +1,8 @@
 // The checked sheet: dist/tankster.css as a TypeScript module, so that a consumer can vendor the same
 // bytes a reviewer can verify. dist/tankster.css.sha256 holds the sheet's hash in sha256sum format.
 //
-// The module's first line is the header TanksterAI/cerberus-review reads (worker/src/generated.js): it names
+// The module's first line is the header an automated code reviewer reads (its opening marker word is fixed by
+// that reader, so it stays as it is: renaming it would stop the sheet being recognised). It names
 // the generator, the source, the version and body-sha256, the sha256 of EVERY BYTE AFTER THAT LINE. The
 // release anchor is the same hash in dist/SHA256SUMS at the repository root, as
 // "<hex>  ember-glass-sheet@<version>", committed with the release (scripts/write-anchor.mjs).
@@ -86,7 +87,7 @@ export const renderHashFile = (hash) => `${hash}  ${SHEET_SOURCE}\n`
  */
 export function verifyCheckedSheet(moduleText) {
   const first = HEADER.exec(moduleText.slice(0, moduleText.indexOf("\n")))
-  if (!first) return { ok: false, reason: "no cerberus-generated header on the first line" }
+  if (!first) return { ok: false, reason: "no generated-file header on the first line" }
   if (sha256Hex(afterFirstLine(moduleText)) !== first[2]) return { ok: false, reason: "the module does not match the body-sha256 of its first line" }
   const header = /^\/\/ Body sha256: ([0-9a-f]{64})$/m.exec(moduleText)
   if (!header) return { ok: false, reason: "no body hash in the header" }

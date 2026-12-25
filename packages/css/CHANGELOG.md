@@ -1,5 +1,18 @@
 # @tanksterai/css
 
+## 1.13.2
+
+### Patch Changes
+
+- 8d0299b: Comments and older changelog entries no longer carry names that belong to other work, and the names test now reads spaced, three-word and in-hyphen forms.
+
+## 1.13.1
+
+### Patch Changes
+
+- 4e3ad6a: The agent guide, sample content, generated recipes, comments and changelogs now use generic names in their examples.
+- c445ee6: Update lucide-react to 1.84.0 and tailwind-merge to 3.7.1.
+
 ## 1.13.0
 
 ### Minor Changes
@@ -44,7 +57,7 @@
 
 ### Patch Changes
 
-- 6e1ff00: The checked sheet module (`tankster.css.ts`) now starts with a `cerberus-generated` header naming the sha256 of every byte after it, and the repository commits the same hash as the release anchor in `dist/SHA256SUMS`, so a reviewer can verify a vendored copy. The embedded sheet no longer rewrites an apostrophe inside a font name, and no longer reads a `/*` inside an unquoted `url()` as a comment. The built stylesheets are unchanged by this.
+- 6e1ff00: The checked sheet module (`tankster.css.ts`) now starts with a generated-file header naming the sha256 of every byte after it, and the repository commits the same hash as the release anchor in `dist/SHA256SUMS`, so a reviewer can verify a vendored copy. The embedded sheet no longer rewrites an apostrophe inside a font name, and no longer reads a `/*` inside an unquoted `url()` as a comment. The built stylesheets are unchanged by this.
 
 ## 1.10.0
 
@@ -66,7 +79,7 @@
 
 ### Minor Changes
 
-- 7cb7e42: Add the Ember spark as a package: `@tanksterai/css/spark` (a small player, `createSpark`) and `@tanksterai/css/spark/bolts.json` (twelve strikes of the approved lightning, written by the logo engine as data). The drawing's CSS (`spark-glow`, `spark-core`, streak, after-images, flare, sparks and the overlay) now lives in the theme, and the page-transition pill stretches and flares on its way. Nothing is drawn under reduced motion or in forced colours, and the player writes no style attribute.
+- 7cb7e42: Add the Ember spark as a package: `@tanksterai/css/spark` (a small player, `createSpark`) and `@tanksterai/css/spark/bolts.json` (twelve strikes of the approved lightning, written once as data). The drawing's CSS (`spark-glow`, `spark-core`, streak, after-images, flare, sparks and the overlay) now lives in the theme, and the page-transition pill stretches and flares on its way. Nothing is drawn under reduced motion or in forced colours, and the player writes no style attribute.
 
 ## 1.8.0
 
@@ -97,7 +110,7 @@
 
 ### Minor Changes
 
-- e9232ce: Add the factory-floor parts: `FloorGrid`, `FloorCorner`, `FloorStation`, `FloorLine`, `FloorCell` and `WorkToken` (work moving through stations, each state said in words first), `LineStrip` (a line at a glance for a phone), `BudgetRibbon` and `BudgetItem` (allowances led by the next wall), `Scrubber` (a replay control on a native range input), and `CommandBar`, `Plan`, `PlanStep` and `ContextPane` (asking an agent and the numbered plan it returns). The forced-colours focus rule covers the new focusable parts.
+- e9232ce: Add the floor parts: `FloorGrid`, `FloorCorner`, `FloorStation`, `FloorLine`, `FloorCell` and `WorkToken` (work moving through stations, each state said in words first), `LineStrip` (a line at a glance for a phone), `BudgetRibbon` and `BudgetItem` (allowances led by the next wall), `Scrubber` (a replay control on a native range input), and `CommandBar`, `Plan`, `PlanStep` and `ContextPane` (asking an agent and the numbered plan it returns). The forced-colours focus rule covers the new focusable parts.
 - 467877e: Add the frame of a public website: `SiteHeader`, `SiteBrand`, `SiteNav` and `SiteNavLink`, `SiteFooter` (`SiteFooterText`, `SiteFooterLinks`, `SiteFooterLink`) and `PageHeader` (`PageEyebrow`, `PageTitle`, `PageLede`).
   
   - On a phone the header's links fold into a Menu button that opens a native popover (no script; it closes on Escape or a click outside and returns focus to the button). From `md` up they sit in a row. Every link is a 44 px target on a phone. The current page is `aria-current="page"` and is heavier and underlined, never colour alone. A page has one `SiteNav`: its menu has the fixed id `site-menu`.
@@ -121,7 +134,7 @@
 
 ### Minor Changes
 
-- 014dd77: Console building blocks, for operator consoles (the Rhapsode Console first):
+- 014dd77: Console building blocks, for operator consoles (an operator console first):
   - `StatGroup` and `Stat`: headline numbers as a description list; a change says its direction in words ("Up:", "Down:", "No change:") and its tone says whether that is good. The value rises in once.
   - `Table` (with `TableHeader`, `TableBody`, `TableFooter`, `TableRow`, `TableHead`, `TableCell`, `TableCaption`), after shadcn/ui's: the container is a named region that takes focus, so a wide table scrolls sideways from the keyboard. A sortable `TableHead` takes `sortHref` and `sort`: a link with a direction glyph, and `aria-sort`. A selected row is `data-state="selected"`.
   - `Empty` (with `EmptyHeader`, `EmptyMedia`, `EmptyTitle`, `EmptyDescription`, `EmptyContent`), after shadcn/ui's.
@@ -147,7 +160,7 @@
 
 ### Minor Changes
 
-- c5a1d77: `Actions`, a row of buttons that keeps them apart on one line and when it wraps (`justify`: start, end, between; the primary action first), with its recipe `tankster-building-blocks--action-row`. Night Ledger shipped two buttons loose in a paragraph that touched on a phone; every product now uses this instead.
+- c5a1d77: `Actions`, a row of buttons that keeps them apart on one line and when it wraps (`justify`: start, end, between; the primary action first), with its recipe `tankster-building-blocks--action-row`. Two buttons loose in a paragraph touched on a phone in one product; every product now uses this instead.
   
   A layout gate on every recipe: controls at least `--space-2` apart and never overlapping, every target at least 24 by 24 px (WCAG 2.5.8), and whole screens reflowing to 320 px (WCAG 1.4.10; the 360 px extension popups keep their own popup gate). Open dialogs and open `<details>` are measured too. It found and fixed:
   - `CollapsibleTrigger` was 20 px tall. It is now at least 24 px.
@@ -193,7 +206,7 @@
 
 ### Patch Changes
 
-- 50dc9e8: Keep Geist and the 16 px base on Chrome extension pages. Chrome injects `body { font-family: …; font-size: 75% }` into every extension page as an unlayered stylesheet, which beat the base layer's body type, so browser-relay's popup and settings page showed Chrome's UI font at 12 px. `tankster.css` now restates the body's font family and size outside its layers. Pages that do not set type on `<body>` render the same as before. A type utility on `<body>`, or a product's own `body` font or size rule, now loses to it: set type on a wrapper inside `<body>` (the agent guide says so).
+- 50dc9e8: Keep Geist and the 16 px base on Chrome extension pages. Chrome injects `body { font-family: …; font-size: 75% }` into every extension page as an unlayered stylesheet, which beat the base layer's body type, so an extension's popup and settings page showed Chrome's UI font at 12 px. `tankster.css` now restates the body's font family and size outside its layers. Pages that do not set type on `<body>` render the same as before. A type utility on `<body>`, or a product's own `body` font or size rule, now loses to it: set type on a wrapper inside `<body>` (the agent guide says so).
 
 ## 1.0.1
 

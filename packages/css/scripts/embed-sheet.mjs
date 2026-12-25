@@ -1,6 +1,6 @@
 // The embedded sheet: dist/tankster.css with the Geist and Geist Mono faces inside it as woff2 data URLs,
 // so one file is the whole typeface and needs no request. This is the sheet the consumers vendor
-// (mcp-workers' scripts/vendor-ember-glass.mjs builds the same bytes from tankster.css and fonts.css); the
+// (a consumer can also build the same bytes from tankster.css and fonts.css); the
 // build writes it as dist/tankster.embedded.css, beside the unchanged tankster.css and fonts.css.
 //
 // The layout is fixed: tankster.css, one newline, then each licence (fonts/LICENSE-Geist.txt and
