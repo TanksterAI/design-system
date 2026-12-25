@@ -38,10 +38,11 @@ const REMOVED = new Set([
   "fc36a5e7716d67bb1aba12cb69b99073cabdb4328938b297c8595d753cb045b9",
   "fe1eda56c2aaacfa4bc7fe37bda9132bcabaca73010521efd06c7a9707937ef9",
 ])
-// A product's public name that holds a word still listed above. Only the whole name is let through: the word alone,
-// or beside anything else, is still counted. A reference to a repository of the same name is checked on its own.
+// A product's public name that holds a word still listed above. Only that name standing alone, or as one of its own
+// logo video names, is let through: the word alone, or in a longer identifier (joined by a hyphen or underscore), is
+// still counted. A reference to a repository of the same name is checked on its own.
 // The pattern is put together from parts, so that this file does not hold the word it lets through.
-const PUBLIC_PRODUCT_NAME = new RegExp(["(?<![a-z0-9])cer", "berus[ -]review(?![a-z0-9])"].join(""), "g")
+const PUBLIC_PRODUCT_NAME = new RegExp(["(?<![a-z0-9_-])cer", "berus[ -]review(?:-lockup-(?:once|loop)(?:-light)?)?(?![a-z0-9_-])"].join(""), "g")
 const SKIP = /(^|\/)package-lock\.json$|\.(png|jpe?g|gif|webp|ico|woff2?)$/
 
 const run = (command: string, args: string[], cwd: string) => execFileSync(command, args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })
@@ -120,6 +121,12 @@ describe("public names", () => {
     expect(removedIn("Cerberus Review, cerberus-review, Keymaster, Night Ledger, night-ledger and QuarterDeck", "a.md")).toEqual([])
     // The word on its own, or in a longer word or another name, is still counted.
     for (const text of [word, `${word}-reviewer`, `${word} and review`, `old-${word}`, `Cerberus Review by ${word}`]) expect(removedIn(text, "a.md")).toContain(word)
+    // Its own asset names pass. A longer identifier built around the name does not.
+    const name = `${word}-review`
+    for (const file of ["once", "loop", "once-light", "loop-light"].map((kind) => `motion/${name}-lockup-${kind}.mp4`)) expect(removedIn(file, "a.md")).toEqual([])
+    expect(removedIn(`"svg/products/${name}/symbol.svg"`, "a.md")).toEqual([])
+    for (const text of [`old-${name}`, `${name}-config`, `old_${name}`, `${name}_key`, `--${name}`, `${name}-lockup`, `${name}-lockup-once-extra`, `old-${name}-lockup-once`])
+      expect(removedIn(text, "a.md"), text).toContain(word)
     // Four other private products, by hash: their names are not written here.
     for (const blocked of [
       "e264ac70af4ff804ccf8f5e2fd126bdbfe149e6ca8d28875dfead4bd591d5391",
