@@ -1,5 +1,5 @@
 // The Tankster AI logo kit, on the built @tanksterai/css (dist/brand). The kit is generated outside this repository
-// by the private logo engine; these checks hold whatever it writes. Every file is listed in index.json with
+// by the private logo generator; these checks hold whatever it writes. Every file is listed in index.json with
 // its use; nothing runs script or reaches the network; stills never move; every moving file plays once, stops under
 // prefers-reduced-motion and falls back to its still; sizes stay small enough for a page or an <img>. The products'
 // moving files (src/brand/once) and the repeating ones (src/brand/loop) stay out of the package and keep the same rules.
