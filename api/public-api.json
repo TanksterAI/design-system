@@ -1100,6 +1100,7 @@
     "components-meter--tones",
     "components-segmented--default",
     "components-segmented--disabled",
+    "components-segmented--surface",
     "components-switch--labelled",
     "components-switch--right-to-left",
     "components-switch--states",
@@ -2056,6 +2057,13 @@
       "props": {
         "legend": {
           "optional": false
+        },
+        "level": {
+          "optional": true,
+          "values": [
+            "popover",
+            "surface"
+          ]
         }
       }
     },

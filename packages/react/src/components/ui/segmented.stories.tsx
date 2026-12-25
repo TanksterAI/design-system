@@ -43,6 +43,17 @@ export const Default: Story = {
   },
 }
 
+// A choice that is part of the page: the surface level of the glass scale, which never blurs.
+export const Surface: Story = {
+  args: { level: "surface" },
+  render: Default.render,
+  play: async (context) => {
+    const group = within(context.canvasElement).getByRole("group", { name: "Show products for" })
+    await expect(getComputedStyle(group).backdropFilter).toBe("none")
+    await Default.play?.(context)
+  },
+}
+
 export const Disabled: Story = {
   render: (args) => (
     <Segmented {...args}>

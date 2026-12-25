@@ -1,0 +1,10 @@
+{
+  "base": "ca81e942a0bd3a7e3f40611f7b6e2d5c3b829851",
+  "reviewer": "independent Claude review agent (not the author)",
+  "date": "2026-12-25",
+  "finding": "Two added pictures of the Segmented surface story, dark and light, match the default pill in shape, text, chosen item and focus ring; only the pill's shadow and backdrop saturation differ, as the surface level specifies.",
+  "changes": {
+    "test/browser/__screenshots__/visual.browser.test.tsx/components-segmented-surface-dark-chromium-linux.png": "added..241de1862586fba494db4e56286a137eb1c0ced7",
+    "test/browser/__screenshots__/visual.browser.test.tsx/components-segmented-surface-light-chromium-linux.png": "added..f3c59f4a1b5da6897e46f523058d5b19e21da051"
+  }
+}
