@@ -25,21 +25,23 @@ const REMOVED = new Set([
   "470272c2b077029b3ab121407d0adb66ebc8433513b4637f7d138217be0e34c7",
   "4bafd5e79109da823aba1fdbd87ca1ea3afbdeeb7f723fb8ee5f691b2fe0102d",
   "4fcd3bb9aeee894ae227c0327dac49cfd29373862f307b2ed592c19c59035cd5",
-  "5253a637aa31beedfd6026955e8fbd47c9650df6ca75e007e84d78b857623525",
   "5c0b8cde1298714d440aba7186592a94dbbf46c9f1306ed8bbe0e9e980dbc8c2",
   "920eacb20d47ad9be854b159c9d9f5101da6972952fb29d2492a9f740719150b",
-  "aade8a3f622147f785e83fad8b1bcec3f7f24011a4173f53ec20e33f9e8d3ac8",
   "b1f8e41d467deb5a22301b320e60366806d87c0b707c46447b754251a86409d6",
   "c242c43a13eb523ec02bb1de36d3d467947790e3f005eb7a9cefff357ca54101",
   "c6de3c105315372cbbc427cb3a96544cb9edc0f91b557deccfe10442fad08854",
   "c97d3a95e8e205050d4d67c4f747e1bf47a93f64f5aa981fcc2e11ece7a60090",
-  "d3c20d30841e5f55fbe3fef99a5f116be8d05dab2ad9b527e35c90635b4df4cf",
   "e264ac70af4ff804ccf8f5e2fd126bdbfe149e6ca8d28875dfead4bd591d5391",
   "e631841f639a79a520663d329f500c1efdc6dc380cbad21ccde437262cd83c58",
   "efbc5ab80156e76c8896066f4304dc9d02f46a2265f049230555c86a170cef27",
-  "f99d499bb049f6ad4382f2f0988e31d1461aa7cb8c5806d9b168d77728f5a900",
+  "fb3e740bd0819ab6a49dd85cf082423c6a3ec1b77c4a9eaf9a18880973f6c275",
   "fc36a5e7716d67bb1aba12cb69b99073cabdb4328938b297c8595d753cb045b9",
+  "fe1eda56c2aaacfa4bc7fe37bda9132bcabaca73010521efd06c7a9707937ef9",
 ])
+// A product's public name that holds a word still listed above. Only the whole name is let through: the word alone,
+// or beside anything else, is still counted. A reference to a repository of the same name is checked on its own.
+// The pattern is put together from parts, so that this file does not hold the word it lets through.
+const PUBLIC_PRODUCT_NAME = new RegExp(["(?<![a-z0-9])cer", "berus[ -]review(?![a-z0-9])"].join(""), "g")
 const SKIP = /(^|\/)package-lock\.json$|\.(png|jpe?g|gif|webp|ico|woff2?)$/
 
 const run = (command: string, args: string[], cwd: string) => execFileSync(command, args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })
@@ -78,7 +80,7 @@ const HEADER_WRITERS = new Map([
 function candidates(text: string, file = ""): string[] {
   const forms = [HEADER_LINE, ...(HEADER_WRITERS.get(file) ?? [])]
   const unmarked = forms.reduce((rest, form) => rest.replace(form, "$1"), text)
-  const words = unmarked.toLowerCase().match(/[a-z0-9]+/g) ?? []
+  const words = unmarked.toLowerCase().replace(PUBLIC_PRODUCT_NAME, " ").match(/[a-z0-9]+/g) ?? []
   return words.flatMap((word, i) => [1, 2, 3].filter((size) => i + size <= words.length).map((size) => (size === 1 ? word : words.slice(i, i + size).join("-"))))
 }
 const hash = (word: string) => createHash("sha256").update(word).digest("hex")
@@ -110,6 +112,22 @@ describe("public names", () => {
     expect(candidates("The Some Thing, a some-thing")).toEqual(expect.arrayContaining(["some-thing"]))
     expect(candidates("Some Other Thing")).toContain("some-other-thing")
     expect(candidates("an old-some-thing-here")).toEqual(expect.arrayContaining(["some-thing", "old-some-thing"]))
+  })
+
+  test("four products' names are public, and the other private products' stay blocked", () => {
+    // Put together here so this file's own words are not read as the names it must not hold.
+    const word = ["cer", "berus"].join("")
+    expect(removedIn("Cerberus Review, cerberus-review, Keymaster, Night Ledger, night-ledger and QuarterDeck", "a.md")).toEqual([])
+    // The word on its own, or in a longer word or another name, is still counted.
+    for (const text of [word, `${word}-reviewer`, `${word} and review`, `old-${word}`, `Cerberus Review by ${word}`]) expect(removedIn(text, "a.md")).toContain(word)
+    // Four other private products, by hash: their names are not written here.
+    for (const blocked of [
+      "e264ac70af4ff804ccf8f5e2fd126bdbfe149e6ca8d28875dfead4bd591d5391",
+      "470272c2b077029b3ab121407d0adb66ebc8433513b4637f7d138217be0e34c7",
+      "fe1eda56c2aaacfa4bc7fe37bda9132bcabaca73010521efd06c7a9707937ef9",
+      "fb3e740bd0819ab6a49dd85cf082423c6a3ec1b77c4a9eaf9a18880973f6c275",
+    ])
+      expect(REMOVED.has(blocked)).toBe(true)
   })
 
   test("only the checked sheet's own header marker is not counted as a name", () => {

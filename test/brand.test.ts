@@ -39,14 +39,18 @@ test("index.json lists every packaged file (SVG, PNG and ICO) with its use, and 
 const PRODUCTS = [
   "adlc",
   "attache",
+  "cerberus-review",
   "currency-harness",
   "dionysus",
   "docket",
   "egress-proxy",
   "grit",
   "horae",
+  "keymaster",
   "mcp-trust",
+  "night-ledger",
   "portfolio-watch",
+  "quarterdeck",
   "skillscan",
   "stratum",
   "tankster-ui",
@@ -55,7 +59,7 @@ const PRODUCTS = [
 
 const MASTER = ["mark", "mark-ember", "mark-white", "mark-black", "tile", "avatar-square", "avatar-circle", "lockup", "stacked"];
 
-test("the kit has the company logo's parts and all fourteen public products", () => {
+test("the kit has the company logo's parts and all eighteen public products", () => {
   for (const f of [
     ...MASTER,
     ...["mark", "lockup", "stacked"].map((f) => `light/${f}`),
