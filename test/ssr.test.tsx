@@ -897,6 +897,22 @@ describe("Segmented and Tabs", () => {
     expect(html).toContain('type="radio"')
     expect(html).not.toContain("style=")
   })
+  test("Segmented takes the surface level of glass, which never blurs, and is otherwise the popover level", () => {
+    const at = (level?: "popover" | "surface") =>
+      renderToString(
+        <Segmented legend="Show products for" level={level}>
+          <SegmentedOption name="for" value="all" defaultChecked>
+            Everyone
+          </SegmentedOption>
+        </Segmented>
+      )
+    const classes = (html: string) => /<fieldset[^>]*class="([^"]*)"/.exec(html)![1].split(" ")
+    expect(classes(at("surface"))).toContain("glass-surface")
+    expect(classes(at("surface"))).not.toContain("glass")
+    for (const html of [at(), at("popover")]) expect(classes(html)).toContain("glass")
+    expect(at("surface")).not.toContain("level=")
+    expect(at("surface")).not.toContain("style=")
+  })
   test("Tabs renders the first panel chosen, wired to its tab, with no inline style", () => {
     const html = renderToString(
       <Tabs defaultValue="a">

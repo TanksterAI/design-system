@@ -11,15 +11,20 @@ import { cn } from "../../lib/utils.ts"
 /**
  * A group of mutually exclusive options. `legend` names the group for assistive technology and is not
  * shown; the options say what they are. Give every `SegmentedOption` the same `name`.
+ *
+ * `level` is the pill's glass level. `popover` (the default) blurs what is behind it. `surface` is for a
+ * group of options that is part of the page: the same fill and edge with no backdrop blur, so nothing is
+ * redone when something moves over it (the spark does, on every frame).
  */
 function Segmented({
   className,
   legend,
+  level = "popover",
   children,
   ...props
-}: Omit<React.ComponentProps<"fieldset">, "style"> & { legend: string }) {
+}: Omit<React.ComponentProps<"fieldset">, "style"> & { legend: string; level?: "popover" | "surface" }) {
   return (
-    <fieldset data-slot="segmented" data-spark-scope="" className={cn("glass m-0 flex w-fit max-w-full flex-wrap gap-2 rounded-3xl border-0 p-1.5", className)} {...props}>
+    <fieldset data-slot="segmented" data-spark-scope="" className={cn(level === "surface" ? "glass-surface" : "glass", "m-0 flex w-fit max-w-full flex-wrap gap-2 rounded-3xl border-0 p-1.5", className)} {...props}>
       <legend className="sr-only">{legend}</legend>
       <span data-slot="spark" aria-hidden="true" className="glow-primary rounded-full bg-primary" />
       {children}
