@@ -1,5 +1,14 @@
 # @tanksterai/react
 
+## 1.14.0
+
+### Patch Changes
+
+- f09f9b6: Build the stylesheet with Tailwind CSS 4.3.5.
+- Updated dependencies [45e6b3c]
+- Updated dependencies [f09f9b6]
+  - @tanksterai/css@1.14.0
+
 ## 1.13.2
 
 ### Patch Changes
