@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Tankster AI">
+<style>@media (prefers-reduced-motion: reduce){.mo{display:none}}</style>
+<defs>
+<linearGradient id="gu8" gradientUnits="userSpaceOnUse" x1="85.0" y1="51.5" x2="159.1" y2="216.6">
+<stop offset="0" stop-color="#ffb27a"/>
+<stop offset=".48" stop-color="#f2542d"/>
+<stop offset="1" stop-color="#c21a1a"/>
+</linearGradient>
+<linearGradient id="tu8" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#2b1712"/>
+<stop offset="1" stop-color="#120a08"/>
+</linearGradient>
+<linearGradient id="eu8" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#ffb27a" stop-opacity=".85"/>
+<stop offset=".5" stop-color="#f2542d" stop-opacity=".3"/>
+<stop offset="1" stop-color="#c21a1a" stop-opacity=".8"/>
+</linearGradient>
+<linearGradient id="e2u8" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#ffb27a"/>
+<stop offset=".5" stop-color="#f2542d"/>
+<stop offset="1" stop-color="#c21a1a"/>
+</linearGradient>
+<path id="mku8" d="M99.5 56.1 L212.5 56.1 L187.7 91.7 L159.1 91.7 L125.8 125.0 L153.9 125.0 L120.6 158.4 L148.7 158.4 L64.3 208.8 L104.3 168.8 L76.1 168.8 L109.5 135.4 L81.3 135.4 L125.0 91.7 L90.6 91.7 L48.0 86.9 L93.2 82.1 L93.9 78.7 L66.9 73.9 L96.5 69.1 L97.2 65.8 L43.5 60.9 Z"/>
+<clipPath id="ku8">
+<rect x="0" y="0" width="256" height="256"/>
+</clipPath>
+<clipPath id="mu8">
+<use href="#mku8"/>
+</clipPath>
+<mask id="ou8" maskUnits="userSpaceOnUse" x="-400" y="-400" width="1100" height="1100">
+<rect x="-400" y="-400" width="1100" height="1100" fill="#fff"/>
+<use href="#mku8" fill="#000"/>
+</mask>
+</defs>
+<rect x="0" y="0" width="256" height="256" fill="url(#tu8)"/>
+<use href="#mku8" fill="url(#gu8)"/>
+</svg>

@@ -109,6 +109,8 @@ export default defineConfig({
           include: ["test/**/*.test.{ts,tsx}"],
           exclude: ["test/browser/**", ...UI_CHECKS_TESTS],
           environment: "node",
+          // The names test reads every committed and packed file, the logo kit among them: about 45 s on a CI runner.
+          testTimeout: 180_000,
         },
       },
       {

@@ -10,9 +10,9 @@
 //   recipes/        Static markup for every story, rendered with renderToString from the built
 //                   @tanksterai/react, plus the <head> recipes, JSON-LD templates, a page shell and
 //                   recipes.json (the index).
-//   favicon.svg     The Tankster mark as rendered by the Mark component, filled from the tokens and
-//                   following the system theme (scripts/brand-assets.mjs). Provisional until the
-//                   Tankster AI logo is final.
+//   favicon.svg     The Tankster AI logo's lightning T, copied from the logo kit (FAVICON in
+//                   scripts/brand-assets.mjs). The same colours in dark and light tabs.
+//   brand/          The Tankster AI logo kit: brand/index.json lists every file and its use.
 //   jsonld.mjs      jsonLd() and jsonLdScript(): JSON-LD escaped for a <script> element, for the
 //                   public head recipe.
 //   tankster.embedded.css  tankster.css with the Geist faces inside it as woff2 data URLs (embed-sheet.mjs).
@@ -23,12 +23,12 @@
 // AGENTS.md is written afterwards by scripts/agents.mjs at the repository root, from the API file.
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { copyFileSync, cpSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import path from "node:path"
 
 import { placeholders, renderAllStories } from "../../../scripts/stories.mjs"
-import { faviconSvg, markSvg, themeColors } from "./brand-assets.mjs"
+import { FAVICON, themeColors } from "./brand-assets.mjs"
 import { renderCheckedSheet, renderHashFile, sha256Hex, SHEET_HASH_FILE, SHEET_MODULE, SHEET_SOURCE } from "./checked-sheet.mjs"
 import { compactSpaces, EMBEDDED_SHEET_OUTPUT, embedSheetFromDist } from "./embed-sheet.mjs"
 import { writeFonts } from "./fonts.mjs"
@@ -140,14 +140,27 @@ writeFileSync(
   `${JSON.stringify({ name: "@tanksterai/css", version: VERSION, recipes: index }, null, 2)}\n`,
 )
 
-// 4b. The favicon: the first Mark any story renders, filled from the tokens (scripts/brand-assets.mjs).
-writeFileSync(path.join(dist, "favicon.svg"), faviconSvg(markSvg(stories.map((s) => s.html).join("\n")), tokensJson))
+// 4b. The favicon: the approved lightning T from the logo kit, as it is (scripts/brand-assets.mjs).
+copyFileSync(path.join(root, "src/brand", FAVICON), path.join(dist, "favicon.svg"))
 
-// 4c. The embedded sheet: tankster.css with the typeface inside it (scripts/embed-sheet.mjs). A new file; the
+// 4c. The Tankster AI logo kit (src/brand): the company logo and each product's symbol and lockup, still, for light
+//     pages and at small sizes, as SVG, the company logo moving once, plus the PNG icons. Copied as they are: generated outside this
+//     repository from the approved logo rounds, and checked by test/brand.test.ts.
+// The platform uploads (brand/platforms), the videos (brand/motion), the products' moving files (brand/once) and the
+// repeating ones (brand/loop) stay in the repository, out of the package: they would be most of its size. Adding one
+// later breaks nobody; taking one out would.
+const brandSrc = path.join(root, "src/brand")
+const forPeople = new Set(["platforms", "motion", "once", "loop"])
+cpSync(brandSrc, path.join(dist, "brand"), {
+  recursive: true,
+  filter: (src) => !forPeople.has(path.relative(brandSrc, src).split(path.sep)[0]),
+})
+
+// 4d. The embedded sheet: tankster.css with the typeface inside it (scripts/embed-sheet.mjs). A new file; the
 // stylesheet and fonts.css above stay as they are for existing consumers.
 writeFileSync(path.join(dist, EMBEDDED_SHEET_OUTPUT), embedSheetFromDist(dist))
 
-// 4d. The checked sheet: the embedded sheet as a TypeScript module, and its hash in sha256sum format (scripts/checked-sheet.mjs).
+// 4e. The checked sheet: the embedded sheet as a TypeScript module, and its hash in sha256sum format (scripts/checked-sheet.mjs).
 const sheet = readFileSync(path.join(dist, SHEET_SOURCE), "utf8")
 writeFileSync(path.join(dist, SHEET_MODULE), renderCheckedSheet({ body: sheet, version: VERSION }))
 writeFileSync(path.join(dist, SHEET_HASH_FILE), renderHashFile(sha256Hex(sheet)))

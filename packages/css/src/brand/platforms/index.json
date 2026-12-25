@@ -1,0 +1,15 @@
+{
+ "slack-workspace-icon-512.png": "512×512 avatar (circle-safe square)",
+ "linear-workspace-logo-512.png": "512×512 avatar (circle-safe square)",
+ "sentry-org-avatar-512.png": "512×512 avatar (circle-safe square)",
+ "github-org-avatar-512.png": "512×512 avatar (circle-safe square)",
+ "discord-server-icon-512.png": "512×512 avatar (circle-safe square)",
+ "notion-icon-280.png": "280×280 avatar (circle-safe square)",
+ "linkedin-logo-400.png": "400×400 avatar (circle-safe square)",
+ "x-profile-400.png": "400×400 avatar (circle-safe square)",
+ "youtube-profile-800.png": "800×800 avatar (circle-safe square)",
+ "linkedin-cover-4200x700.png": "4200×700 cover, lockup inside the safe area",
+ "x-header-1500x500.png": "1500×500 cover, lockup inside the safe area",
+ "youtube-banner-2560x1440.png": "2560×1440 cover, lockup inside the safe area",
+ "notion-cover-1500x600.png": "1500×600 cover, lockup inside the safe area"
+}

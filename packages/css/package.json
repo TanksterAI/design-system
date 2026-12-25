@@ -24,6 +24,7 @@
     "./theme.css": "./dist/theme.css",
     "./transitions.css": "./dist/transitions.css",
     "./favicon.svg": "./dist/favicon.svg",
+    "./brand/*": "./dist/brand/*",
     "./jsonld": {
       "types": "./dist/jsonld.d.mts",
       "default": "./dist/jsonld.mjs"
