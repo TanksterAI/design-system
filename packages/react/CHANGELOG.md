@@ -1,5 +1,17 @@
 # @tanksterai/react
 
+## 1.15.0
+
+### Minor Changes
+
+- 425b9fa: `Segmented` takes a `level`: `surface` gives a filter that is part of the page the glass scale's surface level (`glass-surface`: the same fill and edge, no backdrop blur), in React and as the `components-segmented--surface` recipe. The default, `popover`, is unchanged.
+
+### Patch Changes
+
+- Updated dependencies [396f07d]
+- Updated dependencies [425b9fa]
+  - @tanksterai/css@1.15.0
+
 ## 1.14.0
 
 ### Patch Changes
