@@ -184,3 +184,101 @@ describe("asBox", () => {
     expect(asBox("x")).toBeUndefined()
   })
 })
+
+// `listen`, `press` and `arrive`, against the same stand-in: what is pressed decides what is drawn.
+describe("listen", () => {
+  type Target = Record<string, unknown>
+  const control = (slot: string, extra: Target = {}): Target => {
+    const el: Target = {
+      isConnected: true,
+      parentElement: null,
+      matches: (q: string) => q.includes(`[data-slot="${slot}"]`),
+      closest: (q: string) => (q.includes(`[data-slot="${slot}"]`) ? el : null),
+      getAttribute: () => null,
+      hasAttribute: () => false,
+      getBoundingClientRect: () => ({ left: 10, top: 20, width: 120, height: 40 }),
+      getClientRects: () => [1],
+      ...extra,
+    }
+    return el
+  }
+  function ready(options: { reduced?: boolean; minGap?: number } = {}) {
+    stand(options.reduced ?? false)
+    const store = new Map<string, string>()
+    vi.stubGlobal("sessionStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) })
+    vi.stubGlobal("getComputedStyle", () => ({ borderTopLeftRadius: "20px" }))
+    vi.stubGlobal("location", new URL("https://example.test/"))
+    const heard: Record<string, (e: unknown) => void> = {}
+    const root = { addEventListener: (k: string, f: (e: unknown) => void) => void (heard[k] = f), removeEventListener: () => {}, querySelectorAll: () => [] }
+    const announced: { kind: string; drawn: boolean }[] = []
+    const spark = createSpark({ bolts: library, minGap: options.minGap, announce: (m: { kind: string; drawn: boolean }) => announced.push(m) })
+    spark.listen(root as never)
+    const click = (target: Target) => {
+      heard.click!({ target, button: 0 })
+      vi.advanceTimersByTime(20)
+    }
+    return { spark, click, announced, store }
+  }
+  const lines = () => made.filter((e) => e.tag === "polyline").length
+
+  test("a press on a button strikes it; a scroll, which sends no click, strikes nothing", () => {
+    const { click, announced } = ready()
+    expect(lines()).toBe(0)
+    click(control("button"))
+    expect(lines()).toBeGreaterThan(0)
+    expect(announced).toEqual([{ kind: "press", drawn: true }])
+  })
+  test("draws nothing under reduced motion", () => {
+    const { click } = ready({ reduced: true })
+    click(control("button"))
+    expect(lines()).toBe(0)
+  })
+  test("keeps the 1.2 s gap between presses", () => {
+    const { click, announced } = ready()
+    click(control("button"))
+    click(control("button"))
+    expect(announced.map((m) => m.drawn)).toEqual([true, false])
+  })
+  test("closing a disclosure is quiet, opening it is answered", () => {
+    const { click, announced } = ready()
+    const summary = (open: boolean) =>
+      control("disclosure-trigger", { matches: (q: string) => q === "summary" || q.includes('[data-slot="disclosure-trigger"]'), parentElement: { open, matches: () => false, hasAttribute: () => false, parentElement: null } })
+    click(summary(true))
+    expect(announced).toHaveLength(0)
+    click(summary(false))
+    expect(announced).toEqual([{ kind: "press", drawn: true }])
+  })
+  const link = (slot: string, href: string) => {
+    const el = control(slot, { href, target: "" })
+    el.closest = (q: string) => (q === "a[href]" || q.includes(`[data-slot="${slot}"]`) ? el : null)
+    return el
+  }
+  test("a menu link to another page is struck on that page, not on this one", () => {
+    const { click, announced, store } = ready()
+    vi.stubGlobal("document", { ...document, querySelectorAll: () => [] })
+    click(link("site-menu-link", "https://example.test/about"))
+    expect(announced).toHaveLength(0)
+    expect([...store.keys()]).toEqual(["tankster-spark-page"])
+    click(link("site-menu-link", "https://elsewhere.test/"))
+    expect(announced).toHaveLength(1)
+  })
+  test("arrive runs along the header once, after what is left of the gap", () => {
+    const { spark, announced, store } = ready()
+    const header = control("site-brand")
+    vi.stubGlobal("document", { ...document, querySelectorAll: (q: string) => (q.includes("site-menu-button") || q.includes("site-brand") ? [header] : []) })
+    store.set("tankster-spark-page", JSON.stringify({ at: Date.now() - 200 }))
+    spark.arrive()
+    vi.advanceTimersByTime(900)
+    expect(announced).toHaveLength(0)
+    vi.advanceTimersByTime(200)
+    expect(announced).toEqual([{ kind: "page", drawn: true }])
+    spark.arrive()
+    expect(announced).toHaveLength(1)
+  })
+  test("arrive does nothing for a visitor who did not follow a link", () => {
+    const { spark, announced } = ready()
+    spark.arrive()
+    vi.advanceTimersByTime(2000)
+    expect(announced).toHaveLength(0)
+  })
+})

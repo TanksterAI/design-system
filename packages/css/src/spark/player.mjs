@@ -43,6 +43,36 @@ const valid = (lib) =>
   lib.bolts.length > 0 &&
   lib.bolts.every((b) => Array.isArray(b.main) && b.main.length > 1 && Array.isArray(b.forks))
 
+/* What `listen` answers. Controls the strike crosses; rows and cells it runs along the foot of, so it does
+   not cross their words. Ghost, link and destructive buttons stay quiet, and so does anything inside
+   `[data-spark="off"]` or a `[data-spark-scope]` (which `watch` answers). */
+const ACROSS =
+  '[data-slot="button"]:not([data-variant="ghost"], [data-variant="link"], [data-variant^="destructive"]), [data-slot="site-nav-link"], [data-slot="site-menu-button"]'
+const ROWS =
+  '[data-slot="site-menu-link"], [data-slot="disclosure-trigger"], [data-slot="collapsible-trigger"], [data-slot="cell"], [data-slot="card"]:has(a[href])'
+const NAV_LINKS = '[data-slot="site-nav-link"], [data-slot="site-menu-link"]'
+const PAGE_KEY = "tankster-spark-page"
+
+const shown = (el) => !!el && el.getClientRects().length > 0
+const firstShown = (selector) => [...document.querySelectorAll(selector)].find(shown)
+/** An open popover or dialog is in the top layer, above anything on the body: a strike over it is drawn inside it. */
+const isOpen = (el) => !!el && (el.matches("dialog[open]") || (el.hasAttribute("popover") && el.matches(":popover-open")))
+const hostFor = (el, opened) => {
+  if (isOpen(opened)) return opened
+  for (let e = el; e && e !== document.body; e = e.parentElement) if (isOpen(e)) return e
+  return document.body
+}
+/** The address a click leaves this page for, on this site, in this tab; otherwise undefined. */
+const leavesFor = (event, target) => {
+  const a = target.closest("a[href]")
+  if (!a || event.defaultPrevented || event.button > 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  if ((a.target && a.target !== "_self") || a.hasAttribute("download")) return
+  const to = new URL(a.href, location.href)
+  if (to.origin !== location.origin) return
+  if (to.hash && to.pathname === location.pathname && to.search === location.search) return
+  return to
+}
+
 /**
  * @param {{
  *   bolts: { bolts: { main: number[][], forks: { at: number, points: number[][] }[] }[] },
@@ -60,16 +90,21 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
   const forced = query("(forced-colors: active)")
   const still = () => !!reduced?.matches || !!forced?.matches
   const lib = valid(library) ? library.bolts : []
-  let overlay
+  const overlays = new WeakMap()
   let runId = 0
   let next = 0
 
-  const layer = () => {
+  const layer = (host = document.body) => {
+    let overlay = overlays.get(host)
     if (!overlay || !overlay.isConnected) {
       overlay = make("svg", { "data-slot": "spark-overlay", "aria-hidden": "true", focusable: "false" })
-      document.body.appendChild(overlay)
+      host.appendChild(overlay)
+      overlays.set(host, overlay)
     }
-    overlay.setAttribute("viewBox", `0 0 ${innerWidth} ${innerHeight}`)
+    // Shapes are placed in viewport pixels. Inside a popover or dialog that moves its own fixed children,
+    // the view box starts where the overlay landed.
+    const at = host === document.body ? undefined : overlay.getBoundingClientRect?.()
+    overlay.setAttribute("viewBox", `${at?.left ?? 0} ${at?.top ?? 0} ${innerWidth} ${innerHeight}`)
     overlay.setAttribute("width", String(innerWidth))
     overlay.setAttribute("height", String(innerHeight))
     return overlay
@@ -237,10 +272,13 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
   // gap is announced as not drawn, so quick key presses or a pointer sweeping across controls never stack.
   const minGap = Number.isFinite(gap) ? gap : 1200
   let lastDrawn = -Infinity
+  // The same moment on the wall clock, which the next page can read (see `arrive`).
+  let lastDrawnAt = 0
   const ready = () => {
     const now = performance.now()
     if (now - lastDrawn < minGap) return false
     lastDrawn = now
+    lastDrawnAt = Date.now()
     return true
   }
 
@@ -254,32 +292,58 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
     requestAnimationFrame(() => setTimeout(() => draw(from, to, scale), 0))
   }
 
-  /** A short charge across a control, for a pointer arriving on a primary action. One at a time per control. */
-  const charging = new WeakSet()
-  const charge = (el) => {
-    if (charging.has(el)) return
-    const drawn = lib.length > 0 && !still() && enabled() && ready()
-    announce({ kind: "charge", drawn })
-    if (!drawn) return
-    charging.add(el)
-    const box = boxOf(el)
-    const g = make("g", { class: "spark-run spark-small" }, layer())
+  /** Five quick strikes of the library over one box: across its middle, or along its foot. */
+  const crackle = (box, foot, host, done) => {
+    const g = make("g", { class: "spark-run spark-small" }, layer(host))
     const bolt = make("g", {}, g)
     const ring = make("g", {}, g)
-    const y = box.y + box.h / 2
+    const y = foot ? box.y + box.h - 2 : box.y + box.h / 2
+    const inset = foot ? Math.min(box.r, box.w / 4) + 6 : 6
     let n = 0
     const go = () => {
       if (n++ >= 5) {
         g.remove()
-        charging.delete(el)
+        done?.()
         return
       }
-      strike(bolt, { x: box.x + 6, y }, { x: box.x + box.w - 6, y }, box.h * 0.4)
+      strike(bolt, { x: box.x + inset, y }, { x: box.x + box.w - inset, y }, foot ? 10 : box.h * 0.4)
       perimeterArc(ring, box)
       g.animate([{ opacity: 1 }, { opacity: 0.5 }], { duration: 60, easing: "steps(2, end)" })
       setTimeout(go, 60)
     }
     go()
+  }
+
+  /** May a strike be drawn now? Says so to `announce` either way. */
+  const moment = (kind) => {
+    const drawn = lib.length > 0 && !still() && enabled() && ready()
+    announce({ kind, drawn })
+    return drawn
+  }
+
+  /** A short charge across a control, for a pointer arriving on a primary action. One at a time per control. */
+  const charging = new WeakSet()
+  const charge = (el) => {
+    if (charging.has(el) || !moment("charge")) return
+    charging.add(el)
+    crackle(boxOf(el), false, document.body, () => charging.delete(el))
+  }
+
+  /**
+   * The answer to a press or a tap: a short strike over `el` (rows and cells: along the foot), drawn after
+   * the frame that shows what the press did. `opened` is the popover or dialog the press opens, so the
+   * strike is drawn over it.
+   */
+  const press = (el, { opened, foot = el.matches?.(ROWS) ?? false } = {}) => {
+    if (!moment("press")) return
+    const before = boxOf(el)
+    requestAnimationFrame(() =>
+      setTimeout(() => {
+        // The press may have moved the control (a row above closing) or removed it (a notice dismissed).
+        const after = el.isConnected ? boxOf(el) : before
+        crackle(after.w > 0 ? after : before, foot, hostFor(el, opened))
+      }, 0)
+    )
   }
 
   /** The sliding indicator stretches and flares as it lands (Web Animations: no style attribute). */
@@ -331,5 +395,88 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
     return () => stops.splice(0).forEach((stop) => stop())
   }
 
-  return { run, charge, stretch, watch, boxOf, asBox }
+  /**
+   * The page a visitor has just arrived on, after `listen` saw them follow a link of this site: the strike
+   * runs along the header to the current page's link, or to the Menu button where the links are folded
+   * away. It waits out the gap since the last strike on the page before. Call it once, when the page is read.
+   */
+  const arrive = () => {
+    let record
+    try {
+      record = JSON.parse(sessionStorage.getItem(PAGE_KEY))
+      sessionStorage.removeItem(PAGE_KEY)
+    } catch {
+      return
+    }
+    if (!record) return
+    const to = firstShown('[data-slot="site-nav-link"][data-current="true"]') ?? firstShown('[data-slot="site-menu-button"]')
+    const brand = firstShown('[data-slot="site-header"] [data-slot="site-brand"]')
+    const from = asBox(record.from) ?? (brand ? boxOf(brand) : undefined)
+    if (!to || !from) return
+    const wait = Math.min(minGap, Math.max(0, minGap - (Date.now() - record.at) || 0))
+    const go = () => run(from, boxOf(to), 1, "page")
+    if (wait > 0) setTimeout(go, wait)
+    else go()
+  }
+
+  /**
+   * Answer every press under `root` with the lightning, by touch, mouse or keyboard: buttons, header and
+   * menu links, the menu opening, a disclosure opening, product cells and linked cards, and radio groups
+   * that are not a Segmented. It listens for `click` and `change`, which a finger that scrolls never sends.
+   * A link to another page of this site is remembered for that page's `arrive`. Returns the stop function.
+   */
+  const listen = (root = document) => {
+    const chosen = new WeakMap()
+    const groupOf = (input) => input.form ?? input.ownerDocument
+    const remember = (input) => {
+      const group = chosen.get(groupOf(input)) ?? new Map()
+      const last = group.get(input.name)
+      group.set(input.name, input)
+      chosen.set(groupOf(input), group)
+      return last
+    }
+    for (const input of root.querySelectorAll('input[type="radio"]:checked')) remember(input)
+    const changed = (event) => {
+      const input = event.target
+      if (!input.matches?.('input[type="radio"]') || input.closest('[data-spark-scope], [data-spark="off"]')) return
+      const last = remember(input)
+      const label = (i) => i.labels?.[0] ?? i
+      if (last && last !== input && last.isConnected) run(boxOf(label(last)), boxOf(label(input)), 0.7, "select")
+      else press(label(input), { foot: false })
+    }
+    const clicked = (event) => {
+      const target = event.target
+      if (!target?.closest || target.closest('[data-spark="off"], [data-spark-scope], :disabled, [aria-disabled="true"]')) return
+      const el = target.closest(`${ACROSS}, ${ROWS}`)
+      if (!el) return
+      // Closing is quiet: only what opens is answered.
+      const disclosure = el.matches("summary") ? el.parentElement : undefined
+      if (disclosure?.open) return
+      const leaving = leavesFor(event, target)
+      const id = el.getAttribute("popovertarget") ?? el.getAttribute("commandfor")
+      const opened = id ? document.getElementById(id) : undefined
+      let from
+      if (leaving) {
+        const current = firstShown('[data-slot="site-nav-link"][data-current="true"]')
+        from = current ? boxOf(current) : undefined
+      }
+      // A header or menu link that leaves gets its strike on the page it opens, not a cut one here.
+      if (opened) press(el.closest('[data-slot="site-header"]') ?? el, { opened, foot: false })
+      else if (!(leaving && el.matches(NAV_LINKS))) press(el)
+      if (!leaving) return
+      try {
+        sessionStorage.setItem(PAGE_KEY, JSON.stringify({ from, at: lastDrawnAt }))
+      } catch {
+        /* storage off: no strike on the next page, nothing else changes */
+      }
+    }
+    root.addEventListener("click", clicked, true)
+    root.addEventListener("change", changed)
+    return () => {
+      root.removeEventListener("click", clicked, true)
+      root.removeEventListener("change", changed)
+    }
+  }
+
+  return { run, charge, press, listen, arrive, stretch, watch, boxOf, asBox }
 }

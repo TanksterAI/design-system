@@ -734,26 +734,29 @@
   }
 }
 
-/* The spark's hot core: near-white on the dark theme, the brand's deep orange on the light one, where
-   a pale core would read as a smear. On light, the flickering lines are the ember mixed a third of the
-   way to the text colour: the pure ember flickered as a saturated red, which the motion evals
-   (e2e/motion.pw.ts, WCAG 2.3.1's red-flash rule) refuse. */
+/* The spark's colours, from roles. On the dark theme the core is near-white and the line is the brand's ember.
+   On the light theme both are the primary ember warmed with the warning amber: darkened toward the text colour
+   they read as brown smears, and the unwarmed ember flickered as a saturated red, which the motion evals
+   (WCAG 2.3.1's red-flash rule) refuse. `--spark-hot` colours what glows: the head, the flare, the halos. */
 [data-slot="spark-overlay"] {
   --spark-core: color-mix(in oklab, var(--brand-text), var(--foreground) 70%);
   --spark-line: var(--brand-text);
+  --spark-hot: var(--brand-text);
   --spark-glow-opacity: 0.55;
 }
 @media (prefers-color-scheme: light) {
   :root:not(.dark, [data-theme="dark"]) [data-slot="spark-overlay"] {
-    --spark-core: color-mix(in oklab, var(--brand-text), var(--foreground) 35%);
-    --spark-line: color-mix(in oklab, var(--brand-text), var(--foreground) 35%);
-    --spark-glow-opacity: 0.28;
+    --spark-core: color-mix(in oklab, var(--primary), var(--warning) 40%);
+    --spark-line: color-mix(in oklab, var(--primary), var(--warning) 40%);
+    --spark-hot: var(--primary);
+    --spark-glow-opacity: 0.35;
   }
 }
 :is(.light, [data-theme="light"]) [data-slot="spark-overlay"] {
-  --spark-core: color-mix(in oklab, var(--brand-text), var(--foreground) 35%);
-  --spark-line: color-mix(in oklab, var(--brand-text), var(--foreground) 35%);
-  --spark-glow-opacity: 0.28;
+  --spark-core: color-mix(in oklab, var(--primary), var(--warning) 40%);
+  --spark-line: color-mix(in oklab, var(--primary), var(--warning) 40%);
+  --spark-hot: var(--primary);
+  --spark-glow-opacity: 0.35;
 }
 
 /* The Ember spark's drawing (@tanksterai/css/spark).
@@ -764,6 +767,9 @@
   z-index: 60;
   pointer-events: none;
   overflow: visible;
+}
+/* Only the page's own overlay is named: one inside an open sheet would repeat the name. */
+body > [data-slot="spark-overlay"] {
   view-transition-name: spark;
 }
 ::view-transition-new(spark),
@@ -790,7 +796,7 @@
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
-  filter: drop-shadow(0 0 3px var(--brand-text)) drop-shadow(0 0 8px var(--primary));
+  filter: drop-shadow(0 0 3px var(--spark-hot)) drop-shadow(0 0 8px var(--primary));
 }
 .spark-branch {
   fill: none;
@@ -798,38 +804,38 @@
   stroke-width: 1;
   stroke-linecap: round;
   stroke-linejoin: round;
-  filter: drop-shadow(0 0 4px var(--brand-text));
+  filter: drop-shadow(0 0 4px var(--spark-hot));
 }
 .spark-bolts-thin .spark-glow { stroke-width: 2.5; }
 .spark-bolts-thin .spark-core { stroke-width: 1; }
 .spark-head {
   fill: var(--spark-core);
-  filter: blur(5px) drop-shadow(0 0 10px var(--brand-text));
+  filter: blur(5px) drop-shadow(0 0 10px var(--spark-hot));
 }
 .spark-small .spark-glow { stroke-width: 3; }
 .spark-small .spark-core { stroke-width: 1.2; }
 .spark-stop-tail { stop-color: var(--primary); stop-opacity: 0; }
 .spark-stop-mid { stop-color: var(--primary); stop-opacity: 0.6; }
-.spark-stop-head { stop-color: var(--brand-text); stop-opacity: 1; }
+.spark-stop-head { stop-color: var(--spark-hot); stop-opacity: 1; }
 .spark-streak { filter: blur(4px); }
 .spark-ghost {
   fill: color-mix(in oklab, var(--primary), transparent 70%);
-  stroke: var(--brand-text);
+  stroke: var(--spark-hot);
   stroke-width: 1;
 }
 .spark-flare {
   fill: none;
-  stroke: var(--brand-text);
+  stroke: var(--spark-hot);
   stroke-width: 2;
   transform-box: fill-box;
   transform-origin: center;
-  filter: drop-shadow(0 0 6px var(--brand-text));
+  filter: drop-shadow(0 0 6px var(--spark-hot));
 }
 .spark-particle {
   stroke: var(--spark-core);
   stroke-width: 1.5;
   stroke-linecap: round;
-  filter: drop-shadow(0 0 3px var(--brand-text));
+  filter: drop-shadow(0 0 3px var(--spark-hot));
 }
 
 /* Every animation and transition stops for people who ask for less motion. */
