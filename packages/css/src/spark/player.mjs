@@ -52,9 +52,10 @@ const ROWS =
   '[data-slot="site-menu-link"], [data-slot="disclosure-trigger"], [data-slot="collapsible-trigger"], [data-slot="cell"], [data-slot="card"]:has(a[href])'
 const NAV_LINKS = '[data-slot="site-nav-link"], [data-slot="site-menu-link"]'
 const PAGE_KEY = "tankster-spark-page"
+const CLOCK_KEY = "tankster-spark-at"
 
-/** Inside a region its owner marked quiet. */
-const quiet = (el) => !!el?.closest?.('[data-spark="off"]')
+/** Marked quiet by its owner: itself, a region it is inside, or the control a label stands for. */
+const quiet = (el) => !!el?.closest?.('[data-spark="off"]') || (el?.tagName === "LABEL" && quiet(el.control))
 const shown = (el) => !!el && el.getClientRects().length > 0
 const firstShown = (selector) => [...document.querySelectorAll(selector)].find(shown)
 /** An open popover or dialog is in the top layer, above anything on the body: a strike over it is drawn inside it. */
@@ -297,10 +298,12 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
     lastDrawnAt = Date.now()
     return true
   }
-  // The gap is asked again as a strike is drawn, and counted from then: a stalled page can bring two strikes,
-  // each accepted in its turn, together on screen. The late one is dropped.
+  // Every strike is drawn through here, where both rules are asked again: something may have been marked quiet
+  // since it was accepted, and a stalled page can bring two strikes, each accepted in its turn, together on
+  // screen. The gap is counted from the drawing, and the late one is dropped. `from` is what the strike is for.
   let lastShown = -Infinity
-  const show = (paint) => {
+  const show = (paint, from = []) => {
+    if (from.some(quiet)) return
     const now = performance.now()
     if (now - lastShown < minGap) return
     lastShown = lastDrawn = now
@@ -308,10 +311,38 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
     paint()
   }
   /** Draw after the frame that shows what happened, so the press itself paints at once. */
-  const later = (paint) => requestAnimationFrame(() => setTimeout(() => show(paint), 0))
+  const later = (paint, from) => requestAnimationFrame(() => setTimeout(() => show(paint, from), 0))
 
-  const between = (from, to, scale, kind, host) => {
-    if (moment(kind)) later(() => draw(from, to, scale, host))
+  // A page keeps the time of its last strike for the next one read or shown again in this tab (a link, a
+  // reload, Back or Forward), so the gap holds across pages too.
+  const carry = (at) => {
+    const then = Number.isFinite(at) ? Math.min(at, Date.now()) : 0
+    if (then <= lastDrawnAt) return
+    lastDrawnAt = then
+    lastDrawn = lastShown = performance.now() - (Date.now() - then)
+  }
+  const load = () => {
+    try {
+      carry(Number(sessionStorage.getItem(CLOCK_KEY)))
+    } catch {
+      /* storage off: the gap holds within each page only */
+    }
+  }
+  const save = () => {
+    try {
+      if (lastDrawnAt > Number(sessionStorage.getItem(CLOCK_KEY))) sessionStorage.setItem(CLOCK_KEY, String(lastDrawnAt))
+    } catch {
+      /* storage off */
+    }
+  }
+  if (typeof addEventListener === "function") {
+    load()
+    addEventListener("pageshow", load)
+    addEventListener("pagehide", save)
+  }
+
+  const between = (from, to, scale, kind, host, about) => {
+    if (moment(kind)) later(() => draw(from, to, scale, host), about)
   }
 
   /** Run the strike from one box to another. `scale` shrinks it for small controls. */
@@ -350,10 +381,23 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
   const charging = new WeakSet()
   const charge = (el) => {
     if (charging.has(el) || quiet(el) || !moment("charge")) return
-    show(() => {
-      charging.add(el)
-      crackle(boxOf(el), false, hostFor(el), () => charging.delete(el))
-    })
+    show(
+      () => {
+        charging.add(el)
+        crackle(boxOf(el), false, hostFor(el), () => charging.delete(el))
+      },
+      [el]
+    )
+  }
+
+  const strikeOver = (el, about, opened, foot) => {
+    if (about.some(quiet) || !moment("press")) return
+    const before = boxOf(el)
+    later(() => {
+      // The press may have moved the control (a row above closing) or removed it (a notice dismissed).
+      const after = el.isConnected ? boxOf(el) : before
+      crackle(after.w > 0 ? after : before, foot, hostFor(el, opened))
+    }, about)
   }
 
   /**
@@ -361,19 +405,11 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
    * the frame that shows what the press did. `opened` is the popover or dialog the press opens, so the
    * strike is drawn over it.
    */
-  const press = (el, { opened, foot = el.matches?.(ROWS) ?? false } = {}) => {
-    if (!moment("press")) return
-    const before = boxOf(el)
-    later(() => {
-      // The press may have moved the control (a row above closing) or removed it (a notice dismissed).
-      const after = el.isConnected ? boxOf(el) : before
-      crackle(after.w > 0 ? after : before, foot, hostFor(el, opened))
-    })
-  }
+  const press = (el, { opened, foot = el.matches?.(ROWS) ?? false } = {}) => strikeOver(el, [el, opened], opened, foot)
 
   /** The sliding indicator stretches and flares as it lands (Web Animations: no style attribute). */
   const stretch = (scope) => {
-    if (still()) return
+    if (still() || quiet(scope)) return
     scope.querySelector('[data-slot="spark"]')?.animate(
       [
         { scale: "1 1", filter: "brightness(1)" },
@@ -409,7 +445,7 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
           last = now
           return
         }
-        if (last?.isConnected && !quiet(last)) between(boxOf(last), boxOf(now), 0.9, "select", hostFor(scope))
+        if (last?.isConnected && !quiet(last)) between(boxOf(last), boxOf(now), 0.9, "select", hostFor(scope), [scope, last, now])
         stretch(scope)
         last = now
       }
@@ -441,21 +477,16 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
       return
     }
     if (!record) return
-    // The last page's strike counts towards this page's gap, on both clocks, whether or not one is drawn now.
-    const at = Number.isFinite(record.at) ? Math.min(record.at, Date.now()) : 0
-    if (at > lastDrawnAt) {
-      lastDrawnAt = at
-      lastDrawn = lastShown = performance.now() - (Date.now() - at)
-    }
+    // The last page's strike counts towards this page's gap, whether or not one is drawn now.
+    carry(record.at)
     if (record.to !== undefined && record.to !== pageOf(location)) return
     const to = firstShown('[data-slot="site-nav-link"][data-current="true"]') ?? firstShown('[data-slot="site-menu-button"]')
     const brand = firstShown('[data-slot="site-header"] [data-slot="site-brand"]')
     const from = asBox(record.from) ?? (brand ? boxOf(brand) : undefined)
     if (!to || !from || quiet(to)) return
     const wait = minGap - (performance.now() - lastDrawn)
-    // Asked again when it draws: the header may have gone quiet while it waited.
     const go = () => {
-      if (!quiet(to)) run(from, boxOf(to), 1, "page")
+      if (!quiet(to)) between(from, boxOf(to), 1, "page", undefined, [to])
     }
     if (wait > 0) setTimeout(go, Math.ceil(wait) + 1)
     else go()
@@ -487,8 +518,9 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
       const label = (i) => i.labels?.[0] ?? i
       // The strike is drawn on the labels, which may sit apart from their radios, in a quiet region.
       if (quiet(label(input))) return
-      if (last && last !== input && last.isConnected && !quiet(label(last))) between(boxOf(label(last)), boxOf(label(input)), 0.7, "select", hostFor(input))
-      else press(label(input), { foot: false })
+      if (last && last !== input && last.isConnected && !quiet(label(last)))
+        between(boxOf(label(last)), boxOf(label(input)), 0.7, "select", hostFor(input), [input, label(input), label(last)])
+      else strikeOver(label(input), [input, label(input)], undefined, false)
     }
     // The link being followed. Each click counts once its own dispatch has ended, so a cancelled one neither is
     // recorded nor replaces an earlier one. The record is written again as the page is left, with the time of any
@@ -534,7 +566,8 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
       }
       // A header or menu link that leaves gets its strike on the page it opens, not a cut one here.
       if (opened) {
-        if (!closes(el, opened) && !quiet(opened)) press(el.closest('[data-slot="site-header"]') ?? el, { opened, foot: false })
+        const over = el.closest('[data-slot="site-header"]') ?? el
+        if (!closes(el, opened)) strikeOver(over, [el, over, opened], opened, false)
       } else if (!(leaving && el.matches(NAV_LINKS))) press(el)
       if (!leaving) return
       const click = { from, to: pageOf(leaving), event }

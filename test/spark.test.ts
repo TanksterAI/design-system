@@ -473,4 +473,78 @@ describe("listen", () => {
       expect(announced).toHaveLength(isQuiet ? 0 : 1)
     }
   })
+  const drawnStrikes = () => made.filter((e) => e.attrs.class === "spark-run spark-small").length
+  const off = (q: string) => (q === '[data-spark="off"]' ? {} : null)
+  test("a control marked quiet after its press was accepted is not struck", () => {
+    for (const marked of ["control", "opened"]) {
+      const { spark } = ready()
+      const frames: (() => void)[] = []
+      vi.stubGlobal("requestAnimationFrame", (fn: () => void) => void frames.push(fn))
+      const el = control("button")
+      const opened = Object.assign(panel(false), { closest: (_: string): unknown => null })
+      spark.press(el as never, { opened: opened as never })
+      Object.assign(marked === "control" ? el : opened, { closest: off })
+      for (const frame of frames) frame()
+      vi.advanceTimersByTime(20)
+      expect(drawnStrikes(), marked).toBe(0)
+    }
+  })
+  test("a direct press on a quiet control, or one that opens a quiet panel, draws nothing", () => {
+    const { spark, announced } = ready()
+    spark.press(control("button", { closest: off }) as never)
+    spark.press(control("button") as never, { opened: control("card", { closest: off }) as never })
+    vi.advanceTimersByTime(20)
+    expect(announced).toHaveLength(0)
+  })
+  test("watch leaves an option whose own radio is quiet alone, as the new choice and as the old one", () => {
+    const { spark, announced } = ready({ minGap: 0 })
+    vi.stubGlobal("MutationObserver", class { observe() {} disconnect() {} })
+    const option = (isQuiet: boolean) => control("label", { tagName: "LABEL", closest: () => null, control: { closest: isQuiet ? off : () => null } })
+    let chosen = option(false)
+    let changed = () => {}
+    spark.watch({
+      querySelectorAll: () => [
+        {
+          closest: () => null,
+          querySelector: (q: string) => (q.includes("checked") ? chosen : null),
+          addEventListener: (_: string, fn: () => void) => void (changed = fn),
+          removeEventListener: () => {},
+        },
+      ],
+    } as never)
+    for (const isQuiet of [true, false]) {
+      chosen = option(isQuiet)
+      changed()
+      vi.advanceTimersByTime(20)
+      expect(announced).toHaveLength(0)
+    }
+  })
+  test("the last strike's time is kept when the page is left, and read by the page shown next", () => {
+    const listeners: Record<string, (() => void)[]> = {}
+    vi.stubGlobal("addEventListener", (k: string, fn: () => void) => void (listeners[k] ??= []).push(fn))
+    const fire = (k: string) => listeners[k]!.forEach((fn) => fn())
+    const { click, store } = ready()
+    const backForward = createSpark({ bolts: library })
+    click(control("button"))
+    fire("pagehide")
+    const at = store.get("tankster-spark-at")
+    expect(Number(at)).toBeGreaterThan(0)
+    // A reloaded page reads it as it starts; a page restored from the back-forward cache when it is shown.
+    const announced: boolean[] = []
+    const reloaded = createSpark({ bolts: library, announce: (m: { drawn: boolean }) => announced.push(m.drawn) })
+    reloaded.press(control("button") as never)
+    expect(announced).toEqual([false])
+    fire("pageshow")
+    const before = drawnStrikes()
+    backForward.press(control("button") as never)
+    vi.advanceTimersByTime(20)
+    expect(drawnStrikes()).toBe(before)
+    // An older clock never replaces a newer one.
+    fire("pagehide")
+    expect(store.get("tankster-spark-at")).toBe(at)
+    vi.advanceTimersByTime(1300)
+    backForward.press(control("button") as never)
+    vi.advanceTimersByTime(20)
+    expect(drawnStrikes()).toBeGreaterThan(before)
+  })
 })
