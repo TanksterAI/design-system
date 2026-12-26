@@ -66,11 +66,17 @@ const hostFor = (el, opened) => {
 }
 /** A page of this site, as `listen` records where a link goes and `arrive` recognises it. */
 const pageOf = (url) => url.pathname.replace(/(.)\/$/, "$1") + url.search
-/** Whether pressing `el` closes its popover or dialog `target`: read before the browser acts on the press. */
+/** Whether pressing `el` closes its popover or dialog `target`: read before the browser acts on the press. The
+    keywords match in any case; a `popovertargetaction` that is missing or unknown toggles, as HTML has it. */
 const closes = (el, target) => {
-  const action = el.getAttribute("popovertargetaction") ?? el.getAttribute("command")
-  if (/^(hide|hide-popover|close|request-close)$/.test(action ?? "")) return true
-  return (action === null || action === "toggle" || action === "toggle-popover") && isOpen(target)
+  const keyword = (name) => el.getAttribute(name)?.toLowerCase()
+  if (el.getAttribute("popovertarget") !== null) {
+    const action = keyword("popovertargetaction")
+    return action === "hide" || (action !== "show" && isOpen(target))
+  }
+  const command = keyword("command")
+  if (/^(hide-popover|close|request-close)$/.test(command ?? "")) return true
+  return (command === undefined || command === "toggle-popover") && isOpen(target)
 }
 /** The address a click leaves this page for, on this site, in this tab; otherwise undefined. */
 const leavesFor = (event, target) => {
@@ -291,14 +297,21 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
     lastDrawnAt = Date.now()
     return true
   }
+  // The gap is asked again as a strike is drawn, and counted from then: a stalled page can bring two strikes,
+  // each accepted in its turn, together on screen. The late one is dropped.
+  let lastShown = -Infinity
+  const show = (paint) => {
+    const now = performance.now()
+    if (now - lastShown < minGap) return
+    lastShown = lastDrawn = now
+    lastDrawnAt = Date.now()
+    paint()
+  }
+  /** Draw after the frame that shows what happened, so the press itself paints at once. */
+  const later = (paint) => requestAnimationFrame(() => setTimeout(() => show(paint), 0))
 
   const between = (from, to, scale, kind, host) => {
-    const drawn = lib.length > 0 && !still() && enabled() && ready()
-    announce({ kind, drawn })
-    if (!drawn) return
-    // Draw after the frame that shows the new selection, so the click itself paints at once and the
-    // strike follows a frame later.
-    requestAnimationFrame(() => setTimeout(() => draw(from, to, scale, host), 0))
+    if (moment(kind)) later(() => draw(from, to, scale, host))
   }
 
   /** Run the strike from one box to another. `scale` shrinks it for small controls. */
@@ -336,9 +349,11 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
   /** A short charge across a control, for a pointer arriving on a primary action. One at a time per control. */
   const charging = new WeakSet()
   const charge = (el) => {
-    if (charging.has(el) || !moment("charge")) return
-    charging.add(el)
-    crackle(boxOf(el), false, hostFor(el), () => charging.delete(el))
+    if (charging.has(el) || quiet(el) || !moment("charge")) return
+    show(() => {
+      charging.add(el)
+      crackle(boxOf(el), false, hostFor(el), () => charging.delete(el))
+    })
   }
 
   /**
@@ -349,13 +364,11 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
   const press = (el, { opened, foot = el.matches?.(ROWS) ?? false } = {}) => {
     if (!moment("press")) return
     const before = boxOf(el)
-    requestAnimationFrame(() =>
-      setTimeout(() => {
-        // The press may have moved the control (a row above closing) or removed it (a notice dismissed).
-        const after = el.isConnected ? boxOf(el) : before
-        crackle(after.w > 0 ? after : before, foot, hostFor(el, opened))
-      }, 0)
-    )
+    later(() => {
+      // The press may have moved the control (a row above closing) or removed it (a notice dismissed).
+      const after = el.isConnected ? boxOf(el) : before
+      crackle(after.w > 0 ? after : before, foot, hostFor(el, opened))
+    })
   }
 
   /** The sliding indicator stretches and flares as it lands (Web Animations: no style attribute). */
@@ -391,7 +404,12 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
         if (!now || now === last) return
         // The previous option has not moved: choosing changes only what sits below the group, so both
         // boxes are read now, with no listeners keeping a remembered position up to date.
-        if (last?.isConnected) between(boxOf(last), boxOf(now), 0.9, "select", hostFor(scope))
+        // A quiet region stays quiet, inside a dialog too.
+        if (quiet(scope) || quiet(now)) {
+          last = now
+          return
+        }
+        if (last?.isConnected && !quiet(last)) between(boxOf(last), boxOf(now), 0.9, "select", hostFor(scope))
         stretch(scope)
         last = now
       }
@@ -427,7 +445,7 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
     const at = Number.isFinite(record.at) ? Math.min(record.at, Date.now()) : 0
     if (at > lastDrawnAt) {
       lastDrawnAt = at
-      lastDrawn = performance.now() - (Date.now() - at)
+      lastDrawn = lastShown = performance.now() - (Date.now() - at)
     }
     if (record.to !== undefined && record.to !== pageOf(location)) return
     const to = firstShown('[data-slot="site-nav-link"][data-current="true"]') ?? firstShown('[data-slot="site-menu-button"]')
@@ -472,14 +490,12 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
       if (last && last !== input && last.isConnected && !quiet(label(last))) between(boxOf(label(last)), boxOf(label(input)), 0.7, "select", hostFor(input))
       else press(label(input), { foot: false })
     }
-    // The link being followed. A click counts once it has been handled, so a cancelled one neither is recorded
-    // nor replaces an earlier one. The record is written again as the page is left, with the time of any strike
-    // drawn meanwhile.
-    let queued
+    // The link being followed. Each click counts once its own dispatch has ended, so a cancelled one neither is
+    // recorded nor replaces an earlier one. The record is written again as the page is left, with the time of any
+    // strike drawn meanwhile.
+    const waiting = new Set()
     let accepted
-    const save = () => {
-      if (queued && !queued.event.defaultPrevented) accepted = queued
-      queued = undefined
+    const write = () => {
       if (!accepted) return
       try {
         sessionStorage.setItem(PAGE_KEY, JSON.stringify({ from: accepted.from, to: accepted.to, at: lastDrawnAt }))
@@ -487,8 +503,14 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
         /* storage off: no strike on the next page, nothing else changes */
       }
     }
+    const accept = (click) => {
+      if (!waiting.delete(click) || click.event.defaultPrevented) return
+      accepted = click
+      write()
+    }
     const left = () => {
-      save()
+      for (const click of waiting) accept(click)
+      write()
       accepted = undefined
     }
     const clicked = (event) => {
@@ -515,9 +537,9 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
         if (!closes(el, opened) && !quiet(opened)) press(el.closest('[data-slot="site-header"]') ?? el, { opened, foot: false })
       } else if (!(leaving && el.matches(NAV_LINKS))) press(el)
       if (!leaving) return
-      save()
-      queued = { from, to: pageOf(leaving), event }
-      setTimeout(save, 0)
+      const click = { from, to: pageOf(leaving), event }
+      waiting.add(click)
+      setTimeout(accept, 0, click)
     }
     root.addEventListener("click", clicked, true)
     root.addEventListener("change", changed)

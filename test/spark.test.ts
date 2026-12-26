@@ -415,4 +415,62 @@ describe("listen", () => {
     click(invoker({ popovertarget: "menu" }))
     expect(announced).toHaveLength(0)
   })
+  test("two strikes accepted apart but drawn together keep the gap", () => {
+    const { spark } = ready()
+    const frames: (() => void)[] = []
+    vi.stubGlobal("requestAnimationFrame", (fn: () => void) => void frames.push(fn))
+    spark.press(control("button") as never)
+    vi.advanceTimersByTime(1300)
+    spark.press(control("button") as never)
+    for (const frame of frames) frame()
+    vi.advanceTimersByTime(20)
+    expect(made.filter((e) => e.attrs.class === "spark-run spark-small")).toHaveLength(1)
+  })
+  test("a link clicked while another is still being handled counts only once each is done", () => {
+    const { store, heard } = ready()
+    vi.stubGlobal("document", { ...document, querySelectorAll: () => [] })
+    const click = (href: string) => ({ target: link("site-menu-link", href), button: 0, defaultPrevented: false })
+    const outer = click("https://example.test/about")
+    const nested = click("https://example.test/products")
+    heard.click!(outer)
+    heard.click!(nested)
+    outer.defaultPrevented = nested.defaultPrevented = true
+    vi.advanceTimersByTime(20)
+    expect(store.size).toBe(0)
+  })
+  test("the popover action is read in any case, and an unknown one toggles", () => {
+    for (const [open, action, drawn] of [
+      [true, "HIDE", 0],
+      [true, "", 0],
+      [true, "bogus", 0],
+      [false, "bogus", 1],
+      [true, "SHOW", 1],
+    ] as const) {
+      const { click, announced } = ready()
+      const menu = panel(open)
+      vi.stubGlobal("document", { ...document, getElementById: () => menu })
+      click(invoker({ popovertarget: "menu", popovertargetaction: action }))
+      expect(announced, JSON.stringify([open, action])).toHaveLength(drawn)
+    }
+  })
+  test("watch leaves a quiet region alone", () => {
+    for (const isQuiet of [false, true]) {
+      const { spark, announced } = ready()
+      vi.stubGlobal("MutationObserver", class { observe() {} disconnect() {} })
+      const option = () => control("label")
+      let chosen = option()
+      let changed = () => {}
+      const scope = {
+        closest: (q: string) => (isQuiet && q === '[data-spark="off"]' ? {} : null),
+        querySelector: (q: string) => (q.includes("checked") ? chosen : null),
+        addEventListener: (_: string, fn: () => void) => void (changed = fn),
+        removeEventListener: () => {},
+      }
+      spark.watch({ querySelectorAll: () => [scope] } as never)
+      chosen = option()
+      changed()
+      vi.advanceTimersByTime(20)
+      expect(announced).toHaveLength(isQuiet ? 0 : 1)
+    }
+  })
 })
