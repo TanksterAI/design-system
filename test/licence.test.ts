@@ -106,23 +106,28 @@ describe("the licence", () => {
 describe("the runners", () => {
   // The organisation's CI_RUNNER variable chooses the runner pool; unset, it is a GitHub-hosted runner.
   const RUNNER = "${{ vars.CI_RUNNER || 'ubuntu-latest' }}"
+  // Workflows that hold a write token or a secret, or build what is published. tankster-mac keeps one
+  // virtual machine across a repository's jobs, so a pull request's code could reach a later job there.
+  const PRIVILEGED = new Set(["agent-pipeline.yml", "drift-report.yml", "lockfiles.yml", "release.yml", "update-baselines.yml"])
+  const ISOLATED = "${{ vars.CI_RUNNER != 'tankster-mac' && vars.CI_RUNNER || 'ubuntu-latest' }}"
+  const runnerOf = (file: string) => (PRIVILEGED.has(file) ? ISOLATED : RUNNER)
 
-  test("every job-level runner follows CI_RUNNER, with ubuntu-latest when it is unset", async () => {
+  test("every job-level runner follows CI_RUNNER, privileged ones never to tankster-mac", async () => {
     const { readdirSync } = await import("node:fs")
     const dir = path.join(ROOT, ".github/workflows")
     let seen = 0
     for (const f of readdirSync(dir).filter((n) => n.endsWith(".yml"))) {
-      // Every job-level runs-on must be exactly the expression: a fixed label, a block scalar or an
+      // Every job-level runs-on must be exactly its expression: a fixed label, a block scalar or an
       // expression on the next line fails here.
       for (const line of readFileSync(path.join(dir, f), "utf8").split("\n").filter((l) => /^ {4}runs-on:/.test(l))) {
         seen++
-        expect(line, f).toBe(`    runs-on: ${RUNNER}`)
+        expect(line, f).toBe(`    runs-on: ${runnerOf(f)}`)
       }
     }
     expect(seen).toBeGreaterThan(10)
   })
 
-  test("every call to a shared workflow passes the same runner", async () => {
+  test("every call to a shared workflow passes its runner the same way", async () => {
     const { readdirSync } = await import("node:fs")
     const dir = path.join(ROOT, ".github/workflows")
     let calls = 0
@@ -132,9 +137,18 @@ describe("the runners", () => {
         if (!/\n {4}uses: TanksterAI\/\.github\//.test(job)) continue
         calls++
         const inputs = /\n {4}with:\n((?: {6}[^\n]*(?:\n|$))+)/.exec(job)?.[1] ?? ""
-        expect(inputs.split("\n"), `${f}: ${job.split("\n")[0]}`).toContain(`      runs-on: ${RUNNER}`)
+        expect(inputs.split("\n"), `${f}: ${job.split("\n")[0]}`).toContain(`      runs-on: ${runnerOf(f)}`)
       }
     }
     expect(calls).toBe(6)
+  })
+
+  test("every workflow with a write permission or a secret is listed as privileged", async () => {
+    const { readdirSync } = await import("node:fs")
+    const dir = path.join(ROOT, ".github/workflows")
+    for (const f of readdirSync(dir).filter((n) => n.endsWith(".yml"))) {
+      const text = readFileSync(path.join(dir, f), "utf8")
+      if (/^\s+[\w-]+: write$|secrets\./m.test(text)) expect(PRIVILEGED, f).toContain(f)
+    }
   })
 })

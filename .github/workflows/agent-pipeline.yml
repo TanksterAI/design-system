@@ -36,7 +36,7 @@ jobs:
       actions: read
     uses: TanksterAI/.github/.github/workflows/claude-address-feedback.yml@3b6392b3a53b94f56e2fe712575e386fca042dd4 # v1
     with:
-      runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+      runs-on: ${{ vars.CI_RUNNER != 'tankster-mac' && vars.CI_RUNNER || 'ubuntu-latest' }}
     secrets:
       anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
       claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -51,7 +51,7 @@ jobs:
       pull-requests: write
     uses: TanksterAI/.github/.github/workflows/auto-merge-gate.yml@3b6392b3a53b94f56e2fe712575e386fca042dd4 # v1
     with:
-      runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+      runs-on: ${{ vars.CI_RUNNER != 'tankster-mac' && vars.CI_RUNNER || 'ubuntu-latest' }}
 
   conflict-sweep:
     if: github.event_name == 'push'
@@ -63,7 +63,7 @@ jobs:
       actions: read
     uses: TanksterAI/.github/.github/workflows/conflict-sweep.yml@3b6392b3a53b94f56e2fe712575e386fca042dd4 # v1
     with:
-      runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+      runs-on: ${{ vars.CI_RUNNER != 'tankster-mac' && vars.CI_RUNNER || 'ubuntu-latest' }}
     secrets:
       anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
       claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
