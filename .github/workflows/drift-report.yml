@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   report:
-    runs-on: ubuntu-latest # hosted-only: a public repository, so GitHub-hosted runners are free, and the fallback never serves public repositories
+    runs-on: ${{ vars.CI_RUNNER != 'tankster-mac' && vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     permissions:
       contents: read

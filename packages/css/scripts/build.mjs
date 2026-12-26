@@ -13,6 +13,7 @@
 //   favicon.svg     The Tankster AI logo's lightning T, copied from the logo kit (FAVICON in
 //                   scripts/brand-assets.mjs). The same colours in dark and light tabs.
 //   brand/          The Tankster AI logo kit: brand/index.json lists every file and its use.
+//                   brand/once/ holds each product's lockup moving once.
 //   jsonld.mjs      jsonLd() and jsonLdScript(): JSON-LD escaped for a <script> element, for the
 //                   public head recipe.
 //   tankster.embedded.css  tankster.css with the Geist faces inside it as woff2 data URLs (embed-sheet.mjs).
@@ -146,15 +147,31 @@ copyFileSync(path.join(root, "src/brand", FAVICON), path.join(dist, "favicon.svg
 // 4c. The Tankster AI logo kit (src/brand): the company logo and each product's symbol and lockup, still, for light
 //     pages and at small sizes, as SVG, the company logo moving once, plus the PNG icons. Copied as they are: generated outside this
 //     repository from the approved logo rounds, and checked by test/brand.test.ts.
-// The platform uploads (brand/platforms), the videos (brand/motion), the products' moving files (brand/once) and the
-// repeating ones (brand/loop) stay in the repository, out of the package: they would be most of its size. Adding one
-// later breaks nobody; taking one out would.
+// The platform uploads (brand/platforms), the videos (brand/motion), the repeating files (brand/loop) and the products'
+// moving symbols stay in the repository, out of the package. Adding one later breaks nobody; taking one out would.
 const brandSrc = path.join(root, "src/brand")
 const forPeople = new Set(["platforms", "motion", "once", "loop"])
 cpSync(brandSrc, path.join(dist, "brand"), {
   recursive: true,
   filter: (src) => !forPeople.has(path.relative(brandSrc, src).split(path.sep)[0]),
 })
+// The products' lockups moving once (brand/once), for dark and light pages, at the same path as in the repository, each
+// added to the package's index with the use brand/once/index.json gives it. Only a product the package already ships a
+// still lockup for (svg/products) can get in, so a moving file can never publish a product the kit does not.
+/** @type {Record<string, string>} */
+const onceUses = JSON.parse(readFileSync(path.join(brandSrc, "once/index.json"), "utf8"))
+const brandIndexFile = path.join(dist, "brand/index.json")
+/** @type {Record<string, string>} */
+const brandIndex = JSON.parse(readFileSync(brandIndexFile, "utf8"))
+for (const product of readdirSync(path.join(brandSrc, "svg/products")).sort()) {
+  for (const file of [`products/${product}/lockup.svg`, `products/${product}/light/lockup.svg`]) {
+    if (!onceUses[file]) throw new Error(`brand/once/index.json does not list ${file}`)
+    mkdirSync(path.dirname(path.join(dist, "brand/once", file)), { recursive: true })
+    copyFileSync(path.join(brandSrc, "once", file), path.join(dist, "brand/once", file))
+    brandIndex[`once/${file}`] = onceUses[file]
+  }
+}
+writeFileSync(brandIndexFile, `${JSON.stringify(brandIndex, null, 1)}\n`)
 
 // 4d. The embedded sheet: tankster.css with the typeface inside it (scripts/embed-sheet.mjs). A new file; the
 // stylesheet and fonts.css above stay as they are for existing consumers.

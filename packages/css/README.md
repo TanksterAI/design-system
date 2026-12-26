@@ -33,14 +33,18 @@ file in the package (its path under `brand/`) and what it is for.
     `symbol-16.svg`, `symbol-24.svg` and `symbol-32.svg`. They are the same drawing, scaled; no size is redrawn.
 - `brand/svg/master/once/` (and `light/once/`): the company logo, moving. It plays its lightning once, then rests. Use it
   through `<img>`: it never runs script, and under `prefers-reduced-motion` it shows the still.
+- `brand/once/products/<product>/lockup.svg` (and `light/lockup.svg`): each product lockup, moving. It plays its
+  lightning once, then rests on the still after 5 to 6 seconds, and shows the still under `prefers-reduced-motion`. Each
+  is several hundred kB before compression (about 50 kB gzipped), so fetch one only when it is about to play. Motion that
+  starts by itself must not last more than five seconds without a way to stop it (WCAG 2.2.2).
 - `brand/png/`: favicons (16, 24, 32, 48 and `favicon.ico`; the mark alone), `apple-touch-icon-180.png`,
   `icon-192.png`, `icon-512.png`, the avatars at 800 px and `og-1200x630.png`. The SVG favicon is `dist/favicon.svg`;
   serve `favicon.ico` at `/favicon.ico` too where old browsers matter.
 
-Four folders live in this repository and are left out of the package. Each has an `index.json` giving every file's use.
+Parts of four folders live in this repository and are left out of the package. Each has an `index.json` giving every file's use.
 
-- `src/brand/once/`: the products' moving logos, playing once. They would be most of the package's size, so a product that
-  wants its own copies the one file it needs.
+- `src/brand/once/products/<product>/symbol.svg`: the products' moving symbols, playing once. A page that wants one
+  copies the file it needs. (The moving lockups ship: see `brand/once/`.)
 - `src/brand/loop/`: the moving logos, repeating.
 - `src/brand/motion/`: the moving logos as MP4, once and loop, for dark and light pages, with a GIF of the lockup that
   plays once. Unlike the SVGs, these cannot follow `prefers-reduced-motion`: show the still there yourself.
