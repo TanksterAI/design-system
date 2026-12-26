@@ -383,4 +383,36 @@ describe("listen", () => {
     expect(document.body.children).toHaveLength(0)
     expect((dialog as unknown as El).children).toHaveLength(1)
   })
+  test("a cancelled click leaves the last accepted page change as it was", () => {
+    const { store, heard } = ready()
+    vi.stubGlobal("document", { ...document, querySelectorAll: () => [] })
+    const go = (href: string) => {
+      const event = { target: link("site-menu-link", href), button: 0, defaultPrevented: false }
+      heard.click!(event)
+      return event
+    }
+    go("https://example.test/about")
+    vi.advanceTimersByTime(20)
+    go("https://example.test/products").defaultPrevented = true
+    vi.advanceTimersByTime(20)
+    expect(JSON.parse(store.get("tankster-spark-page")!).to).toBe("/about")
+  })
+  test("a header that goes quiet while the arrival waits is left alone", () => {
+    const { spark, announced, store } = ready()
+    const el = header()
+    store.set("tankster-spark-page", JSON.stringify({ at: Date.now() - 200, to: "/" }))
+    spark.arrive()
+    el.closest = (q: string) => (q === '[data-spark="off"]' ? el : null)
+    vi.advanceTimersByTime(2000)
+    expect(announced).toHaveLength(0)
+  })
+  const hush = { closest: (q: string) => (q === '[data-spark="off"]' ? {} : null) }
+  test("a quiet label or a quiet panel is not struck", () => {
+    const { heard, click, announced } = ready({ minGap: 0 })
+    heard.change!({ target: radio("plan", { labels: [hush] }) })
+    const menu = Object.assign(panel(false), hush)
+    vi.stubGlobal("document", { ...document, getElementById: () => menu })
+    click(invoker({ popovertarget: "menu" }))
+    expect(announced).toHaveLength(0)
+  })
 })

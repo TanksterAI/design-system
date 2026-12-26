@@ -53,6 +53,8 @@ const ROWS =
 const NAV_LINKS = '[data-slot="site-nav-link"], [data-slot="site-menu-link"]'
 const PAGE_KEY = "tankster-spark-page"
 
+/** Inside a region its owner marked quiet. */
+const quiet = (el) => !!el?.closest?.('[data-spark="off"]')
 const shown = (el) => !!el && el.getClientRects().length > 0
 const firstShown = (selector) => [...document.querySelectorAll(selector)].find(shown)
 /** An open popover or dialog is in the top layer, above anything on the body: a strike over it is drawn inside it. */
@@ -431,9 +433,12 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
     const to = firstShown('[data-slot="site-nav-link"][data-current="true"]') ?? firstShown('[data-slot="site-menu-button"]')
     const brand = firstShown('[data-slot="site-header"] [data-slot="site-brand"]')
     const from = asBox(record.from) ?? (brand ? boxOf(brand) : undefined)
-    if (!to || !from || to.closest('[data-spark="off"]')) return
+    if (!to || !from || quiet(to)) return
     const wait = minGap - (performance.now() - lastDrawn)
-    const go = () => run(from, boxOf(to), 1, "page")
+    // Asked again when it draws: the header may have gone quiet while it waited.
+    const go = () => {
+      if (!quiet(to)) run(from, boxOf(to), 1, "page")
+    }
     if (wait > 0) setTimeout(go, Math.ceil(wait) + 1)
     else go()
   }
@@ -458,27 +463,33 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
     for (const input of root.querySelectorAll('input[type="radio"]:checked')) if (input.name) remember(input)
     const changed = (event) => {
       const input = event.target
-      if (!input.matches?.('input[type="radio"]') || input.closest('[data-spark-scope], [data-spark="off"]')) return
+      if (!input.matches?.('input[type="radio"]') || input.closest('[data-spark-scope]') || quiet(input)) return
       // Radios without a name are each on their own: there is no group to run between.
       const last = input.name ? remember(input) : undefined
       const label = (i) => i.labels?.[0] ?? i
-      if (last && last !== input && last.isConnected) between(boxOf(label(last)), boxOf(label(input)), 0.7, "select", hostFor(input))
+      // The strike is drawn on the labels, which may sit apart from their radios, in a quiet region.
+      if (quiet(label(input))) return
+      if (last && last !== input && last.isConnected && !quiet(label(last))) between(boxOf(label(last)), boxOf(label(input)), 0.7, "select", hostFor(input))
       else press(label(input), { foot: false })
     }
-    // The link being followed. Written once the click has been handled, so a cancelled one is not recorded,
-    // and again as the page is left, with the time of any strike drawn meanwhile.
-    let pending
+    // The link being followed. A click counts once it has been handled, so a cancelled one neither is recorded
+    // nor replaces an earlier one. The record is written again as the page is left, with the time of any strike
+    // drawn meanwhile.
+    let queued
+    let accepted
     const save = () => {
-      if (!pending || pending.event.defaultPrevented) return
+      if (queued && !queued.event.defaultPrevented) accepted = queued
+      queued = undefined
+      if (!accepted) return
       try {
-        sessionStorage.setItem(PAGE_KEY, JSON.stringify({ from: pending.from, to: pending.to, at: lastDrawnAt }))
+        sessionStorage.setItem(PAGE_KEY, JSON.stringify({ from: accepted.from, to: accepted.to, at: lastDrawnAt }))
       } catch {
         /* storage off: no strike on the next page, nothing else changes */
       }
     }
     const left = () => {
       save()
-      pending = undefined
+      accepted = undefined
     }
     const clicked = (event) => {
       const target = event.target
@@ -501,10 +512,11 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
       }
       // A header or menu link that leaves gets its strike on the page it opens, not a cut one here.
       if (opened) {
-        if (!closes(el, opened)) press(el.closest('[data-slot="site-header"]') ?? el, { opened, foot: false })
+        if (!closes(el, opened) && !quiet(opened)) press(el.closest('[data-slot="site-header"]') ?? el, { opened, foot: false })
       } else if (!(leaving && el.matches(NAV_LINKS))) press(el)
       if (!leaving) return
-      pending = { from, to: pageOf(leaving), event }
+      save()
+      queued = { from, to: pageOf(leaving), event }
       setTimeout(save, 0)
     }
     root.addEventListener("click", clicked, true)

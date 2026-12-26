@@ -737,35 +737,34 @@
 /* The spark's colours, from roles. On the dark theme the core is near-white and the line is the brand's ember.
    On the light theme both are the primary ember warmed with the warning amber: darkened toward the text colour
    they read as brown smears, and the unwarmed ember flickered as a saturated red, which the motion evals
-   (WCAG 2.3.1's red-flash rule) refuse. `--spark-hot` colours what glows: the head, the flare, the halos. */
-[data-slot="spark-overlay"] {
+   (WCAG 2.3.1's red-flash rule) refuse. `--spark-hot` colours what glows: the head, the flare, the halos.
+   Set wherever a theme starts, as the roles are, and inherited, so the overlay takes the nearest theme at any
+   depth. `:where` keeps every rule equal, so their order decides on an element that matches two. */
+:where(:root) {
   --spark-core: color-mix(in oklab, var(--brand-text), var(--foreground) 70%);
   --spark-line: var(--brand-text);
   --spark-hot: var(--brand-text);
   --spark-glow-opacity: 0.55;
 }
 @media (prefers-color-scheme: light) {
-  :root:not(.dark, [data-theme="dark"]) [data-slot="spark-overlay"] {
+  :where(:root:not(.dark, [data-theme="dark"])) {
     --spark-core: color-mix(in oklab, var(--primary), var(--warning) 40%);
     --spark-line: color-mix(in oklab, var(--primary), var(--warning) 40%);
     --spark-hot: var(--primary);
     --spark-glow-opacity: 0.35;
   }
 }
-:is(.light, [data-theme="light"]) [data-slot="spark-overlay"] {
-  --spark-core: color-mix(in oklab, var(--primary), var(--warning) 40%);
-  --spark-line: color-mix(in oklab, var(--primary), var(--warning) 40%);
-  --spark-hot: var(--primary);
-  --spark-glow-opacity: 0.35;
-}
-
-/* The overlay takes the nearest theme: inside a dark scope below the root (a dark dialog on a light page) it
-   is dark again, unless a light scope sits inside that one. */
-:root :is(.dark, [data-theme="dark"]) [data-slot="spark-overlay"]:not(:is(.dark, [data-theme="dark"]) :is(.light, [data-theme="light"]) *) {
+:where(.dark, [data-theme="dark"]) {
   --spark-core: color-mix(in oklab, var(--brand-text), var(--foreground) 70%);
   --spark-line: var(--brand-text);
   --spark-hot: var(--brand-text);
   --spark-glow-opacity: 0.55;
+}
+:where(.light, [data-theme="light"]) {
+  --spark-core: color-mix(in oklab, var(--primary), var(--warning) 40%);
+  --spark-line: color-mix(in oklab, var(--primary), var(--warning) 40%);
+  --spark-hot: var(--primary);
+  --spark-glow-opacity: 0.35;
 }
 
 /* The Ember spark's drawing (@tanksterai/css/spark).

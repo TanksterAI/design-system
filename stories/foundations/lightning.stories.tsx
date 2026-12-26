@@ -36,23 +36,27 @@ export const Presses: Story = {
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches || matchMedia("(forced-colors: active)").matches
     const lines = () => document.querySelectorAll('[data-slot="spark-overlay"] polyline').length
     const canvas = within(canvasElement)
-    // The overlay takes the nearest theme's colours: a dark dialog on a light page draws the dark ones.
-    const glow = (outer: string, inner: string) => {
+    // The overlay takes the nearest theme's colours at any depth: a dark dialog on a light page draws the dark ones.
+    const glow = (...themes: string[]) => {
       const page = document.body.appendChild(document.createElement("div"))
-      page.className = outer
-      const scope = page.appendChild(document.createElement("div"))
-      scope.className = inner
+      let scope = page
+      for (const theme of themes) {
+        scope = scope.appendChild(document.createElement("div"))
+        scope.className = theme
+      }
       const overlay = scope.appendChild(document.createElement("div"))
       overlay.dataset.slot = "spark-overlay"
       const value = Number(getComputedStyle(overlay).getPropertyValue("--spark-glow-opacity"))
       page.remove()
       return value
     }
-    await expect(glow("light", "dark")).toBe(0.55)
-    await expect(glow("dark", "light")).toBe(0.35)
-    await expect(glow("", "dark")).toBe(0.55)
-    await expect(glow("", "light")).toBe(0.35)
     try {
+      await expect(glow("dark")).toBe(0.55)
+      await expect(glow("light")).toBe(0.35)
+      await expect(glow("light", "dark")).toBe(0.55)
+      await expect(glow("dark", "light")).toBe(0.35)
+      await expect(glow("dark", "light", "dark")).toBe(0.55)
+      await expect(glow("light", "dark", "light")).toBe(0.35)
       await userEvent.click(canvas.getByRole("button", { name: "Quiet press" }))
       await expect(lines()).toBe(0)
       await userEvent.click(canvas.getByRole("button", { name: "Primary press" }))
