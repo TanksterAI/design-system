@@ -1,0 +1,10 @@
+{
+  "base": "afa2e6ee1beef96b970362161fe53b92f3cbdf97",
+  "reviewer": "Claude Code (independent screenshot reviewer, not the author of PR 112)",
+  "date": "2026-12-26",
+  "finding": "Added Foundations/Lightning Presses, dark and light: matches the story at rest under reduced motion (primary focused after its press, ghost quiet, disclosure closed, no overlay left); does not show the lightning or its ember colour.",
+  "changes": {
+    "test/browser/__screenshots__/visual.browser.test.tsx/foundations-lightning-presses-dark-chromium-linux.png": "added..b5ee814b4dddcfbe0b9463477e0c0301f574432b",
+    "test/browser/__screenshots__/visual.browser.test.tsx/foundations-lightning-presses-light-chromium-linux.png": "added..9231bd192238dc053ad09e83d888ad2207e3b347"
+  }
+}
