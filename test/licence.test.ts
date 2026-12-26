@@ -147,8 +147,9 @@ describe("the runners", () => {
     const { readdirSync } = await import("node:fs")
     const dir = path.join(ROOT, ".github/workflows")
     for (const f of readdirSync(dir).filter((n) => n.endsWith(".yml"))) {
-      const text = readFileSync(path.join(dir, f), "utf8")
-      if (/^\s+[\w-]+: write$|secrets\./m.test(text)) expect(PRIVILEGED, f).toContain(f)
+      // Without comments, so a mention in one does not count.
+      const text = readFileSync(path.join(dir, f), "utf8").replace(/(^|\s)#.*$/gm, "")
+      if (/:\s*write\b|\bwrite-all\b|\bsecrets\s*[.[:]/.test(text)) expect(PRIVILEGED, f).toContain(f)
     }
   })
 })
