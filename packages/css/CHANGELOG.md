@@ -1,5 +1,14 @@
 # @tanksterai/css
 
+## 1.16.0
+
+### Minor Changes
+
+- 2ea1a56: The lightning answers touch as well as the mouse. `@tanksterai/css/spark` gains `listen()` (buttons, header and menu links, the menu and disclosures opening, cells, linked cards and radio groups outside a Segmented; a scrolling finger draws nothing), `press()` and `arrive()` (the strike along the header on the page a link opened). A strike over an open sheet or dialog is drawn inside it. On the light theme the lightning reads as ember, not brown.
+- afa2e6e: The products' lockups moving once now ship, for dark and light pages: `brand/once/products/<product>/lockup.svg` and
+  `light/lockup.svg` for all eighteen public products, listed in `brand/index.json`. The files are the kit's own, unchanged.
+  This adds about 19 MB unpacked (about 1.8 MB compressed) to the package; no size limit changes.
+
 ## 1.15.0
 
 ### Minor Changes
