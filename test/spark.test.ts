@@ -217,7 +217,7 @@ describe("listen", () => {
       heard.click!({ target, button: 0 })
       vi.advanceTimersByTime(20)
     }
-    return { spark, click, announced, store }
+    return { spark, click, announced, store, heard }
   }
   const lines = () => made.filter((e) => e.tag === "polyline").length
 
@@ -280,5 +280,107 @@ describe("listen", () => {
     spark.arrive()
     vi.advanceTimersByTime(2000)
     expect(announced).toHaveLength(0)
+  })
+  const card = (variant: "ghost" | "link") => {
+    const tile = control("card")
+    const button = control("button", { matches: () => false })
+    const inside = control("card", { closest: (q: string) => (q === '[data-slot="button"]' ? button : q.includes('[data-slot="card"]') ? tile : null) })
+    return { button: inside, variant }
+  }
+  test("a quiet button inside a linked card is quiet; the card itself is answered", () => {
+    const { click, announced } = ready()
+    click(card("ghost").button)
+    expect(announced).toHaveLength(0)
+    click(control("card"))
+    expect(announced).toHaveLength(1)
+  })
+  const panel = (open: boolean) => {
+    const el = element("dialog")
+    Object.assign(el, { matches: (q: string) => open && q === "dialog[open]", hasAttribute: () => false, getBoundingClientRect: () => ({ left: 0, top: 0 }), parentElement: null })
+    return el
+  }
+  const invoker = (attrs: Record<string, string>) => control("site-menu-button", { getAttribute: (n: string) => attrs[n] ?? null })
+  test("a press that closes the menu is quiet; one that opens it is answered", () => {
+    for (const [open, attrs, drawn] of [
+      [false, { popovertarget: "menu" }, 1],
+      [true, { popovertarget: "menu" }, 0],
+      [false, { popovertarget: "menu", popovertargetaction: "hide" }, 0],
+      [true, { commandfor: "menu", command: "close" }, 0],
+    ] as const) {
+      const { click, announced } = ready()
+      const menu = panel(open)
+      vi.stubGlobal("document", { ...document, getElementById: () => menu })
+      click(invoker(attrs))
+      expect(announced, JSON.stringify([open, attrs])).toHaveLength(drawn)
+    }
+  })
+  test("a click a later handler cancels records no page change", () => {
+    const { store, heard } = ready()
+    vi.stubGlobal("document", { ...document, querySelectorAll: () => [] })
+    const event = { target: link("site-menu-link", "https://example.test/about"), button: 0, defaultPrevented: false }
+    heard.click!(event)
+    event.defaultPrevented = true
+    vi.advanceTimersByTime(20)
+    expect(store.size).toBe(0)
+  })
+  const header = () => {
+    const el = control("site-brand")
+    el.closest = () => null
+    vi.stubGlobal("document", { ...document, querySelectorAll: (q: string) => (q.includes("site-menu-button") || q.includes("site-brand") ? [el] : []) })
+    return el
+  }
+  test("the last page's strike counts towards this page's gap, with or without somewhere to arrive", () => {
+    for (const record of [{ to: "/" }, { to: "/elsewhere" }]) {
+      const { spark, click, announced, store } = ready()
+      header()
+      store.set("tankster-spark-page", JSON.stringify({ ...record, at: Date.now() - 100 }))
+      spark.arrive()
+      click(control("button"))
+      expect(announced).toEqual([{ kind: "press", drawn: false }])
+    }
+  })
+  test("arrive draws only on the page the link named, and never in a quiet header", () => {
+    const { spark, announced, store } = ready()
+    const el = header()
+    store.set("tankster-spark-page", JSON.stringify({ at: 0, to: "/about" }))
+    spark.arrive()
+    el.closest = (q: string) => (q === '[data-spark="off"]' ? el : null)
+    store.set("tankster-spark-page", JSON.stringify({ at: 0, to: "/" }))
+    spark.arrive()
+    vi.advanceTimersByTime(2000)
+    expect(announced).toHaveLength(0)
+  })
+  const radio = (name: string, extra: Target = {}): Target => {
+    const el: Target = {
+      name,
+      form: null,
+      ownerDocument: {},
+      isConnected: true,
+      parentElement: null,
+      matches: (q: string) => q === 'input[type="radio"]',
+      closest: () => null,
+      hasAttribute: () => false,
+      getBoundingClientRect: () => ({ left: 10, top: 20, width: 20, height: 20 }),
+      ...extra,
+    }
+    return el
+  }
+  test("radios without a name are not a group", () => {
+    const { heard, announced } = ready({ minGap: 0 })
+    const owner = {}
+    for (const input of [radio("", { ownerDocument: owner }), radio("", { ownerDocument: owner })]) heard.change!({ target: input })
+    expect(announced.map((m) => m.kind)).toEqual(["press", "press"])
+  })
+  test("a radio change inside an open dialog is drawn inside it", () => {
+    const { heard, announced } = ready({ minGap: 0 })
+    const dialog = panel(true)
+    const owner = {}
+    for (const input of [radio("plan", { ownerDocument: owner, parentElement: dialog }), radio("plan", { ownerDocument: owner, parentElement: dialog, getBoundingClientRect: () => ({ left: 200, top: 20, width: 20, height: 20 }) })]) {
+      heard.change!({ target: input })
+      vi.advanceTimersByTime(20)
+    }
+    expect(announced.map((m) => m.kind)).toEqual(["press", "select"])
+    expect(document.body.children).toHaveLength(0)
+    expect((dialog as unknown as El).children).toHaveLength(1)
   })
 })

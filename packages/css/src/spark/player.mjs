@@ -56,11 +56,19 @@ const PAGE_KEY = "tankster-spark-page"
 const shown = (el) => !!el && el.getClientRects().length > 0
 const firstShown = (selector) => [...document.querySelectorAll(selector)].find(shown)
 /** An open popover or dialog is in the top layer, above anything on the body: a strike over it is drawn inside it. */
-const isOpen = (el) => !!el && (el.matches("dialog[open]") || (el.hasAttribute("popover") && el.matches(":popover-open")))
+const isOpen = (el) => !!el?.matches && (el.matches("dialog[open]") || (el.hasAttribute("popover") && el.matches(":popover-open")))
 const hostFor = (el, opened) => {
   if (isOpen(opened)) return opened
   for (let e = el; e && e !== document.body; e = e.parentElement) if (isOpen(e)) return e
   return document.body
+}
+/** A page of this site, as `listen` records where a link goes and `arrive` recognises it. */
+const pageOf = (url) => url.pathname.replace(/(.)\/$/, "$1") + url.search
+/** Whether pressing `el` closes its popover or dialog `target`: read before the browser acts on the press. */
+const closes = (el, target) => {
+  const action = el.getAttribute("popovertargetaction") ?? el.getAttribute("command")
+  if (/^(hide|hide-popover|close|request-close)$/.test(action ?? "")) return true
+  return (action === null || action === "toggle" || action === "toggle-popover") && isOpen(target)
 }
 /** The address a click leaves this page for, on this site, in this tab; otherwise undefined. */
 const leavesFor = (event, target) => {
@@ -156,8 +164,8 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
     }
   }
 
-  const draw = (from, to, scale) => {
-    const svg = layer()
+  const draw = (from, to, scale, host) => {
+    const svg = layer(host)
     const id = `spark-${++runId}`
     const root = make("g", { class: "spark-run" }, svg)
     const a = centre(from)
@@ -282,15 +290,17 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
     return true
   }
 
-  /** Run the strike from one box to another. `scale` shrinks it for small controls. */
-  const run = (from, to, scale = 1, kind = "select") => {
+  const between = (from, to, scale, kind, host) => {
     const drawn = lib.length > 0 && !still() && enabled() && ready()
     announce({ kind, drawn })
     if (!drawn) return
     // Draw after the frame that shows the new selection, so the click itself paints at once and the
     // strike follows a frame later.
-    requestAnimationFrame(() => setTimeout(() => draw(from, to, scale), 0))
+    requestAnimationFrame(() => setTimeout(() => draw(from, to, scale, host), 0))
   }
+
+  /** Run the strike from one box to another. `scale` shrinks it for small controls. */
+  const run = (from, to, scale = 1, kind = "select") => between(from, to, scale, kind)
 
   /** Five quick strikes of the library over one box: across its middle, or along its foot. */
   const crackle = (box, foot, host, done) => {
@@ -326,7 +336,7 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
   const charge = (el) => {
     if (charging.has(el) || !moment("charge")) return
     charging.add(el)
-    crackle(boxOf(el), false, document.body, () => charging.delete(el))
+    crackle(boxOf(el), false, hostFor(el), () => charging.delete(el))
   }
 
   /**
@@ -379,7 +389,7 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
         if (!now || now === last) return
         // The previous option has not moved: choosing changes only what sits below the group, so both
         // boxes are read now, with no listeners keeping a remembered position up to date.
-        if (last?.isConnected) run(boxOf(last), boxOf(now), 0.9, "select")
+        if (last?.isConnected) between(boxOf(last), boxOf(now), 0.9, "select", hostFor(scope))
         stretch(scope)
         last = now
       }
@@ -398,7 +408,9 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
   /**
    * The page a visitor has just arrived on, after `listen` saw them follow a link of this site: the strike
    * runs along the header to the current page's link, or to the Menu button where the links are folded
-   * away. It waits out the gap since the last strike on the page before. Call it once, when the page is read.
+   * away. It draws only on the page that link named, never to a control inside `[data-spark="off"]`, and
+   * waits out the gap since the last strike on the page before, which holds for this page's strikes too.
+   * Call it once, when the page is read.
    */
   const arrive = () => {
     let record
@@ -409,13 +421,20 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
       return
     }
     if (!record) return
+    // The last page's strike counts towards this page's gap, on both clocks, whether or not one is drawn now.
+    const at = Number.isFinite(record.at) ? Math.min(record.at, Date.now()) : 0
+    if (at > lastDrawnAt) {
+      lastDrawnAt = at
+      lastDrawn = performance.now() - (Date.now() - at)
+    }
+    if (record.to !== undefined && record.to !== pageOf(location)) return
     const to = firstShown('[data-slot="site-nav-link"][data-current="true"]') ?? firstShown('[data-slot="site-menu-button"]')
     const brand = firstShown('[data-slot="site-header"] [data-slot="site-brand"]')
     const from = asBox(record.from) ?? (brand ? boxOf(brand) : undefined)
-    if (!to || !from) return
-    const wait = Math.min(minGap, Math.max(0, minGap - (Date.now() - record.at) || 0))
+    if (!to || !from || to.closest('[data-spark="off"]')) return
+    const wait = minGap - (performance.now() - lastDrawn)
     const go = () => run(from, boxOf(to), 1, "page")
-    if (wait > 0) setTimeout(go, wait)
+    if (wait > 0) setTimeout(go, Math.ceil(wait) + 1)
     else go()
   }
 
@@ -423,7 +442,8 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
    * Answer every press under `root` with the lightning, by touch, mouse or keyboard: buttons, header and
    * menu links, the menu opening, a disclosure opening, product cells and linked cards, and radio groups
    * that are not a Segmented. It listens for `click` and `change`, which a finger that scrolls never sends.
-   * A link to another page of this site is remembered for that page's `arrive`. Returns the stop function.
+   * A press that closes something is quiet. A link to another page of this site is remembered for that page's
+   * `arrive`, unless a later handler cancels the click. Returns the stop function.
    */
   const listen = (root = document) => {
     const chosen = new WeakMap()
@@ -435,18 +455,37 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
       chosen.set(groupOf(input), group)
       return last
     }
-    for (const input of root.querySelectorAll('input[type="radio"]:checked')) remember(input)
+    for (const input of root.querySelectorAll('input[type="radio"]:checked')) if (input.name) remember(input)
     const changed = (event) => {
       const input = event.target
       if (!input.matches?.('input[type="radio"]') || input.closest('[data-spark-scope], [data-spark="off"]')) return
-      const last = remember(input)
+      // Radios without a name are each on their own: there is no group to run between.
+      const last = input.name ? remember(input) : undefined
       const label = (i) => i.labels?.[0] ?? i
-      if (last && last !== input && last.isConnected) run(boxOf(label(last)), boxOf(label(input)), 0.7, "select")
+      if (last && last !== input && last.isConnected) between(boxOf(label(last)), boxOf(label(input)), 0.7, "select", hostFor(input))
       else press(label(input), { foot: false })
+    }
+    // The link being followed. Written once the click has been handled, so a cancelled one is not recorded,
+    // and again as the page is left, with the time of any strike drawn meanwhile.
+    let pending
+    const save = () => {
+      if (!pending || pending.event.defaultPrevented) return
+      try {
+        sessionStorage.setItem(PAGE_KEY, JSON.stringify({ from: pending.from, to: pending.to, at: lastDrawnAt }))
+      } catch {
+        /* storage off: no strike on the next page, nothing else changes */
+      }
+    }
+    const left = () => {
+      save()
+      pending = undefined
     }
     const clicked = (event) => {
       const target = event.target
       if (!target?.closest || target.closest('[data-spark="off"], [data-spark-scope], :disabled, [aria-disabled="true"]')) return
+      // A quiet button stays quiet inside a linked card too.
+      const button = target.closest('[data-slot="button"]')
+      if (button && !button.matches(ACROSS) && !button.matches(ROWS)) return
       const el = target.closest(`${ACROSS}, ${ROWS}`)
       if (!el) return
       // Closing is quiet: only what opens is answered.
@@ -461,18 +500,18 @@ export function createSpark({ bolts: library, enabled = () => true, announce = (
         from = current ? boxOf(current) : undefined
       }
       // A header or menu link that leaves gets its strike on the page it opens, not a cut one here.
-      if (opened) press(el.closest('[data-slot="site-header"]') ?? el, { opened, foot: false })
-      else if (!(leaving && el.matches(NAV_LINKS))) press(el)
+      if (opened) {
+        if (!closes(el, opened)) press(el.closest('[data-slot="site-header"]') ?? el, { opened, foot: false })
+      } else if (!(leaving && el.matches(NAV_LINKS))) press(el)
       if (!leaving) return
-      try {
-        sessionStorage.setItem(PAGE_KEY, JSON.stringify({ from, at: lastDrawnAt }))
-      } catch {
-        /* storage off: no strike on the next page, nothing else changes */
-      }
+      pending = { from, to: pageOf(leaving), event }
+      setTimeout(save, 0)
     }
     root.addEventListener("click", clicked, true)
     root.addEventListener("change", changed)
+    globalThis.addEventListener?.("pagehide", left)
     return () => {
+      globalThis.removeEventListener?.("pagehide", left)
       root.removeEventListener("click", clicked, true)
       root.removeEventListener("change", changed)
     }

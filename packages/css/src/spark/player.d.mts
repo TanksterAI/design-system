@@ -35,7 +35,7 @@ export interface Spark {
    * Returns the stop function.
    */
   listen(root?: ParentNode & EventTarget): () => void
-  /** On a page reached by a link `listen` saw: the strike along the header. Call once per page. */
+  /** On the page a link `listen` saw leads to: the strike along the header, after the gap. Call once per page. */
   arrive(): void
   /** Stretch and flare the sliding indicator inside a `[data-spark-scope]`. */
   stretch(scope: Element): void

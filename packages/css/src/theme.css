@@ -759,6 +759,15 @@
   --spark-glow-opacity: 0.35;
 }
 
+/* The overlay takes the nearest theme: inside a dark scope below the root (a dark dialog on a light page) it
+   is dark again, unless a light scope sits inside that one. */
+:root :is(.dark, [data-theme="dark"]) [data-slot="spark-overlay"]:not(:is(.dark, [data-theme="dark"]) :is(.light, [data-theme="light"]) *) {
+  --spark-core: color-mix(in oklab, var(--brand-text), var(--foreground) 70%);
+  --spark-line: var(--brand-text);
+  --spark-hot: var(--brand-text);
+  --spark-glow-opacity: 0.55;
+}
+
 /* The Ember spark's drawing (@tanksterai/css/spark).
    One overlay above the page that never takes the pointer; in forced-colours mode it is not drawn. */
 [data-slot="spark-overlay"] {
