@@ -2,7 +2,8 @@
 // by the private logo generator; these checks hold whatever it writes. Every file is listed in index.json with
 // its use; nothing runs script or reaches the network; stills never move; every moving file plays once, stops under
 // prefers-reduced-motion and falls back to its still; sizes stay small enough for a page or an <img>. The products'
-// moving files (src/brand/once) and the repeating ones (src/brand/loop) stay out of the package and keep the same rules.
+// moving lockups (src/brand/once) ship; their moving symbols and the repeating files (src/brand/loop) stay out of the
+// package and keep the same rules.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
@@ -138,12 +139,19 @@ const SRC = path.resolve(import.meta.dirname, "../packages/css/src/brand");
 const kept = (folder: string) => walk(path.join(SRC, folder)).filter((f) => f.endsWith(".svg"));
 const [onces, loops] = [kept("once"), kept("loop")];
 
-test("the package's only moving files are the company's, for dark and light pages", () => {
+test("the package's moving files are the company's and the public products' lockups, for dark and light pages", () => {
   const moving = svgs.filter((f) => /<animate/.test(readFileSync(path.join(DIST, f), "utf8")));
+  // Named from PRODUCTS, so a product that is not public fails here if its file ever gets in.
+  const lockups = PRODUCTS.flatMap((p) => ["lockup", "light/lockup"].map((f) => `once/products/${p}/${f}.svg`));
   expect(moving.sort()).toEqual(
-    ["once/tile", "once/tile-contained", "once/lockup", "once/stacked", "light/once/lockup", "light/once/stacked"].map((f) => `svg/master/${f}.svg`).sort(),
+    [
+      ...["once/tile", "once/tile-contained", "once/lockup", "once/stacked", "light/once/lockup", "light/once/stacked"].map((f) => `svg/master/${f}.svg`),
+      ...lockups,
+    ].sort(),
   );
-  // The products' are in the repository, each beside its repeating twin.
+  // Copied as they are.
+  for (const f of lockups) expect(readFileSync(path.join(DIST, f), "utf8"), f).toBe(readFileSync(path.join(SRC, f), "utf8"));
+  // Every product file in the repository has its repeating twin.
   expect(onces).toEqual(PRODUCTS.flatMap((p) => ["light/lockup", "lockup", "symbol"].map((f) => `products/${p}/${f}.svg`)));
   expect(loops.filter((f) => f.startsWith("products/"))).toEqual(onces);
 });
@@ -215,8 +223,9 @@ test("favicon.ico holds the four favicon PNGs", () => {
 
 // Every SVG in the kit: the package's, then the moving ones that stay in the repository.
 describe.each([
-  ...svgs.map((f) => ({ file: f, root: DIST, plays: f.includes("/once/") ? "once" : "never" })),
-  ...onces.map((f) => ({ file: `once/${f}`, root: SRC, plays: "once" })),
+  ...svgs.map((f) => ({ file: f, root: DIST, plays: /(^|\/)once\//.test(f) ? "once" : "never" })),
+  // The moving symbols, which stay in the repository.
+  ...onces.filter((f) => !svgs.includes(`once/${f}`)).map((f) => ({ file: `once/${f}`, root: SRC, plays: "once" })),
   ...loops.map((f) => ({ file: `loop/${f}`, root: SRC, plays: "again" })),
 ])("$file", ({ file, root, plays }) => {
   const text = readFileSync(path.join(root, file), "utf8");
@@ -268,11 +277,13 @@ describe.each([
 test.each([
   ["once", onces],
   ["loop", loops],
-])("%s/: index.json lists every file with its use, and none ships in the package", (folder, files) => {
+])("%s/: index.json lists every file with its use, and only the lockups moving once ship", (folder, files) => {
   const listed: Record<string, string> = JSON.parse(readFileSync(path.join(SRC, folder, "index.json"), "utf8"));
   expect(Object.keys(listed).sort()).toEqual([...files].sort());
   for (const use of Object.values(listed)) expect(use.length).toBeGreaterThan(0);
-  expect(all.filter((f) => f.startsWith(`${folder}/`))).toEqual([]);
+  const shipped = folder === "once" ? files.filter((f) => f.endsWith("/lockup.svg")) : [];
+  expect(all.filter((f) => f.startsWith(`${folder}/`)).sort()).toEqual(shipped.map((f) => `${folder}/${f}`).sort());
+  for (const f of shipped) expect(index[`${folder}/${f}`]).toBe(listed[f]);
 });
 
 test("a GIF called once plays once", () => {
